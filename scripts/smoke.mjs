@@ -209,12 +209,27 @@ try {
   const file=await (await downloaded).path();assert.ok(file);
   page.once('dialog',d=>d.accept());
   await page.locator('#import-project').setInputFiles(file);
-  await page.waitForFunction(()=>document.querySelector('#backup-status').textContent.includes('已恢复'));
+  await page.waitForFunction(()=>document.querySelector('#backup-status').textContent.includes('已恢复')&&document.querySelector('#stage').dataset.projectBusy==='false');
+  assert.equal(await page.locator('#mode').isEnabled(),true,'Preview mode must unlock after restore');
   assert.match(await page.locator('#audio-count').innerText(),/^1 /);
   await page.selectOption('#narration-segment','a15');assert.equal(await page.locator('#narration-winner').inputValue(),'Claude 字幕测试');
   assert.equal(await page.locator('#export-fps').inputValue(),'60');
   assert.match(await page.locator('#export-info').innerText(),/28,800/);
   await page.selectOption('#export-scope','sample');assert.match(await page.locator('#export-info').innerText(),/180/);
+  // Static review must not continuously redraw 1080p via software WebGL.
+  await page.waitForFunction(()=>document.querySelector('#stage').dataset.mode==='stage');
+  const idleFrames=await page.evaluate(async()=>{
+    const next=()=>new Promise(r=>requestAnimationFrame(r));
+    await next();await next();
+    const before=Number(document.querySelector('#stage').dataset.renderCount);
+    for(let i=0;i<6;i++)await next();
+    return Number(document.querySelector('#stage').dataset.renderCount)-before;
+  });
+  assert.equal(idleFrames,0,'Paused static review must stop rendering when camera is still');
+  // Verify inspection still responds to an explicit camera change.
+  const beforeView=Number(await page.locator('#stage').getAttribute('data-render-count'));
+  await page.click('[data-stage-view=angle]');
+  assert.ok(Number(await page.locator('#stage').getAttribute('data-render-count'))>beforeView,'Camera inspection must still redraw');
   // Test actual fixed-rate encode + mux with a tiny canvas and stereo audio.
   // Chromium in Linux CI may lack licensed AVC/AAC; WebM must work.
   const encoded=await page.evaluate(()=>window.__exportSmoke('webm'));
@@ -222,8 +237,17 @@ try {
   assert.deepEqual(encoded.bytes.slice(0,4),[0x1a,0x45,0xdf,0xa3]);assert.ok(encoded.bytes.length>100);
   const {writeFile}=await import('node:fs/promises');
   await writeFile('review/export-60fps.webm',Buffer.from(encoded.bytes));
-  await page.selectOption('#look','cinema');
-  await page.selectOption('#mode','full');
+  if(await page.locator('#look').inputValue()!=='cinema')await page.selectOption('#look','cinema');
+  // Preserve the exact post-restore/post-encode UI transition that failed in CI.
+  const mode=page.locator('#mode');
+  try{
+    await mode.scrollIntoViewIfNeeded();
+    await mode.selectOption('full');
+  }catch(err){
+    console.error('Closing preview transition diagnostics:',await page.evaluate(()=>{const e=document.querySelector('#mode'),r=e.getBoundingClientRect();return {disabled:e.disabled,display:getComputedStyle(e).display,visibility:getComputedStyle(e).visibility,rect:[r.x,r.y,r.width,r.height],projectBusy:document.querySelector('#stage').dataset.projectBusy,mode:e.value,renderCount:document.querySelector('#stage').dataset.renderCount};}));
+    throw err;
+  }
+  assert.equal(await mode.inputValue(),'full');
   // Tests use the fixed 480-second timeline (no long narration assets).
   for(const [t,id] of [[450,'winners-1'],[460,'winners-2'],[468,'thanks'],[475,'farewell']]){
     await page.evaluate(t=>window.renderFrame(t),t);

@@ -31,6 +31,9 @@ const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();cons
 const baseBackground=scene.background,baseFog=scene.fog;
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new T.Vector2(1920,1080),.12,.35,1.15));composer.addPass(new OutputPass());
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.2,0);controls.enableDamping=true;controls.minDistance=1.8;controls.maxDistance=35;controls.maxPolarAngle=Math.PI*.49;
+// A paused inspection scene is static; redraw only on actual camera changes.
+let inspectionDirty=true,renderCount=0;
+controls.addEventListener('change',()=>{inspectionDirty=true;});
 const gold=new T.MeshStandardMaterial({color:0xc99a50,metalness:1,roughness:.30});
 const dark=new T.MeshStandardMaterial({color:0x101827,metalness:.65,roughness:.28});
 const trim=new T.MeshStandardMaterial({color:0xe0b76e,metalness:1,roughness:.25});
@@ -180,7 +183,7 @@ function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardI
 function pauseTransport(){playing=false;audio.stop();}
 function playTransport(){playing=true;last=performance.now();try{audio.start(audioPlan(),time,()=>time).catch(e=>audioStatus('音频播放失败：'+e.message));}catch(e){audioStatus('音频播放失败：'+e.message);}}
 function audioStatus(message){$('audio-status').textContent=message;}
-function render(t){
+function render(t,controlsUpdated=false){
  const mode=$('mode').value,full=mode==='full';
  const segment=full?resolveFrame(segments,t):null;
  const kind=segment?.kind||mode,local=segment?.local??t*30/sampleDuration(mode);
@@ -204,7 +207,7 @@ function render(t){
    camera.position.set(...shot.position);camera.lookAt(...shot.target);trophy.rotation.y=shot.rotation;
    key.intensity=opening?90*(.2+.8*shot.rise):award?90+25*Math.min(1,Math.max(0,(local-6)/2)):90;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
- }else{key.intensity=90;controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
+ }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
  const presentation=award?awardPresentation(local,reasonCount(item)):null;
  const introState=opening&&photo?openingState(local):null;
  const outroState=kind==='closing'?closingState(local):null;
@@ -229,12 +232,22 @@ function render(t){
  $('stage').dataset.closingDark=String(outroState?.dark??0);
  if(introState){const center=new T.Vector3(0,1.45,0).project(camera);$('stage').dataset.openingTrophyX=String((center.x+1)/2);}else delete $('stage').dataset.openingTrophyX;
  const id=segment?.id||'';if(id!==activeSegment){activeSegment=id;document.querySelectorAll('[data-segment]').forEach(b=>b.classList.toggle('active',b.dataset.segment===id));}
+ inspectionDirty=false;$('stage').dataset.renderCount=String(++renderCount);
 }
 function frame(now){
  const dt=Math.max(0,(now-last)/1000);last=now;const wasPlaying=playing;
  if(playing){time=Math.min(duration(),audio.position()??time+dt);if(time>=duration()){pauseTransport();$('play').textContent='播放';}}
- $('audio-panel').dataset.playing=String(Boolean(playing&&audio.position()!==null));
- if(!exportBusy&&(wasPlaying||recording||controls.enabled))render(time);
+ const audioPlaying=String(Boolean(playing&&audio.position()!==null));
+ if($('audio-panel').dataset.playing!==audioPlaying)$('audio-panel').dataset.playing=audioPlaying;
+ if(!exportBusy&&!backupBusy){
+  if(wasPlaying||recording)render(time);
+  else if(controls.enabled){
+   // OrbitControls emits change for user input and residual damping; the
+   // listener also catches updates performed between animation frames.
+   controls.update();
+   if(inspectionDirty)render(time,true);
+  }
+ }
  if(recording&&time>=duration()&&rec?.state==='recording')rec.stop();
  requestAnimationFrame(frame);
 }requestAnimationFrame(frame);
@@ -395,7 +408,7 @@ function downloadText(name,text,type='application/json'){const url=URL.createObj
 $('export-srt').onclick=()=>downloadText('ai-awards-subtitles.srt',toSrt(captionCues),'text/plain;charset=utf-8');
 $('export-narration').onclick=()=>downloadText('ai-awards-narration.txt',segments.map(s=>clock(s.start)+' '+s.label+'\n'+Object.values(scriptFor(s,narration.scripts)).join('\n')).join('\n\n'),'text/plain;charset=utf-8');
 function backupLock(value){
- backupBusy=value;document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,nav button,#time,#program-list button,#backup-panel input,#backup-panel button').forEach(e=>e.disabled=value);
+ backupBusy=value;$('stage').dataset.projectBusy=String(value);document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,nav button,#time,#program-list button,#backup-panel input,#backup-panel button').forEach(e=>e.disabled=value);
 }
 $('export-project').onclick=async()=>{
  if(backupBusy||recording||audioBusy||logoBusy)return;pauseTransport();$('play').textContent='播放';backupLock(true);
