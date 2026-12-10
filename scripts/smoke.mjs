@@ -12,15 +12,19 @@ try {
   await page.goto('http://127.0.0.1:4173');
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
   await mkdir('review',{recursive:true});
-  for(const kind of ['sculpture','classic','orbit','chip']){
+  for(const kind of ['genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
     await page.click('[data-view=hero]');
     await page.waitForTimeout(400);
     await page.locator('#stage').screenshot({path:'review/'+kind+'.png',timeout:30000});
   }
-  await page.selectOption('#design','sculpture');
+  await page.selectOption('#design','genesis');
+  for(const view of ['front','side','detail']){
+    await page.click('[data-view='+view+']');
+    await page.locator('#stage').screenshot({path:'review/genesis-'+view+'.png',timeout:30000});
+  }
   await page.click('#approve');
-  assert.match(await page.locator('#approval').innerText(),/AI 荣耀雕塑/);
+  assert.match(await page.locator('#approval').innerText(),/AI Genesis 智能之巅/);
   await page.selectOption('#mode','opening');
   await page.evaluate(()=>window.renderFrame(15));
   await page.locator('#stage').screenshot({path:'review/opening.png',timeout:30000});
