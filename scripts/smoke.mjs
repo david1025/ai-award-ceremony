@@ -206,6 +206,16 @@ try {
   await page.waitForFunction(()=>document.querySelector('#backup-status').textContent.includes('已恢复'));
   assert.match(await page.locator('#audio-count').innerText(),/^1 /);
   await page.selectOption('#narration-segment','a15');assert.equal(await page.locator('#narration-winner').inputValue(),'Claude 字幕测试');
+  assert.equal(await page.locator('#export-fps').inputValue(),'60');
+  assert.match(await page.locator('#export-info').innerText(),/28,800/);
+  await page.selectOption('#export-scope','sample');assert.match(await page.locator('#export-info').innerText(),/180/);
+  // Test actual fixed-rate encode + mux with a tiny canvas and stereo audio.
+  // Chromium in Linux CI may lack licensed AVC/AAC; WebM must work.
+  const encoded=await page.evaluate(()=>window.__exportSmoke('webm'));
+  assert.equal(encoded.frames,6);assert.equal(encoded.type,'video/webm');
+  assert.deepEqual(encoded.bytes.slice(0,4),[0x1a,0x45,0xdf,0xa3]);assert.ok(encoded.bytes.length>100);
+  const {writeFile}=await import('node:fs/promises');
+  await writeFile('review/export-60fps.webm',Buffer.from(encoded.bytes));
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}

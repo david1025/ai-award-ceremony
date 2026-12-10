@@ -95,5 +95,31 @@ export class CeremonyAudio{
    return true;
   });
  }
+ async renderOffline(plan,seconds,signal){
+  if(!plan.events.length||this.mix.muted)return null;
+  if(seconds>900)throw Error('带音轨的单次导出暂限15分钟，请分段导出。');
+  if(signal?.aborted)throw new DOMException('已取消导出','AbortError');
+  const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
+  if(!Offline)throw Error('浏览器不支持离线音频混音');
+  const rate=48000,ctx=new Offline(2,Math.ceil(seconds*rate),rate);
+  const music=ctx.createGain(),voice=ctx.createGain(),fx=ctx.createGain(),duck=ctx.createGain(),master=ctx.createGain(),limiter=ctx.createDynamicsCompressor();
+  const tracks={music,voice,fx};
+  music.gain.value=this.mix.music;voice.gain.value=this.mix.voice;fx.gain.value=this.mix.fx;
+  music.connect(duck).connect(master);voice.connect(master);fx.connect(master);master.connect(limiter).connect(ctx.destination);
+  const intervals=[];
+  for(const e of plan.events){
+   const buffer=this.buffers[e.id];if(!buffer)throw Error('音频未解码：'+e.id);
+   const end=Math.min(seconds,e.end);if(end<=e.start)continue;
+   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;src.connect(tracks[e.track]);src.start(e.start);src.stop(end);
+   if(e.track==='voice')intervals.push([e.start,end]);
+  }
+  intervals.sort((a,b)=>a[0]-b[0]);const merged=[];
+  for(const v of intervals){const last=merged.at(-1);if(last&&v[0]<=last[1]+.3)last[1]=Math.max(last[1],v[1]);else merged.push([...v]);}
+  duck.gain.setValueAtTime(1,0);
+  for(const [a,b] of merged){const lead=Math.max(0,a-.12);duck.gain.setValueAtTime(1,lead);duck.gain.linearRampToValueAtTime(.28,Math.max(lead+.001,a));duck.gain.setValueAtTime(.28,Math.max(a+.001,b));duck.gain.linearRampToValueAtTime(1,b+.25);}
+  const result=await ctx.startRendering();
+  if(signal?.aborted)throw new DOMException('已取消导出','AbortError');
+  return result;
+ }
  captureTrack(){return this.init()&&this.capture.stream.getAudioTracks()[0];}
 }

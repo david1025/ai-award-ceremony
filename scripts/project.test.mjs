@@ -109,3 +109,12 @@ test('optional extended timing preserves phase order and avoids truncating narra
  assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,506).id,'closing');
  assert.throws(()=>validateNarration({bad:{text:'x'}},s));
 });
+
+import {exportSpec,frameTime,slicePlan} from '../src/project/export-plan.js';
+test('1080p60 export schedules every frame at fixed time, independent of realtime',()=>{
+ const s=exportSpec(480,60);assert.equal(s.frames,28800);assert.equal(s.duration,480);
+ assert.equal(exportSpec(480,30).frames,14400);assert.equal(frameTime(28799,60),28799/60);
+ assert.equal(exportSpec(.1,60).frames,6);assert.equal(exportSpec(3,60).frames,180);
+ assert.throws(()=>exportSpec(30,24));
+ const p=slicePlan({duration:30,events:[{start:0,end:30},{start:7,end:8}]},3);assert.deepEqual(p.events,[{start:0,end:3}]);
+});
