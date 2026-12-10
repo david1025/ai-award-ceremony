@@ -95,3 +95,17 @@ test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  assert.deepEqual(buildAudioPlan({mode:'asset',segments,assets}).events,[]);
  assert.equal(validateMix({music:9,fx:-2}).music,1);assert.equal(validateMix({music:9,fx:-2}).fx,0);
 });
+
+import {scriptFor,makeCues,cueAt,toSrt,validateNarration} from '../src/project/narration.js';
+test('optional extended timing preserves phase order and avoids truncating narration',()=>{
+ const a=defaultAwards(),assets={'voice:a15':{duration:65},'voice:opening':{duration:37}};
+ const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,506);
+ const finale=s.find(x=>x.id==='a15');assert.equal(finale.duration,66);
+ const cues=makeCues(finale,scriptFor(finale,{}),t=>stageOffset(s,finale,t));
+ assert.ok(!cueAt(cues,finale.start+1).includes('Claude'));
+ assert.ok(cueAt(cues,finale.start+stageOffset(s,finale,10)).includes('Claude'));
+ assert.equal(buildAudioPlan({mode:'full',segments:s,assets}).warnings.length,0);
+ assert.equal(buildAudioPlan({mode:'award',segments:s,awardId:'a15',assets,sampleDuration:66}).warnings.length,0);
+ assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,506).id,'closing');
+ assert.throws(()=>validateNarration({bad:{text:'x'}},s));
+});

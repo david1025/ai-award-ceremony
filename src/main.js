@@ -14,7 +14,9 @@ import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwa
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
 import { CeremonyAudio } from './project/audio.js';
-import { TRACKS, buildAudioPlan } from './project/audio-plan.js';
+import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
+import { readNarration, writeNarration, scriptFor, makeCues, cueAt, toSrt } from './project/narration.js';
+import { createBackup, validateBackup } from './project/backup.js';
 import './style.css';
 const $=id=>document.getElementById(id);
 try { init(); } catch(e){$('error').textContent='3D 初始化失败：'+e.message;console.error(e);}
@@ -162,18 +164,20 @@ const fill=new T.DirectionalLight(0xffecd4,.8);fill.position.set(-4,3,5);scene.a
 const legacyHemi=scene.children.find(o=>o.isHemisphereLight);
 let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const pos=new Float32Array(3600);for(let i=0;i<pos.length;i+=3){pos[i]=(rand()-.5)*24;pos[i+1]=rand()*8;pos[i+2]=-6+rand()*3;}const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pos,3));const stars=new T.Points(pg,new T.PointsMaterial({color:0xd6ad68,size:.027,transparent:true,opacity:.45,depthWrite:false}));scene.add(stars);
 let time=0,playing=false,recording=false,rec=null,last=performance.now();
-const audio=new CeremonyAudio();let audioBusy=false;
+const audio=new CeremonyAudio();let audioBusy=false,backupBusy=false;
+let narration=readNarration(segments),captionCues=[],sampleCues=[],lastCaption='';
 function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=$('look').value==='cinema'?CINEMA_VIEWS.wide:STAGE_VIEWS.wide;camera.position.set(...v.position);controls.target.set(...v.target);controls.update();return;}const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
 resetCamera();
-const duration=()=> $('mode').value==='full'?TOTAL:30;
-function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardId:selectedId,assets:audio.assets});}
+const sampleDuration=(mode=$('mode').value)=>narration.settings.auto&&['opening','award'].includes(mode)?Math.max(30,Math.ceil((audio.assets['voice:'+(mode==='opening'?'opening':selectedId)]?.duration||0)+1)):30;
+const duration=()=> $('mode').value==='full'?segments.at(-1).end:sampleDuration();
+function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardId:selectedId,assets:audio.assets,sampleDuration:sampleDuration()});}
 function pauseTransport(){playing=false;audio.stop();}
 function playTransport(){playing=true;last=performance.now();try{audio.start(audioPlan(),time,()=>time).catch(e=>audioStatus('音频播放失败：'+e.message));}catch(e){audioStatus('音频播放失败：'+e.message);}}
 function audioStatus(message){$('audio-status').textContent=message;}
 function render(t){
  const mode=$('mode').value,full=mode==='full';
  const segment=full?resolveFrame(segments,t):null;
- const kind=segment?.kind||mode,local=segment?.local??t;
+ const kind=segment?.kind||mode,local=segment?.local??t*30/sampleDuration(mode);
  const item=segment?.award||getAward(),theme=full?(segment?.award?.theme||'gold'):$('theme').value;
  const brand=kind==='award'?resolveAwardBrand(item):'';
  const logo=brand?logoImages[brand]||null:null;
@@ -198,8 +202,8 @@ function render(t){
  const presentation=award?awardPresentation(local,reasonCount(item)):null;
  overlayMaterial.opacity=presentation?.alpha??1;
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
- if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(overlayScene,overlayCamera);renderer.autoClear=auto;}
- $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / 08:00':t.toFixed(1)+' / 30s';
+ if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&lastCaption){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}renderer.autoClear=auto;}
+ $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
  if(photo&&award){const center=new T.Vector3(0,1.4,0).project(camera);$('stage').dataset.trophyScreenX=String((center.x+1)/2);$('stage').dataset.plaqueFacingError=String(Math.abs(trophy.rotation.y-Math.atan2(camera.position.x,camera.position.z)));}else{delete $('stage').dataset.trophyScreenX;delete $('stage').dataset.plaqueFacingError;}$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
  $('stage').dataset.awardId=award?item.id:'';$('stage').dataset.logoReady=String(Boolean(logo));
@@ -210,6 +214,7 @@ function render(t){
  $('stage').dataset.reasonVisible=String(Boolean(presentation?.reasonVisible));
  const logoStatus=award?('当前播放：'+item.winner+' | 品牌：'+(brand||'不使用 Logo')+' | '+(logo?(presentation.phase==='winner'?'Logo 揭晓展示':'Logo 已加载'):(logoBusy?'Logo 正在加载':brand?'未上传或未解码 Logo':'仅文字'))):'';
  if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
+ $('stage').dataset.caption=cinematic&&narration.settings.subtitles?lastCaption:'';
  const id=segment?.id||'';if(id!==activeSegment){activeSegment=id;document.querySelectorAll('[data-segment]').forEach(b=>b.classList.toggle('active',b.dataset.segment===id));}
 }
 function frame(now){
@@ -220,12 +225,12 @@ function frame(now){
  if(recording&&time>=duration()&&rec?.state==='recording')rec.stop();
  requestAnimationFrame(frame);
 }requestAnimationFrame(frame);
-function startMode(mode){if(recording)return;if(audioBusy){audioStatus('音频素材正在读取，请稍后播放。');return;}$('mode').value=mode;time=0;playTransport();$('play').textContent='暂停';render(time);}
+function startMode(mode){if(recording||backupBusy)return;if(audioBusy){audioStatus('音频素材正在读取，请稍后播放。');return;}$('mode').value=mode;time=0;refreshCues();playTransport();$('play').textContent='暂停';render(time);}
 $('play-opening').onclick=()=>startMode('opening');$('play-award').onclick=()=>startMode('award');$('play-full').onclick=()=>startMode('full');
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen();}catch(e){$('error').textContent='全屏不可用：'+e.message;}};
-$('play').onclick=()=>{if(recording)return;if(!playing&&audioBusy){audioStatus('音频素材正在读取，请稍后播放。');return;}if(time>=duration())time=0;if(playing)pauseTransport();else playTransport();$('play').textContent=playing?'暂停':'播放';};
+$('play').onclick=()=>{if(recording||backupBusy)return;if(!playing&&audioBusy){audioStatus('音频素材正在读取，请稍后播放。');return;}if(time>=duration())time=0;if(playing)pauseTransport();else playTransport();$('play').textContent=playing?'暂停':'播放';};
 $('time').oninput=e=>{if(!recording){time=Number(e.target.value);pauseTransport();$('play').textContent='播放';render(time);}};
-$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;pauseTransport();$('play').textContent='播放';resetCamera();}render(time);};$('mode').onchange=()=>{time=0;pauseTransport();$('play').textContent='播放';resetCamera();render(time);};$('look').onchange=()=>{if(recording)return;pauseTransport();$('play').textContent='播放';resetCamera();render(time);};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);venue.setTheme(v);render(time);};
+$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;pauseTransport();$('play').textContent='播放';resetCamera();}render(time);};$('mode').onchange=()=>{time=0;refreshCues();pauseTransport();$('play').textContent='播放';resetCamera();render(time);};$('look').onchange=()=>{if(recording)return;pauseTransport();$('play').textContent='播放';resetCamera();render(time);};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);venue.setTheme(v);render(time);};
 function saveProject(){
  try{saveAwards(awards);notify('奖项已保存至当前浏览器。');}catch(e){notify('本地保存失败：'+e.message);}
 }
@@ -236,7 +241,7 @@ function refreshAwardList(){
 }
 function refreshTimeline(){
  if(playing){pauseTransport();$('play').textContent='播放';}
- segments=timeline(awards);const list=$('program-list');list.replaceChildren();
+ segments=timeline(awards,{auto:narration.settings.auto,assets:audio.assets});time=Math.min(time,duration());$('program-title').textContent='节目时间轴 · '+clock(segments.at(-1).end);const list=$('program-list');list.replaceChildren();
  for(const s of segments){
   const b=document.createElement('button');b.type='button';b.dataset.segment=s.id;b.className='program-item';
   const label=document.createElement('span');label.textContent=s.label;
@@ -245,7 +250,7 @@ function refreshTimeline(){
   list.append(b);
  }
  activeSegment='__refresh__';
- refreshAudioChoices();
+ refreshAudioChoices();refreshNarrationChoices();refreshCues();
 }
 function refreshLibrary(preferred){
  const select=$('logo-brand'),prev=typeof preferred==='string'?preferred:select.value;select.replaceChildren();
@@ -259,7 +264,7 @@ function refreshEditor(){
  refreshLibrary(resolveAwardBrand(a));
 }
 for(const b of BRANDS)$('award-brand').add(new Option(b,b));
-$('award-select').onchange=()=>{if($('mode').value==='award'&&playing){pauseTransport();$('play').textContent='播放';}selectedId=$('award-select').value;refreshEditor();render(time);};
+$('award-select').onchange=()=>{if($('mode').value==='award'&&playing){pauseTransport();$('play').textContent='播放';}selectedId=$('award-select').value;refreshEditor();refreshCues();time=Math.min(time,duration());render(time);};
 for(const [id,key,max] of [['award-title','title',36],['award-winner','winner',36],['award-reason','reason',240]]){
  $(id).addEventListener('change',()=>{
   const a=currentAward(),value=$(id).value.trim();if(!value||value.length>max){$(id).value=a[key];notify('字段不能为空或超长。');return;}
@@ -319,22 +324,98 @@ $('audio-file').onchange=async e=>{
  pauseTransport();$('play').textContent='播放';audioBusy=true;audioControls();
  try{await audio.upload(id,f);audioStatus('音频已保存至当前浏览器。');}
  catch(e){audioStatus('导入失败：'+e.message);}
- finally{audioBusy=false;e.target.value='';audioControls();refreshAudioInfo();}
+ finally{audioBusy=false;e.target.value='';audioControls();refreshTimeline();render(time);}
 };
 $('audio-remove').onclick=async()=>{
  if(audioBusy||recording)return;pauseTransport();$('play').textContent='播放';
  audioBusy=true;audioControls();
  try{await audio.delete($('audio-slot').value);audioStatus('音频已移除。');}catch(e){audioStatus('删除失败：'+e.message);}
- finally{audioBusy=false;audioControls();refreshAudioInfo();}
+ finally{audioBusy=false;audioControls();refreshTimeline();render(time);}
 };
 for(const k of ['music','voice','fx'])$('volume-'+k).oninput=e=>{audio.setMix({...audio.mix,[k]:Number(e.target.value)});refreshAudioInfo();};
 $('audio-mute').onchange=e=>audio.setMix({...audio.mix,muted:e.target.checked});
+// Captions are composited into the exported WebGL image, independently of
+// the main award card opacity. Cache each text cue, not each frame.
+const captionCanvas=document.createElement('canvas');captionCanvas.width=1920;captionCanvas.height=1080;
+const captionCtx=captionCanvas.getContext('2d'),captionTex=new T.CanvasTexture(captionCanvas);
+captionTex.colorSpace=T.SRGBColorSpace;captionTex.generateMipmaps=false;captionTex.minFilter=T.LinearFilter;
+const captionScene=new T.Scene();captionScene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:captionTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false})));
+function renderCaption(cues,t){
+ const value=narration.settings.subtitles?cueAt(cues,t):'';
+ if(value===lastCaption)return;lastCaption=value;
+ captionCtx.clearRect(0,0,1920,1080);
+ if(value){
+  let size=42;const c=captionCtx;c.textAlign='center';c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';
+  while(c.measureText(value).width>1670&&size>28){size-=2;c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';}
+  const w=Math.min(1770,c.measureText(value).width+70);
+  c.fillStyle='rgba(0,0,0,.74)';c.beginPath();c.roundRect((1920-w)/2,978,w,70,12);c.fill();
+  c.fillStyle='#fff6e6';c.fillText(value,960,1027,1670);
+ }
+ captionTex.needsUpdate=true;
+}
+function refreshCues(){
+ captionCues=segments.flatMap(s=>makeCues(s,scriptFor(s,narration.scripts),local=>stageOffset(segments,s,local)));
+ const mode=$('mode').value,s=segments.find(s=>s.id===(mode==='opening'?'opening':selectedId));
+ sampleCues=s?makeCues({...s,start:0,duration:sampleDuration(mode)},scriptFor(s,narration.scripts),local=>local*sampleDuration(mode)/30):[];
+}
+function refreshNarrationChoices(){
+ const sel=$('narration-segment'),old=sel.value;sel.replaceChildren();
+ for(const s of segments)sel.add(new Option(s.label,s.id));
+ sel.value=segments.some(s=>s.id===old)?old:selectedId;refreshNarrationEditor();
+}
+function refreshNarrationEditor(){
+ const s=segments.find(x=>x.id===$('narration-segment').value),script=scriptFor(s,narration.scripts);
+ for(const k of ['title','winner','reason','text']){
+  const field=$('narration-'+k);field.closest('label').hidden=!Object.hasOwn(script,k);field.value=script[k]||'';
+ }
+ $('auto-duration').checked=narration.settings.auto;$('show-subtitles').checked=narration.settings.subtitles;
+}
+function saveNarration(){try{writeNarration(narration.scripts,narration.settings);}catch(e){audioStatus('旁白配置保存失败：'+e.message);}}
+$('narration-segment').onchange=refreshNarrationEditor;
+$('save-narration').onclick=()=>{
+ const s=segments.find(x=>x.id===$('narration-segment').value),fields=s.kind==='award'?['title','winner','reason']:['text'];
+ narration.scripts[s.id]=Object.fromEntries(fields.map(k=>[k,$('narration-'+k).value.trim()]));saveNarration();refreshCues();render(time);audioStatus('旁白稿已保存；字幕时间为估算。');
+};
+$('auto-duration').onchange=e=>{pauseTransport();$('play').textContent='播放';narration.settings.auto=e.target.checked;saveNarration();refreshTimeline();render(time);};
+$('show-subtitles').onchange=e=>{narration.settings.subtitles=e.target.checked;saveNarration();refreshCues();render(time);};
+function downloadText(name,text,type='application/json'){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+$('export-srt').onclick=()=>downloadText('ai-awards-subtitles.srt',toSrt(captionCues),'text/plain;charset=utf-8');
+$('export-narration').onclick=()=>downloadText('ai-awards-narration.txt',segments.map(s=>clock(s.start)+' '+s.label+'\n'+Object.values(scriptFor(s,narration.scripts)).join('\n')).join('\n\n'),'text/plain;charset=utf-8');
+function backupLock(value){
+ backupBusy=value;document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,nav button,#time,#program-list button,#backup-panel input,#backup-panel button').forEach(e=>e.disabled=value);
+}
+$('export-project').onclick=async()=>{
+ if(backupBusy||recording||audioBusy||logoBusy)return;pauseTransport();$('play').textContent='播放';backupLock(true);
+ try{const data=await createBackup({awards,logos:logoData,scripts:narration.scripts,settings:narration.settings,mix:audio.mix,visual:{look:$('look').value,design:$('design').value,theme:$('theme').value}},await audio.records());downloadText('ai-awards-project.json',JSON.stringify(data));$('backup-status').textContent='项目备份已生成。';}
+ catch(e){$('backup-status').textContent='备份失败：'+e.message;}finally{backupLock(false);}
+};
+$('import-project').onchange=async e=>{
+ const file=e.target.files[0];if(!file||backupBusy||recording||audioBusy||logoBusy)return;
+ if(!confirm('导入将替换当前项目、Logo 和音频。请先备份现有项目，确认继续？')){e.target.value='';return;}
+ pauseTransport();$('play').textContent='播放';backupLock(true);
+ try{
+  if(file.size>145*1024*1024)throw Error('备份文件过大');
+  const next=validateBackup(JSON.parse(await file.text())),images={};
+  for(const [brand,data] of Object.entries(next.logos))images[brand]=await decodeImage(data);
+  const prepared=await audio.prepareRecords(next.records);
+  // Validate/decode everything before writing. Roll back localStorage if the
+  // atomic IndexedDB replacement fails; do not touch in-memory state until then.
+  const keys=['ai-awards-project-v1','ai-awards-logos-v1','ai-awards-narration-v1','ai-awards-audio-mix-v1'];
+  const old=keys.map(k=>localStorage.getItem(k));
+  try{saveAwards(next.awards);saveLogos(next.logos);writeNarration(next.scripts,next.settings);localStorage.setItem(keys[3],JSON.stringify(next.mix));await audio.replaceRecords(next.records,prepared);}
+  catch(err){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i]);}catch{}});throw err;}
+  awards=next.awards;logoData=next.logos;logoImages=images;logoRevision++;narration={scripts:next.scripts,settings:next.settings};audio.setMix(next.mix);
+  $('look').value=next.visual.look;$('theme').value=next.visual.theme;$('design').value=next.visual.design;build(next.visual.design);
+  selectedId=awards[0].id;time=0;$('mode').value='stage';refreshAwardList();refreshEditor();refreshTimeline();resetCamera();render(time);
+  $('backup-status').textContent='项目、Logo、音频及旁白已恢复。';
+ }catch(err){$('backup-status').textContent='恢复失败：'+err.message;}finally{e.target.value='';backupLock(false);}
+};
 refreshAwardList();refreshEditor();refreshTimeline();
 async function loadAudio(){
  audioBusy=true;audioControls();
  try{const failed=await audio.load();if(failed.length)audioStatus('部分音频无法解码：'+failed.join('、'));}
  catch(e){audioStatus('本地音频读取失败：'+e.message);}
- finally{audioBusy=false;audioControls();refreshAudioInfo();$('audio-panel').dataset.ready='true';}
+ finally{audioBusy=false;audioControls();refreshTimeline();render(time);$('audio-panel').dataset.ready='true';}
 }
 loadAudio();
 async function loadLogos(){
@@ -360,6 +441,6 @@ document.querySelectorAll('[data-stage-view]').forEach(b=>b.onclick=()=>{
 
 $('snapshot').onclick=()=>{render(time);renderer.domElement.toBlob(blob=>{if(!blob){$('error').textContent='截图失败';return;}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('design').value+'-'+$('mode').value+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);},'image/png');};
 window.__awardStudioReady=true;
-$('record').onclick=()=>{if(recording){if(rec?.state==='recording')rec.stop();return;}if(logoBusy||audioBusy){notify('素材正在读取，请完成后再录制。');return;}if($('mode').value==='full'){notify('完整盛典暂支持预览；正式 MP4 导出将在后续实现。');return;}if(!['opening','award'].includes($('mode').value)){$('mode').value='opening';time=0;pauseTransport();resetCamera();render(time);}if(!window.MediaRecorder||!renderer.domElement.captureStream){$('error').textContent='浏览器不支持录制';return;}let stream;try{stream=renderer.domElement.captureStream(30);const hasAudio=audioPlan().events.length>0;if(hasAudio)stream.addTrack(audio.captureTrack().clone());const mime=(hasAudio?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']).find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('WebM 编码不可用');rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('mode').value+'.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stream.getTracks().forEach(t=>t.stop());recording=false;pauseTransport();$('record').textContent='录制当前动画';$('play').textContent='播放';document.querySelectorAll('aside input,aside select,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=false);};pauseTransport();time=0;render(0);rec.start();recording=true;playTransport();$('record').textContent='停止并保存';document.querySelectorAll('aside input,aside select,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=true);}catch(e){stream?.getTracks().forEach(t=>t.stop());$('error').textContent=e.message;}};
+$('record').onclick=()=>{if(recording){if(rec?.state==='recording')rec.stop();return;}if(logoBusy||audioBusy||backupBusy){notify('素材正在读取，请完成后再录制。');return;}if($('mode').value==='full'){notify('完整盛典暂支持预览；正式 MP4 导出将在后续实现。');return;}if(!['opening','award'].includes($('mode').value)){$('mode').value='opening';refreshCues();time=0;pauseTransport();resetCamera();render(time);}if(!window.MediaRecorder||!renderer.domElement.captureStream){$('error').textContent='浏览器不支持录制';return;}let stream;try{stream=renderer.domElement.captureStream(30);const hasAudio=audioPlan().events.length>0;if(hasAudio)stream.addTrack(audio.captureTrack().clone());const mime=(hasAudio?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']).find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('WebM 编码不可用');rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('mode').value+'.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stream.getTracks().forEach(t=>t.stop());recording=false;pauseTransport();$('record').textContent='录制当前动画';$('play').textContent='播放';document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,#backup-panel input,#backup-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=false);};pauseTransport();time=0;render(0);rec.start();recording=true;playTransport();$('record').textContent='停止并保存';document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,#backup-panel input,#backup-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=true);}catch(e){stream?.getTracks().forEach(t=>t.stop());$('error').textContent=e.message;}};
 window.renderFrame=t=>{pauseTransport();$('play').textContent='播放';time=Math.max(0,Math.min(duration(),t));render(time);};
 }

@@ -40,16 +40,20 @@ export function validateAwards(data){
   return {...d,title:a.title.trim(),winner:a.winner.trim(),reason:a.reason.trim(),brand:resolveAwardBrand(a),theme:a.theme};
  });
 }
-export function timeline(awards){
+export function timeline(awards,{auto=false,assets={}}={}){
  let time=0;const segments=[];
- const add=(id,kind,label,duration,award=null)=>{segments.push({id,kind,label,start:time,end:time+duration,duration,award});time+=duration;};
+ const add=(id,kind,label,baseDuration,award=null)=>{
+  const voice=Number(assets['voice:'+id]?.duration)||0;
+  const duration=auto?Math.max(baseDuration,Math.ceil(voice+1)):baseDuration;
+  segments.push({id,kind,label,start:time,end:time+duration,duration,baseDuration,award});time+=duration;
+ };
  add('opening','opening','电影开场',30);
  add('intro','intro','盛典正式开幕',25);
  add('recap','recap','年度回顾',20);
  add('rules','rules','评选说明',10);
  for(const a of awards)add(a.id,'award',a.title+' · '+a.winner,a.duration,a);
  add('closing','closing','盛典闭幕',35);
- if(time!==TOTAL)throw Error('时间轴总长度不正确');
+ if(!auto&&time!==TOTAL)throw Error('时间轴总长度不正确');
  return segments;
 }
 // Continuous-speed retiming through the extended finale reveal.
@@ -59,12 +63,13 @@ function finaleTime(t){
  return (2*v*v*v-3*v*v+1)*y0+(v*v*v-2*v*v+v)*h*m0+(-2*v*v*v+3*v*v)*y1+(v*v*v-v*v)*h*m1;
 }
 export function resolveFrame(segments,t){
- const value=Math.max(0,Math.min(TOTAL,Number.isFinite(t)?t:0));
+ const value=Math.max(0,Math.min(segments.at(-1).end,Number.isFinite(t)?t:0));
  const seg=segments.find(s=>value<s.end)||segments.at(-1);
  const elapsed=value-seg.start;
  // 30s template is normalized for standard awards; the finale deliberately
  // holds longer on the reveal without slowing every camera move.
- const local=seg.kind==='award'?(seg.duration===48?finaleTime(elapsed):elapsed*30/seg.duration):elapsed;
+ const base=seg.baseDuration||seg.duration,normalized=elapsed*base/seg.duration;
+ const local=seg.kind==='award'?(base===48?finaleTime(normalized):normalized*30/base):normalized;
  return {...seg,elapsed,local};
 }
 export const clock=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');

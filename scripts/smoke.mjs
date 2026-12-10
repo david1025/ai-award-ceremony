@@ -188,6 +188,24 @@ try {
   assert.match(await page.locator('#audio-count').innerText(),/^2 /);
   await page.selectOption('#audio-slot','voice:a15');assert.match(await page.locator('#audio-file-info').innerText(),/test-voice.wav/);
   await page.click('#audio-remove');await page.waitForFunction(()=>document.querySelector('#audio-count').textContent.startsWith('1 '));
+  await page.selectOption('#narration-segment','a15');
+  await page.fill('#narration-winner','Claude 字幕测试');
+  await page.click('#save-narration');
+  await page.check('#show-subtitles');
+  await page.selectOption('#mode','award');
+  await page.evaluate(()=>window.renderFrame(10));
+  assert.match(await page.locator('#stage').getAttribute('data-caption'),/Claude 字幕测试/);
+  await page.evaluate(()=>window.renderFrame(2));
+  assert.ok(!(await page.locator('#stage').getAttribute('data-caption')).includes('Claude'));
+  await page.check('#auto-duration');assert.match(await page.locator('#program-title').innerText(),/08:00/);
+  await page.locator('#backup-panel summary').click();
+  const downloaded=page.waitForEvent('download');await page.click('#export-project');
+  const file=await (await downloaded).path();assert.ok(file);
+  page.once('dialog',d=>d.accept());
+  await page.locator('#import-project').setInputFiles(file);
+  await page.waitForFunction(()=>document.querySelector('#backup-status').textContent.includes('已恢复'));
+  assert.match(await page.locator('#audio-count').innerText(),/^1 /);
+  await page.selectOption('#narration-segment','a15');assert.equal(await page.locator('#narration-winner').inputValue(),'Claude 字幕测试');
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}

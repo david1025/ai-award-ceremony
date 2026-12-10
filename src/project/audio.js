@@ -51,6 +51,14 @@ export class CeremonyAudio{
   this.assets[id]={name:file.name,duration:buffer.duration};this.buffers[id]=buffer;
  }
  async delete(id){await remove(id);delete this.assets[id];delete this.buffers[id];}
+ async records(){return readAll();}
+ async prepareRecords(records){
+  const assets={},buffers={};for(const r of records){const buffer=await this.init().decodeAudioData(await r.blob.arrayBuffer());const max=r.id==='music'?600:r.id.startsWith('voice:')?180:10;if(!buffer.duration||buffer.duration>max)throw Error('音频时长无效：'+r.name);assets[r.id]={name:r.name,duration:buffer.duration};buffers[r.id]=buffer;}return {assets,buffers};
+ }
+ async replaceRecords(records,prepared){
+  const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite'),s=tx.objectStore(STORE);s.clear();for(const r of records)s.put(r);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('备份恢复中断'));});
+  this.stop();this.assets=prepared.assets;this.buffers=prepared.buffers;
+ }
  stop(){
   this.generation++;this.anchor=null;
   for(const s of this.sources){try{s.stop();}catch{}try{s.disconnect();}catch{}}

@@ -14,10 +14,10 @@ export function stageOffset(segments,segment,local){
  return local===0?0:(lo+hi)/2;
 }
 // Asset lengths are source seconds. No time-stretch or automatic truncation of files.
-export function buildAudioPlan({mode,segments,awardId,assets}){
+export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30}){
  if(!['full','opening','award'].includes(mode))return {duration:30,events:[],warnings:[]};
- const list=mode==='full'?segments:mode==='opening'?[{id:'opening',kind:'opening',start:0,duration:30}]:[{id:awardId,kind:'award',start:0,duration:30}];
- const duration=mode==='full'?segments.at(-1).end:30,events=[],warnings=[];
+ const list=mode==='full'?segments:mode==='opening'?[{id:'opening',kind:'opening',start:0,duration:sampleDuration}]:[{id:awardId,kind:'award',start:0,duration:sampleDuration}];
+ const duration=mode==='full'?segments.at(-1).end:sampleDuration,events=[],warnings=[];
  const length=id=>Number(assets[id]?.duration)||0;
  if(length('music')>0)events.push({id:'music',track:'music',start:0,end:duration,loop:true});
  function event(id,track,start,limit){
@@ -31,7 +31,7 @@ export function buildAudioPlan({mode,segments,awardId,assets}){
   event('voice:'+s.id,'voice',s.start,end);
   if(s.kind==='award'){
    for(const [id,local] of [['title',0],['winner',7],['reason',13]]){
-    const offset=mode==='full'?stageOffset(segments,s,local):local;
+    const offset=mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30;
     event(id,'fx',s.start+offset,end);
    }
   }
