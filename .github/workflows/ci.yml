@@ -39,7 +39,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Configure Pages (requires Settings > Pages > Source: GitHub Actions)
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Deploy
         id: deployment
