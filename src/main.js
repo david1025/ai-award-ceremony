@@ -5,27 +5,28 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import './style.css';
 const $=id=>document.getElementById(id);
 try { init(); } catch(e){$('error').textContent='3D 初始化失败：'+e.message;console.error(e);}
 function init(){
 const scene=new T.Scene(); scene.background=new T.Color(0x030711);scene.fog=new T.FogExp2(0x030711,.025);
 const camera=new T.PerspectiveCamera(38,16/9,.1,100);
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(1920,1080,false);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;$('stage').appendChild(renderer.domElement);
-const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();pmrem.dispose();
-const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new T.Vector2(1920,1080),.35,.6,.85));composer.addPass(new OutputPass());
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.2,0);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=28;controls.maxPolarAngle=Math.PI*.49;
-const gold=new T.MeshStandardMaterial({color:0xd9a64a,metalness:.96,roughness:.22});
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(1920,1080,false);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;$('stage').appendChild(renderer.domElement);
+const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;scene.environmentIntensity=.65;room.dispose();pmrem.dispose();
+const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new T.Vector2(1920,1080),.12,.35,1.15));composer.addPass(new OutputPass());
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.2,0);controls.enableDamping=true;controls.minDistance=1.8;controls.maxDistance=28;controls.maxPolarAngle=Math.PI*.49;
+const gold=new T.MeshStandardMaterial({color:0xc99a50,metalness:1,roughness:.30});
 const dark=new T.MeshStandardMaterial({color:0x101827,metalness:.65,roughness:.28});
-const trim=new T.MeshStandardMaterial({color:0xf0ca82,metalness:1,roughness:.16});
+const trim=new T.MeshStandardMaterial({color:0xe0b76e,metalness:1,roughness:.25});
 const brushed=new T.MeshStandardMaterial({color:0xb58b44,metalness:1,roughness:.38});
-const glass=new T.MeshPhysicalMaterial({color:0x9edbff,metalness:.12,roughness:.16,clearcoat:1,emissive:0x144a8f,emissiveIntensity:.35});
-const glow=new T.MeshStandardMaterial({color:0x77dfff,emissive:0x178dff,emissiveIntensity:2.6,metalness:.2,roughness:.2});
+const glass=new T.MeshPhysicalMaterial({color:0x9edbff,metalness:.12,roughness:.16,clearcoat:1,emissive:0x144a8f,emissiveIntensity:.10});
+const glow=new T.MeshStandardMaterial({color:0x77dfff,emissive:0x178dff,emissiveIntensity:.32,metalness:.2,roughness:.2});
 const led=new T.MeshBasicMaterial({color:0x205df0});
 function mesh(g,m,parent,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;}
 function cyl(parent,r1,r2,h,y,m=gold){return mesh(new T.CylinderGeometry(r1,r2,h,80),m,parent,0,y,0);}
 function ring(parent,r,t,y,m=gold){const o=mesh(new T.TorusGeometry(r,t,16,100),m,parent,0,y,0);o.rotation.x=Math.PI/2;return o;}
-const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x090e1c,metalness:.6,roughness:.25}),scene);floor.rotation.x=-Math.PI/2;floor.position.y=-.04;
+const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x050810,metalness:.08,roughness:.88,envMapIntensity:.12}),scene);floor.rotation.x=-Math.PI/2;floor.position.y=-.04;
 const stage=new T.Group();scene.add(stage);cyl(stage,5.6,5.8,.25,.1,dark);ring(stage,5.5,.025,.24,led);cyl(stage,1.55,1.7,.38,.4,dark);ring(stage,1.56,.025,.59,led);
 const screenCanvas=document.createElement('canvas');screenCanvas.width=1600;screenCanvas.height=640;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;
 let logo=null;
@@ -33,7 +34,47 @@ function screen(){ctx.fillStyle='#071329';ctx.fillRect(0,0,1600,640);const grad=
 mesh(new T.BoxGeometry(12.3,4.9,.2),dark,stage,0,3.8,-5.1);mesh(new T.PlaneGeometry(12,4.8),new T.MeshBasicMaterial({map:screenTex}),stage,0,3.8,-4.98);
 for(const side of [-1,1])for(let i=0;i<6;i++){const x=side*(6.4+i*.35);mesh(new T.BoxGeometry(.06,3.4+i*.19,.06),led,stage,x,2.4,-4.5+i*.45);}
 const trophy=new T.Group();scene.add(trophy);
+const obsidian=new T.MeshStandardMaterial({color:0x090c12,roughness:.38,metalness:.28,envMapIntensity:.45});
+const inset=new T.MeshStandardMaterial({color:0x12283a,metalness:.65,roughness:.33,emissive:0x163a55,emissiveIntensity:.12});
+function sculpture(){
+  // Original abstract humanoid: elongated, closed silhouette, no copied award pose.
+  const g=new T.Group();trophy.add(g);
+  const base=mesh(new RoundedBoxGeometry(1.12,.28,.84,4,.065),obsidian,g,0,.16,0);
+  mesh(new RoundedBoxGeometry(1.15,.045,.87,3,.02),trim,g,0,.035,0);
+  mesh(new RoundedBoxGeometry(.91,.075,.65,4,.03),brushed,g,0,.32,0);
+  function form(points,depth,material=gold,x=0,y=0,z=0){
+    const shape=new T.Shape();shape.moveTo(...points[0]);for(const q of points.slice(1))shape.lineTo(...q);shape.closePath();
+    const geo=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelThickness:.045,bevelSize:.04,bevelSegments:5,steps:1,curveSegments:24});geo.translate(0,0,-depth/2);
+    return mesh(geo,material,g,x,y,z);
+  }
+  // Tapered architectural body, integrated lower limbs, strong shoulder silhouette.
+  form([[-.23,.39],[.23,.39],[.22,.93],[.18,1.27],[.23,1.65],[.40,1.94],[.32,2.08],[.13,2.13],[-.13,2.13],[-.32,2.08],[-.40,1.94],[-.23,1.65],[-.18,1.27],[-.22,.93]],.25);
+  const neck=mesh(new T.CylinderGeometry(.105,.14,.18,48),brushed,g,0,2.13,0);
+  const head=mesh(new T.SphereGeometry(1,64,40),gold,g,0,2.40,0);head.scale.set(.205,.255,.175);
+  // Swept arms integrated into the torso, avoiding a literal human replica.
+  for(const sign of [-1,1]){
+    const path=new T.CatmullRomCurve3([[sign*.31,1.99,0],[sign*.39,1.82,.015],[sign*.32,1.53,.075],[sign*.18,1.33,.19],[sign*.09,1.46,.20]].map(v=>new T.Vector3(...v)));
+    mesh(new T.TubeGeometry(path,64,.075,18,false),trim,g);
+    const seam=new T.CatmullRomCurve3([[sign*.13,.48,.15],[sign*.10,.95,.15],[sign*.07,1.25,.15],[sign*.11,1.57,.15],[sign*.22,1.87,.15]].map(v=>new T.Vector3(...v)));
+    mesh(new T.TubeGeometry(seam,40,.009,8,false),brushed,g);
+  }
+  // Small embedded AI medallion, deliberately non-blooming.
+  const core=mesh(new T.CylinderGeometry(.125,.125,.045,6),inset,g,0,1.76,.18);core.rotation.x=Math.PI/2;
+  const bezel=mesh(new T.TorusGeometry(.14,.015,10,6),trim,g,0,1.76,.205);bezel.rotation.z=Math.PI/6;
+  for(const sign of [-1,1])for(let i=0;i<3;i++){
+    const y=1.68-i*.075;const pts=[[sign*.075,1.76,.207],[sign*.12,y,.187],[sign*(.19-i*.012),y,.157]].map(v=>new T.Vector3(...v));
+    mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),16,.005,6,false),inset,g);
+    mesh(new T.SphereGeometry(.013,12,8),trim,g,sign*(.19-i*.012),y,.157);
+  }
+  // A clean, original geometric backplate rather than a luminous halo.
+  for(const sign of [-1,1]){
+    const path=new T.CatmullRomCurve3([[sign*.22,.49,-.06],[sign*.40,1.03,-.16],[sign*.47,1.63,-.17],[sign*.40,2.09,-.15],[sign*.24,2.35,-.10]].map(v=>new T.Vector3(...v)));
+    mesh(new T.TubeGeometry(path,64,.035,12,false),brushed,g);
+  }
+}
+
 function build(kind){while(trophy.children.length){const o=trophy.children[0];trophy.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material?.map&&c.material!==gold&&c.material!==dark&&c.material!==glow){c.material.map.dispose();c.material.dispose();}});}
+if(kind==='sculpture'){sculpture();}else{
 cyl(trophy,.72,.76,.08,.04,dark);cyl(trophy,.64,.72,.08,.12,trim);cyl(trophy,.60,.64,.26,.29,dark);ring(trophy,.61,.012,.41,trim);cyl(trophy,.36,.49,.10,.47,brushed);cyl(trophy,.23,.36,.10,.56,trim);
 const stemPoints=[[.23,.60],[.21,.69],[.15,.81],[.12,.94],[.14,1.08],[.20,1.18],[.18,1.27]].map(p=>new T.Vector2(...p));
 mesh(new T.LatheGeometry(stemPoints,96),gold,trophy);ring(trophy,.22,.018,.65,trim);ring(trophy,.18,.012,1.22,trim);
@@ -45,21 +86,23 @@ for(let i=0;i<24;i++){const a=i*Math.PI/12;const pts=[[.49,1.69],[.55,1.84],[.59
 }
 else if(kind==='orbit'){for(let i=0;i<3;i++){const o=mesh(new T.TorusGeometry(.77,.075,18,100),gold,trophy,0,2.15,0);o.rotation.set(i*Math.PI/3,.6+i*.6,0);}mesh(new T.IcosahedronGeometry(.43,2),glow,trophy,0,2.15,0);}
 else{const plate=mesh(new T.BoxGeometry(1.18,1.48,.22),gold,trophy,0,2.02,0);plate.rotation.z=Math.PI/12;mesh(new T.BoxGeometry(.65,.65,.27),dark,plate,0,0,0);mesh(new T.BoxGeometry(.4,.4,.29),glow,plate,0,0,0);for(let i=0;i<7;i++){const p=(i-3)*.13;mesh(new T.BoxGeometry(.06,.25,.12),gold,plate,p,.82,0);mesh(new T.BoxGeometry(.06,.25,.12),gold,plate,p,-.82,0);}}
-const plaque=document.createElement('canvas');plaque.width=512;plaque.height=128;const p=plaque.getContext('2d');p.fillStyle='#1c2028';p.fillRect(0,0,512,128);p.fillStyle='#e2b96a';p.textAlign='center';p.font='bold 38px sans-serif';p.fillText('AI AWARDS',256,55);p.font='28px sans-serif';p.fillText('2026',256,100);const tx=new T.CanvasTexture(plaque);tx.colorSpace=T.SRGBColorSpace;mesh(new T.PlaneGeometry(.65,.16),new T.MeshBasicMaterial({map:tx}),trophy,0,.28,.643);}
-build('classic');
-const key=new T.SpotLight(0xffdfaa,150,35,.45,.5,1.5);key.position.set(4,9,7);key.target.position.set(0,2,0);scene.add(key,key.target);const rim=new T.PointLight(0x286aff,120,30,1.5);rim.position.set(-5,4,-3);scene.add(rim,new T.HemisphereLight(0xb8d9ff,0x19101b,1.5));
-let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const pos=new Float32Array(3600);for(let i=0;i<pos.length;i+=3){pos[i]=(rand()-.5)*32;pos[i+1]=rand()*15;pos[i+2]=(rand()-.5)*30;}const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pos,3));const stars=new T.Points(pg,new T.PointsMaterial({color:0x8ebcff,size:.035,transparent:true,opacity:.65}));scene.add(stars);
+}
+const plaque=document.createElement('canvas');plaque.width=512;plaque.height=128;const p=plaque.getContext('2d');p.fillStyle='#1c2028';p.fillRect(0,0,512,128);p.fillStyle='#e2b96a';p.textAlign='center';p.font='bold 38px sans-serif';p.fillText('AI AWARDS',256,55);p.font='28px sans-serif';p.fillText('2026',256,100);const tx=new T.CanvasTexture(plaque);tx.colorSpace=T.SRGBColorSpace;mesh(new T.PlaneGeometry(.65,.16),new T.MeshBasicMaterial({map:tx}),trophy,0,kind==='sculpture'?.16:.28,kind==='sculpture'?.426:.643);}
+build('sculpture');
+const key=new T.SpotLight(0xffdfaa,90,35,.45,.5,1.5);key.position.set(4,9,7);key.target.position.set(0,2,0);scene.add(key,key.target);const rim=new T.PointLight(0x286aff,38,30,1.5);rim.position.set(-5,4,-3);scene.add(rim,new T.HemisphereLight(0xb8d9ff,0x19101b,.45));
+const fill=new T.DirectionalLight(0xffecd4,.8);fill.position.set(-4,3,5);scene.add(fill);
+let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const pos=new Float32Array(3600);for(let i=0;i<pos.length;i+=3){pos[i]=(rand()-.5)*32;pos[i+1]=rand()*15;pos[i+2]=(rand()-.5)*30;}const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pos,3));const stars=new T.Points(pg,new T.PointsMaterial({color:0x8ebcff,size:.035,transparent:true,opacity:.25}));scene.add(stars);
 let time=0,playing=false,recording=false,rec=null,last=performance.now();
 function resetCamera(){const mode=$('mode').value;camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?5.1:14);controls.target.set(0,mode==='asset'?1.55:2.2,0);controls.update();}
 resetCamera();
-function render(t){const mode=$('mode').value;stage.visible=mode!=='asset';trophy.position.y=mode==='asset'?0:.6;trophy.rotation.y=t*.35;stars.rotation.y=t*.012;controls.enabled=mode!=='opening'&&!recording;if(mode==='opening'){const u=t/30;camera.position.set(8*Math.cos(u*1.1),5.4-u*2,16-u*7);camera.lookAt(0,2.4,0);trophy.position.y=.6+Math.min(0,(t-7)*.16);key.intensity=150*Math.min(1,.12+t/5);}else{key.intensity=150;controls.update();}composer.render();$('time').value=t;$('clock').textContent=t.toFixed(1)+' / 30s';}
+function render(t){const mode=$('mode').value;stage.visible=mode!=='asset';stars.visible=mode!=='asset';trophy.position.y=mode==='asset'?0:.6;trophy.rotation.y=t*.35;stars.rotation.y=t*.012;controls.enabled=mode!=='opening'&&!recording;if(mode==='opening'){const u=t/30;camera.position.set(8*Math.cos(u*1.1),5.4-u*2,16-u*7);camera.lookAt(0,2.4,0);trophy.position.y=.6+Math.min(0,(t-7)*.16);key.intensity=90*Math.min(1,.12+t/5);}else{key.intensity=90;controls.update();}composer.render();$('time').value=t;$('clock').textContent=t.toFixed(1)+' / 30s';}
 function frame(now){const dt=Math.max(0,(now-last)/1000);last=now;if(playing){time=Math.min(30,time+dt);if(time>=30){playing=false;$('play').textContent='播放';}}render(time);if(recording&&time>=30&&rec?.state==='recording')rec.stop();requestAnimationFrame(frame);}requestAnimationFrame(frame);
 $('play').onclick=()=>{if(recording)return;if(time>=30)time=0;playing=!playing;$('play').textContent=playing?'暂停':'播放';};
 $('time').oninput=e=>{if(!recording){time=Number(e.target.value);playing=false;$('play').textContent='播放';}};
 $('design').onchange=e=>build(e.target.value);$('mode').onchange=()=>{time=0;resetCamera();};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);};
 $('logo').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$('error').textContent='图片请控制在15MB以内';return;}const url=URL.createObjectURL(f);const im=new Image();im.onload=()=>{logo=im;screen();URL.revokeObjectURL(url);};im.onerror=()=>{URL.revokeObjectURL(url);$('error').textContent='图片加载失败';};im.src=url;};$('clear').onclick=()=>{logo=null;$('logo').value='';screen();};
-const names={classic:'A · 经典金杯',orbit:'B · 星核雕塑',chip:'C · 芯片纪念碑'};
-const approvalKey='award-trophy-v011';
+const names={sculpture:'D · AI 荣耀雕塑',classic:'A · 经典金杯',orbit:'B · 星核雕塑',chip:'C · 芯片纪念碑'};
+const approvalKey='award-trophy-v012';
 let approved=null;
 try{approved=localStorage.getItem(approvalKey);}catch{}
 const showApproval=()=>{$('approval').textContent=approved?'已确认：'+names[approved]+(approved!==$('design').value?'（当前预览不是已确认方案）':''):'尚未确认本版奖杯';};

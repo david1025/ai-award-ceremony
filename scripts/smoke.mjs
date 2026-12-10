@@ -12,15 +12,15 @@ try {
   await page.goto('http://127.0.0.1:4173');
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
   await mkdir('review',{recursive:true});
-  for(const kind of ['classic','orbit','chip']){
+  for(const kind of ['sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
     await page.click('[data-view=hero]');
     await page.waitForTimeout(400);
     await page.locator('#stage').screenshot({path:'review/'+kind+'.png',timeout:30000});
   }
-  await page.selectOption('#design','classic');
+  await page.selectOption('#design','sculpture');
   await page.click('#approve');
-  assert.match(await page.locator('#approval').innerText(),/经典金杯/);
+  assert.match(await page.locator('#approval').innerText(),/AI 荣耀雕塑/);
   await page.selectOption('#mode','opening');
   await page.evaluate(()=>window.renderFrame(15));
   await page.locator('#stage').screenshot({path:'review/opening.png',timeout:30000});
