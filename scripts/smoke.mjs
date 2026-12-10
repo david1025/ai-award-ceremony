@@ -12,6 +12,8 @@ try {
   await page.goto('http://127.0.0.1:4173');
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
   await mkdir('review',{recursive:true});
+  assert.equal(await page.locator('#look').inputValue(),'cinema');
+  await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
     assert.equal(await page.locator('#stage').getAttribute('data-trophy'),kind);
@@ -121,6 +123,7 @@ try {
   await page.evaluate(()=>window.renderFrame(455));
   await page.locator('#stage').screenshot({path:'review/full-closing.png',timeout:30000});
   await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
+  await page.selectOption('#look','stage');
   await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
   await page.click('#preview-logo');
   assert.ok(await logoPixels()>3000,'Logo remains visible after reload');
@@ -128,6 +131,7 @@ try {
   // Reproduce the reported screenshot: Claude winner, stale DeepSeek brand.
   await page.evaluate(()=>{const key='ai-awards-project-v1',a=JSON.parse(localStorage.getItem(key));a.find(x=>x.id==='a15').winner='Claude';a.find(x=>x.id==='a15').brand='DeepSeek';localStorage.setItem(key,JSON.stringify(a));});
   await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
+  await page.selectOption('#look','stage');
   await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
   assert.equal(await page.locator('#award-brand').inputValue(),'Claude');
   await page.click('#jump-reveal');
@@ -144,6 +148,24 @@ try {
     else if(kind==='full')assert.ok(opacity>.99);
     else assert.ok(opacity>0&&opacity<1);
   }
+  // New photographic composition and actual uploaded logo pixels on the LEFT.
+  await page.selectOption('#look','cinema');
+  await page.selectOption('#mode','award');
+  for(const [t,name] of [[3,'title'],[10,'winner'],[20,'reason']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
+    assert.equal(await page.locator('#stage').getAttribute('data-award-phase'),name);
+    if(name==='winner'){
+      const n=await page.evaluate(()=>{const src=document.querySelector('#stage canvas'),c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);const data=x.getImageData(336,300,368,248).data;let n=0;for(let i=0;i<data.length;i+=4)if(data[i]>180&&data[i+1]<100&&data[i+2]>180)n++;return n;});
+      assert.ok(n>3000,'Cinema winner card must contain the uploaded logo');
+    }
+    await page.locator('#stage').screenshot({path:'review/cinema-'+name+'.png',timeout:30000});
+  }
+  await page.selectOption('#mode','opening');
+  await page.evaluate(()=>window.renderFrame(25));
+  await page.locator('#stage').screenshot({path:'review/cinema-opening.png',timeout:30000});
+  await page.selectOption('#look','stage');assert.equal(await page.locator('#stage').getAttribute('data-look'),'stage');
+  await page.selectOption('#look','cinema');assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}

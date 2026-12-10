@@ -9,9 +9,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
 import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
-import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages } from './scene/ceremony-graphics.js';
+import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages, cinemaAwardShot, cinemaOpeningShot } from './scene/ceremony-graphics.js';
 import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwardBrand } from './project/project.js';
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
+import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
 import './style.css';
 const $=id=>document.getElementById(id);
 try { init(); } catch(e){$('error').textContent='3D 初始化失败：'+e.message;console.error(e);}
@@ -19,7 +20,8 @@ function init(){
 const scene=new T.Scene(); scene.background=new T.Color(0x030711);scene.fog=new T.FogExp2(0x030711,.025);
 const camera=new T.PerspectiveCamera(38,16/9,.1,100);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(1920,1080,false);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;$('stage').appendChild(renderer.domElement);
-const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;scene.environmentIntensity=.65;room.dispose();pmrem.dispose();
+const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();const legacyEnv=pmrem.fromScene(room,.04);const studioEnv=createStudioEnvironment(pmrem);scene.environment=legacyEnv.texture;scene.environmentIntensity=.65;room.dispose();pmrem.dispose();
+const baseBackground=scene.background,baseFog=scene.fog;
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new T.Vector2(1920,1080),.12,.35,1.15));composer.addPass(new OutputPass());
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.2,0);controls.enableDamping=true;controls.minDistance=1.8;controls.maxDistance=35;controls.maxPolarAngle=Math.PI*.49;
 const gold=new T.MeshStandardMaterial({color:0xc99a50,metalness:1,roughness:.30});
@@ -49,19 +51,20 @@ const overlayScene=new T.Scene(),overlayCamera=new T.OrthographicCamera(-1,1,1,-
 const overlayMaterial=new T.MeshBasicMaterial({map:overlayTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 overlayScene.add(new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial));
 function getAward(){return currentAward();}
-function screen(t,mode,award,theme,logo){
+function screen(t,mode,award,theme,logo,look='stage'){
  // High-resolution textures are uploaded only when their content changes.
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
  const ledTime=mode==='award'?0:mode==='opening'?Math.floor(t*12)/12:0;
  const overlayTime=mode==='award'?awardGraphicTime(t,reasonCount(award)):mode==='intro'||mode==='rules'?0:mode==='recap'?Math.floor(t/5)*5:mode==='closing'?Math.floor(t/12.5)*12.5:q;
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
- const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,mode==='closing'?awards:null]);
+ const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
- if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards);overlayTex.needsUpdate=true;}
+ if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look);overlayTex.needsUpdate=true;}
 }
 screen(0,'stage',getAward(),'gold',null);
 const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);venue.setTheme($('theme').value);
+const cinemaVenue=createCinemaVenue();scene.add(cinemaVenue.root);cinemaVenue.root.visible=false;
 const trophy=new T.Group();scene.add(trophy);
 const obsidian=new T.MeshStandardMaterial({color:0x090c12,roughness:.38,metalness:.28,envMapIntensity:.45});
 const inset=new T.MeshStandardMaterial({color:0x12283a,metalness:.65,roughness:.33,emissive:0x163a55,emissiveIntensity:.12});
@@ -154,9 +157,10 @@ function updatePlaque(kind,item,t){
 build('obelisk');
 const key=new T.SpotLight(0xffdfaa,90,35,.45,.5,1.5);key.position.set(4,9,7);key.target.position.set(0,2,0);scene.add(key,key.target);const rim=new T.PointLight(0xffb54a,38,30,1.5);rim.position.set(-5,4,-3);scene.add(rim,new T.HemisphereLight(0xb8d9ff,0x19101b,.45));
 const fill=new T.DirectionalLight(0xffecd4,.8);fill.position.set(-4,3,5);scene.add(fill);
+const legacyHemi=scene.children.find(o=>o.isHemisphereLight);
 let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const pos=new Float32Array(3600);for(let i=0;i<pos.length;i+=3){pos[i]=(rand()-.5)*24;pos[i+1]=rand()*8;pos[i+2]=-6+rand()*3;}const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pos,3));const stars=new T.Points(pg,new T.PointsMaterial({color:0xd6ad68,size:.027,transparent:true,opacity:.45,depthWrite:false}));scene.add(stars);
 let time=0,playing=false,recording=false,rec=null,last=performance.now();
-function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=STAGE_VIEWS.wide;camera.position.set(...v.position);controls.target.set(...v.target);controls.update();return;}const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
+function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=$('look').value==='cinema'?CINEMA_VIEWS.wide:STAGE_VIEWS.wide;camera.position.set(...v.position);controls.target.set(...v.target);controls.update();return;}const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
 resetCamera();
 const duration=()=> $('mode').value==='full'?TOTAL:30;
 function render(t){
@@ -167,23 +171,29 @@ function render(t){
  const brand=kind==='award'?resolveAwardBrand(item):'';
  const logo=brand?logoImages[brand]||null:null;
  const opening=kind==='opening',award=kind==='award',cinematic=full||opening||award;
- stage.visible=kind!=='asset';stars.visible=cinematic;
+ const look=$('look').value,photo=look==='cinema'&&kind!=='asset';
+ stage.visible=kind!=='asset'&&!photo;cinemaVenue.root.visible=photo;stars.visible=cinematic&&!photo;floor.visible=!photo;
+ scene.background=photo?cinemaVenue.background:baseBackground;scene.fog=photo?null:baseFog;
+ scene.environment=photo?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo?.82:.65;renderer.toneMappingExposure=photo?.92:.86;
+ key.visible=!photo;rim.visible=!photo;fill.visible=!photo;legacyHemi.visible=!photo;
+ gold.roughness=photo?.22:.30;trim.roughness=photo?.19:.25;brushed.roughness=photo?.32:.38;
+ if(photo)cinemaVenue.update(local,kind,theme);
  stars.position.y=.25*Math.sin(local*.35);stars.rotation.z=.015*Math.sin(local*.2);
- trophy.position.y=kind==='asset'?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
+ trophy.position.y=kind==='asset'||photo?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
  controls.enabled=!cinematic&&!recording;venue.setTheme(theme==='red'?'gold':theme);venue.update(local,opening||award);
  rim.color.set(theme==='blue'?0x286aff:theme==='white'?0xffffff:theme==='red'?0xa84454:0xffb54a);
  if(cinematic){
-   const shot=opening?openingShot(local):award?awardShot(local):{position:[0,5.6,21],target:[0,3.5,-2],rotation:local*.04,name:segment?.label||''};
+   const shot=opening?(photo?cinemaOpeningShot(local):openingShot(local)):award?(photo?cinemaAwardShot(local):awardShot(local)):{position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:local*.04,name:segment?.label||''};
    camera.position.set(...shot.position);camera.lookAt(...shot.target);trophy.rotation.y=shot.rotation;
    key.intensity=opening?90*(.2+.8*shot.rise):award?90+25*Math.min(1,Math.max(0,(local-6)/2)):90;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
  const presentation=award?awardPresentation(local,reasonCount(item)):null;
  overlayMaterial.opacity=presentation?.alpha??1;
- updatePlaque(kind,item,local);screen(local,kind,item,theme,logo);composer.render();
+ updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
  if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(overlayScene,overlayCamera);renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / 08:00':t.toFixed(1)+' / 30s';
- $('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
+ $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
  $('stage').dataset.awardId=award?item.id:'';$('stage').dataset.logoReady=String(Boolean(logo));
  $('stage').dataset.awardPhase=presentation?.phase||'';
  $('stage').dataset.awardOpacity=String(presentation?.alpha??0);
@@ -206,7 +216,7 @@ $('play-opening').onclick=()=>startMode('opening');$('play-award').onclick=()=>s
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen();}catch(e){$('error').textContent='全屏不可用：'+e.message;}};
 $('play').onclick=()=>{if(recording)return;if(time>=duration())time=0;playing=!playing;$('play').textContent=playing?'暂停':'播放';};
 $('time').oninput=e=>{if(!recording){time=Number(e.target.value);playing=false;$('play').textContent='播放';render(time);}};
-$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;playing=false;$('play').textContent='播放';resetCamera();}render(time);};$('mode').onchange=()=>{time=0;playing=false;$('play').textContent='播放';resetCamera();render(time);};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);venue.setTheme(v);render(time);};
+$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;playing=false;$('play').textContent='播放';resetCamera();}render(time);};$('mode').onchange=()=>{time=0;playing=false;$('play').textContent='播放';resetCamera();render(time);};$('look').onchange=()=>{if(recording)return;playing=false;$('play').textContent='播放';resetCamera();render(time);};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);venue.setTheme(v);render(time);};
 function saveProject(){
  try{saveAwards(awards);notify('奖项已保存至当前浏览器。');}catch(e){notify('本地保存失败：'+e.message);}
 }
@@ -292,7 +302,7 @@ function inspectionView(v){if(recording)return;playing=false;time=0;$('play').te
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>inspectionView(b.dataset.view));
 document.querySelectorAll('[data-stage-view]').forEach(b=>b.onclick=()=>{
   if(recording)return;playing=false;time=0;$('play').textContent='播放';$('mode').value='stage';
-  const v=STAGE_VIEWS[b.dataset.stageView];camera.position.set(...v.position);controls.target.set(...v.target);controls.update();render(time);
+  const v=($('look').value==='cinema'?CINEMA_VIEWS:STAGE_VIEWS)[b.dataset.stageView];camera.position.set(...v.position);controls.target.set(...v.target);controls.update();render(time);
 });
 
 $('snapshot').onclick=()=>{render(time);renderer.domElement.toBlob(blob=>{if(!blob){$('error').textContent='截图失败';return;}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('design').value+'-'+$('mode').value+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);},'image/png');};

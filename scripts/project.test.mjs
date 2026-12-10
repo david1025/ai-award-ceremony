@@ -16,7 +16,7 @@ test('template time mapping and editable data validation',()=>{
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
 
-import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime} from '../src/scene/ceremony-graphics.js';
+import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot} from '../src/scene/ceremony-graphics.js';
 test('continuous camera position, look target and trophy rotation through award phases',()=>{
  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
  for(const t of [5,7,13,17,22]){
@@ -72,4 +72,9 @@ test('smooth opacity envelope for all cards and pagination, including final fade
  assert.equal(awardPresentation(10).alpha,1);
  assert.equal(awardPresentation(2).alpha,1);
  assert.ok(awardPresentation(7.6).alpha>0&&awardPresentation(7.6).alpha<1);
+});
+
+test('cinema camera is continuous and places trophy on the right during reveal',()=>{
+ for(const t of [5,7,13,17,22]){const a=cinemaAwardShot(t-.001),b=cinemaAwardShot(t+.001);assert.ok(Math.hypot(...a.position.map((x,i)=>x-b.position[i]))<.01);assert.ok(Math.hypot(...a.target.map((x,i)=>x-b.target[i]))<.01);}
+ assert.ok(cinemaAwardShot(10).target[0]<-.8);assert.equal(cinemaOpeningShot(25).name,'盛典主标题');
 });

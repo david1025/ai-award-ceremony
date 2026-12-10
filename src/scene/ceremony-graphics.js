@@ -42,8 +42,8 @@ const CAMERA_KEYS=[
  {t:22,p:[.9,3.2,8.2],q:[.2,2.55,0]},
  {t:30,p:[1.3,3.6,10.2],q:[0,2.65,0]}
 ];
-function interpolatePath(t,field){
- const k=CAMERA_KEYS,i=Math.min(k.length-2,Math.max(0,k.findIndex(x=>x.t>t)-1));
+function interpolatePath(t,field,k=CAMERA_KEYS){
+ const i=Math.min(k.length-2,Math.max(0,k.findIndex(x=>x.t>t)-1));
  const index=t>=30?k.length-2:i,a=k[index],b=k[index+1],dt=b.t-a.t,v=clamp((t-a.t)/dt);
  const slope=(i,d)=>{if(i===0||i===k.length-1)return 0;return (k[i+1][field][d]-k[i-1][field][d])/(k[i+1].t-k[i-1].t);};
  return a[field].map((x,d)=>(2*v*v*v-3*v*v+1)*x+(v*v*v-2*v*v+v)*dt*slope(index,d)+(-2*v*v*v+3*v*v)*b[field][d]+(v*v*v-v*v)*dt*slope(index+1,d));
@@ -123,7 +123,71 @@ export function drawLED(c,t,mode,theme,award,logo){
  if(mode!=='award'){c.fillStyle=accent;c.fillRect(740,535,120,2);
  text(c,'THE YEAR IN ARTIFICIAL INTELLIGENCE',800,582,1400,23,'#af9b7c','500');}
 }
-export function drawOverlay(c,t,mode,award,logo,awards=[]){
+
+// Separate camera path for the photographic set. Identical timing and labels.
+const CINEMA_KEYS=[
+ {t:0,p:[0,2.8,9.6],q:[0,1.48,0]},
+ {t:5,p:[.7,2.5,7.9],q:[-.65,1.49,0]},
+ {t:7,p:[.65,2.25,6.9],q:[-1.12,1.49,0]},
+ {t:13,p:[.3,2.15,6.15],q:[-1.16,1.48,0]},
+ {t:17,p:[-.25,2.3,6.7],q:[-.68,1.48,0]},
+ {t:22,p:[-.5,2.5,7.7],q:[-.20,1.48,0]},
+ {t:30,p:[0,2.8,9.6],q:[0,1.48,0]}
+];
+export function cinemaAwardShot(t){
+ const shot=awardShot(t);
+ return {...shot,position:interpolatePath(t,'p',CINEMA_KEYS),target:interpolatePath(t,'q',CINEMA_KEYS),rotation:-.16*Math.sin(t/30*Math.PI)};
+}
+export function cinemaOpeningShot(t){
+ const shot=cinemaAwardShot(t);
+ return {...shot,name:t<7?'舞台启幕':t<14?'荣耀登场':t<21?'方尖碑特写':'盛典主标题',rise:ease(t/6)};
+}
+// Stylized original laurel branches: gradient leaves, slender stems, no brand marks.
+function laurel(c,x,y,side,scale=1){
+ c.save();c.translate(x,y);c.scale(side*scale,scale);
+ c.strokeStyle='#bd9356';c.lineWidth=1.7;c.beginPath();c.moveTo(48,102);c.quadraticCurveTo(-8,25,4,-91);c.stroke();
+ for(let i=0;i<7;i++){
+  const v=i/6,yy=82-v*162,xx=4+34*(1-v)*(1-v);
+  for(const sign of [-1,1]){
+   c.save();c.translate(xx,yy);c.rotate(sign*(.62+.28*v));
+   const grad=c.createLinearGradient(-7,0,8,0);grad.addColorStop(0,'#82602d');grad.addColorStop(.45,'#f6d59a');grad.addColorStop(1,'#a47b40');c.fillStyle=grad;
+   c.beginPath();c.moveTo(0,3);c.bezierCurveTo(-12,-7,-11,-22,0,-31);c.bezierCurveTo(12,-22,12,-7,0,3);c.fill();c.restore();
+  }
+ }
+ c.restore();
+}
+function cinematicCard(c,t,award,logo){
+ const phase=awardPhase(t);
+ if(phase==='title'){
+  const gr=c.createLinearGradient(0,0,960,0);gr.addColorStop(0,'rgba(10,7,5,.84)');gr.addColorStop(.58,'rgba(10,7,5,.60)');gr.addColorStop(1,'rgba(10,7,5,.06)');c.fillStyle=gr;c.fillRect(0,0,960,540);
+  text(c,'0xAI  /  2026 AI MODEL AWARDS',480,144,780,21,'#e8c58a','500');
+  laurel(c,84,271,1,.90);laurel(c,876,271,-1,.90);
+  text(c,award.title,480,289,720,64,'#fff1da','700');
+  c.fillStyle='#cba36b';c.fillRect(410,326,140,2);
+  text(c,'年度荣誉',480,367,720,26,'#e5c495','500');
+ }else if(phase==='winner'){
+  const gr=c.createLinearGradient(0,0,620,0);gr.addColorStop(0,'rgba(10,7,5,.84)');gr.addColorStop(.62,'rgba(10,7,5,.56)');gr.addColorStop(1,'rgba(10,7,5,0)');c.fillStyle=gr;c.fillRect(0,0,620,540);
+  const x=260;
+  text(c,'获奖者  /  AWARD WINNER',x,105,430,23,'#e6c28a','500');
+  c.fillStyle='#d0a568';c.fillRect(77,126,366,1);
+  // A restrained neutral medallion guarantees dark logos remain legible.
+  if(logo){c.fillStyle='#eee5d6';c.beginPath();c.roundRect(168,150,184,124,14);c.fill();}
+  const hasLogo=logoFit(c,logo,180,160,160,104);
+  text(c,award.winner,x,hasLogo?353:291,440,78,'#fff1da','700');
+  laurel(c,55,320,1,.42);laurel(c,465,320,-1,.42);
+  c.fillStyle='#d0a568';c.fillRect(195,393,130,2);
+ }else{
+  const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length);
+  const gr=c.createLinearGradient(0,0,960,0);gr.addColorStop(0,'rgba(10,7,5,.94)');gr.addColorStop(.52,'rgba(15,10,6,.88)');gr.addColorStop(1,'rgba(10,7,5,.79)');c.fillStyle=gr;c.fillRect(0,0,960,540);
+  text(c,'获奖理由  /  CITATION',480,101,850,26,'#e8c58a','600');
+  c.fillStyle='#cba36b';c.fillRect(420,122,120,1);
+  const lines=pages[index],y=282-(lines.length-1)*21;
+  lines.forEach((line,i)=>text(c,line,480,y+i*42,780,29,'#fff0d9','500'));
+  if(pages.length>1)text(c,(index+1)+' / '+pages.length,480,466,830,18,'#e8c58a','500');
+ }
+}
+
+export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
  const W=960,H=540;c.clearRect(0,0,W,H);
  if(mode==='opening'&&t>=21){
   c.save();c.globalAlpha=ease((t-21)/1.2);const grad=c.createLinearGradient(0,320,0,H);
@@ -132,7 +196,8 @@ export function drawOverlay(c,t,mode,award,logo,awards=[]){
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
- if(mode==='award'){
+ if(mode==='award'&&look==='cinema'){cinematicCard(c,t,award,logo);}
+ else if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;
   c.save();c.globalAlpha=1;
   if(phase==='title'){
@@ -192,7 +257,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[]){
   }
   c.restore();
  }
- const boundaries=mode==='opening'?[7,14,21]:[];
+ const boundaries=mode==='opening'&&look!=='cinema'?[7,14,21]:[];
  let fade=0;
  if(mode==='opening'){
   fade=Math.max(1-ease(t/.7),ease((t-29.4)/.6));
