@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
+import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
 import './style.css';
 const $=id=>document.getElementById(id);
 try { init(); } catch(e){$('error').textContent='3D 初始化失败：'+e.message;console.error(e);}
@@ -17,7 +18,7 @@ const camera=new T.PerspectiveCamera(38,16/9,.1,100);
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(1920,1080,false);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;$('stage').appendChild(renderer.domElement);
 const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;scene.environmentIntensity=.65;room.dispose();pmrem.dispose();
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new T.Vector2(1920,1080),.12,.35,1.15));composer.addPass(new OutputPass());
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.2,0);controls.enableDamping=true;controls.minDistance=1.8;controls.maxDistance=28;controls.maxPolarAngle=Math.PI*.49;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.2,0);controls.enableDamping=true;controls.minDistance=1.8;controls.maxDistance=35;controls.maxPolarAngle=Math.PI*.49;
 const gold=new T.MeshStandardMaterial({color:0xc99a50,metalness:1,roughness:.30});
 const dark=new T.MeshStandardMaterial({color:0x101827,metalness:.65,roughness:.28});
 const trim=new T.MeshStandardMaterial({color:0xe0b76e,metalness:1,roughness:.25});
@@ -29,12 +30,26 @@ function mesh(g,m,parent,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y
 function cyl(parent,r1,r2,h,y,m=gold){return mesh(new T.CylinderGeometry(r1,r2,h,80),m,parent,0,y,0);}
 function ring(parent,r,t,y,m=gold){const o=mesh(new T.TorusGeometry(r,t,16,100),m,parent,0,y,0);o.rotation.x=Math.PI/2;return o;}
 const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x050810,metalness:.08,roughness:.88,envMapIntensity:.12}),scene);floor.rotation.x=-Math.PI/2;floor.position.y=-.04;
-const stage=new T.Group();scene.add(stage);cyl(stage,5.6,5.8,.25,.1,dark);ring(stage,5.5,.025,.24,led);cyl(stage,1.55,1.7,.38,.4,dark);ring(stage,1.56,.025,.59,led);
+
 const screenCanvas=document.createElement('canvas');screenCanvas.width=1600;screenCanvas.height=640;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;
 let logo=null;
-function screen(){ctx.fillStyle='#071329';ctx.fillRect(0,0,1600,640);const grad=ctx.createLinearGradient(0,0,1600,640);grad.addColorStop(0,'#102247');grad.addColorStop(.5,'#080f20');grad.addColorStop(1,'#152b50');ctx.fillStyle=grad;ctx.fillRect(0,0,1600,640);ctx.strokeStyle='#a98a50';ctx.lineWidth=3;ctx.strokeRect(35,35,1530,570);ctx.textAlign='center';ctx.fillStyle='#d9b66f';ctx.font='32px sans-serif';ctx.fillText('0xAI  /  2026 AI MODEL AWARDS',800,125);if(logo){const s=Math.min(520/logo.width,220/logo.height);ctx.drawImage(logo,800-logo.width*s/2,175,logo.width*s,logo.height*s);}else{ctx.font='bold 76px sans-serif';ctx.fillStyle='#f2e8d1';ctx.fillText('2026 AI 年度盛典',800,315);}ctx.font='28px sans-serif';ctx.fillStyle='#b9c9e0';ctx.fillText('THE YEAR IN ARTIFICIAL INTELLIGENCE',800,490);screenTex.needsUpdate=true;}screen();
-mesh(new T.BoxGeometry(12.3,4.9,.2),dark,stage,0,3.8,-5.1);mesh(new T.PlaneGeometry(12,4.8),new T.MeshBasicMaterial({map:screenTex}),stage,0,3.8,-4.98);
-for(const side of [-1,1])for(let i=0;i<6;i++){const x=side*(6.4+i*.35);mesh(new T.BoxGeometry(.06,3.4+i*.19,.06),led,stage,x,2.4,-4.5+i*.45);}
+function screen(){
+  const w=1600,h=640;const grad=ctx.createRadialGradient(w/2,250,10,w/2,250,900);
+  grad.addColorStop(0,'#142944');grad.addColorStop(.55,'#091423');grad.addColorStop(1,'#030811');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+  // Delicate architectural lines framing a generous safe-title area.
+  for(let i=0;i<9;i++){ctx.strokeStyle='rgba(113,150,206,'+(.035+i*.006)+')';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,70+i*52);ctx.lineTo(310,140+i*40);ctx.lineTo(1290,140+i*40);ctx.lineTo(w,70+i*52);ctx.stroke();}
+  ctx.fillStyle='#d7b681';ctx.textAlign='center';ctx.font='28px sans-serif';ctx.fillText('0xAI  /  ANNUAL CEREMONY',800,95);
+  ctx.fillStyle='#f4e6ce';ctx.font='bold 84px sans-serif';ctx.fillText('2026',800,215);
+  if(logo){const scale=Math.min(460/logo.width,126/logo.height);ctx.drawImage(logo,800-logo.width*scale/2,245,logo.width*scale,logo.height*scale);}
+  else {ctx.font='bold 64px sans-serif';ctx.fillText('AI 大模型年度颁奖盛典',800,315);}
+  ctx.fillStyle='#b7c8df';ctx.font='32px sans-serif';ctx.fillText('AI MODEL AWARDS',800,395);
+  ctx.fillStyle='#d7b681';ctx.fillRect(755,435,90,2);
+  ctx.font='22px sans-serif';ctx.fillText('THE YEAR IN ARTIFICIAL INTELLIGENCE',800,480);
+  screenTex.needsUpdate=true;
+}
+screen();
+const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);
 const trophy=new T.Group();scene.add(trophy);
 const obsidian=new T.MeshStandardMaterial({color:0x090c12,roughness:.38,metalness:.28,envMapIntensity:.45});
 const inset=new T.MeshStandardMaterial({color:0x12283a,metalness:.65,roughness:.33,emissive:0x163a55,emissiveIntensity:.12});
@@ -111,13 +126,33 @@ const key=new T.SpotLight(0xffdfaa,90,35,.45,.5,1.5);key.position.set(4,9,7);key
 const fill=new T.DirectionalLight(0xffecd4,.8);fill.position.set(-4,3,5);scene.add(fill);
 let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const pos=new Float32Array(3600);for(let i=0;i<pos.length;i+=3){pos[i]=(rand()-.5)*32;pos[i+1]=rand()*15;pos[i+2]=(rand()-.5)*30;}const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pos,3));const stars=new T.Points(pg,new T.PointsMaterial({color:0x8ebcff,size:.035,transparent:true,opacity:.25}));scene.add(stars);
 let time=0,playing=false,recording=false,rec=null,last=performance.now();
-function resetCamera(){const mode=$('mode').value;const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
+function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=STAGE_VIEWS.wide;camera.position.set(...v.position);controls.target.set(...v.target);controls.update();return;}const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
 resetCamera();
-function render(t){const mode=$('mode').value;stage.visible=mode!=='asset';stars.visible=mode!=='asset';trophy.position.y=mode==='asset'?0:.6;trophy.rotation.y=t*.35;stars.rotation.y=t*.012;controls.enabled=mode!=='opening'&&!recording;if(mode==='opening'){const u=t/30;camera.position.set(8*Math.cos(u*1.1),5.4-u*2,16-u*7);camera.lookAt(0,2.4,0);trophy.position.y=.6+Math.min(0,(t-7)*.16);key.intensity=90*Math.min(1,.12+t/5);}else{key.intensity=90;controls.update();}composer.render();$('time').value=t;$('clock').textContent=t.toFixed(1)+' / 30s';}
+function render(t){
+  const mode=$('mode').value,opening=mode==='opening';
+  stage.visible=mode!=='asset';stars.visible=false;
+  trophy.position.y=mode==='asset'?0:PODIUM_TOP;
+  trophy.rotation.y=mode==='asset'?t*.35:t*.095;
+  controls.enabled=!opening&&!recording;
+  venue.update(t,opening);
+  if(opening){
+    const shot=openingShot(t);
+    camera.position.set(...shot.position);camera.lookAt(...shot.target);
+    trophy.position.y=PODIUM_TOP;
+    trophy.rotation.y=shot.rotation;
+    key.intensity=90*(.2+.8*shot.rise);
+    $('shot').textContent=shot.name;
+  }else{
+    key.intensity=90;controls.update();
+    $('shot').textContent=mode==='asset'?'奖杯素材审核':'主舞台审核';
+  }
+  composer.render();$('time').value=t;$('clock').textContent=t.toFixed(1)+' / 30s';
+  $('stage').dataset.mode=mode;
+}
 function frame(now){const dt=Math.max(0,(now-last)/1000);last=now;if(playing){time=Math.min(30,time+dt);if(time>=30){playing=false;$('play').textContent='播放';}}render(time);if(recording&&time>=30&&rec?.state==='recording')rec.stop();requestAnimationFrame(frame);}requestAnimationFrame(frame);
 $('play').onclick=()=>{if(recording)return;if(time>=30)time=0;playing=!playing;$('play').textContent=playing?'暂停':'播放';};
 $('time').oninput=e=>{if(!recording){time=Number(e.target.value);playing=false;$('play').textContent='播放';}};
-$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;playing=false;$('play').textContent='播放';resetCamera();}};$('mode').onchange=()=>{time=0;resetCamera();};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);};
+$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;playing=false;$('play').textContent='播放';resetCamera();}};$('mode').onchange=()=>{time=0;playing=false;$('play').textContent='播放';resetCamera();render(time);};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);venue.setTheme(v);render(time);};
 $('logo').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>15*1024*1024){$('error').textContent='图片请控制在15MB以内';return;}const url=URL.createObjectURL(f);const im=new Image();im.onload=()=>{logo=im;screen();URL.revokeObjectURL(url);};im.onerror=()=>{URL.revokeObjectURL(url);$('error').textContent='图片加载失败';};im.src=url;};$('clear').onclick=()=>{logo=null;$('logo').value='';screen();};
 const names={obelisk:'F · AI Monolith 智能方尖碑',genesis:'E · AI Genesis 智能之巅',sculpture:'D · AI 荣耀雕塑',classic:'A · 经典金杯',orbit:'B · 星核雕塑',chip:'C · 芯片纪念碑'};
 const approvalKey='award-trophy-v014';
@@ -128,6 +163,11 @@ $('approve').onclick=()=>{approved=$('design').value;try{localStorage.setItem(ap
 $('design').addEventListener('change',showApproval);showApproval();
 function inspectionView(v){if(recording)return;playing=false;time=0;$('play').textContent='播放';$('mode').value='asset';const genesis=['genesis','obelisk'].includes($('design').value);controls.target.set(0,genesis?1.56:1.45,0);const views=genesis?{front:[0,1.7,6.1],side:[6.1,1.7,0],detail:[1.1,2.85,2.6],hero:[3.1,2.6,6.0]}:{front:[0,1.65,5.9],side:[5.9,1.65,0],detail:[1.5,2.65,3.25],hero:[3.1,2.6,5.1]};camera.position.set(...views[v]);if(v==='detail')controls.target.set(0,genesis?2.5:2.12,0);controls.update();render(time);}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>inspectionView(b.dataset.view));
+document.querySelectorAll('[data-stage-view]').forEach(b=>b.onclick=()=>{
+  if(recording)return;playing=false;time=0;$('play').textContent='播放';$('mode').value='stage';
+  const v=STAGE_VIEWS[b.dataset.stageView];camera.position.set(...v.position);controls.target.set(...v.target);controls.update();render(time);
+});
+
 $('snapshot').onclick=()=>{render(time);renderer.domElement.toBlob(blob=>{if(!blob){$('error').textContent='截图失败';return;}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('design').value+'-'+$('mode').value+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);},'image/png');};
 window.__awardStudioReady=true;
 $('record').onclick=()=>{if(recording){if(rec?.state==='recording')rec.stop();return;}if(!window.MediaRecorder||!renderer.domElement.captureStream){$('error').textContent='浏览器不支持录制';return;}let stream;try{stream=renderer.domElement.captureStream(30);const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('WebM 编码不可用');rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));const a=document.createElement('a');a.href=url;a.download='ai-awards-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stream.getTracks().forEach(t=>t.stop());recording=false;playing=false;$('record').textContent='录制 WebM';$('play').textContent='播放';document.querySelectorAll('aside input,aside select,aside button,#time,#play').forEach(x=>x.disabled=false);};time=0;render(0);rec.start();recording=true;playing=true;last=performance.now();$('record').textContent='停止并保存';document.querySelectorAll('aside input,aside select,aside button,#time,#play').forEach(x=>x.disabled=true);}catch(e){stream?.getTracks().forEach(t=>t.stop());$('error').textContent=e.message;}};

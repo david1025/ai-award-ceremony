@@ -33,9 +33,20 @@ try {
   }
   await page.click('#approve');
   assert.match(await page.locator('#approval').innerText(),/AI Monolith 智能方尖碑/);
+  for(const view of ['wide','angle','low','screen']){
+    await page.click('[data-stage-view='+view+']');
+    assert.equal(await page.locator('#stage').getAttribute('data-mode'),'stage');
+    await page.locator('#stage').screenshot({path:'review/stage-'+view+'.png',timeout:30000});
+  }
+  await page.selectOption('#theme','gold');
+  await page.locator('#stage').screenshot({path:'review/stage-gold.png',timeout:30000});
+  await page.selectOption('#theme','blue');
   await page.selectOption('#mode','opening');
-  await page.evaluate(()=>window.renderFrame(15));
-  await page.locator('#stage').screenshot({path:'review/opening.png',timeout:30000});
+  for(const [t,label] of [[3,'舞台启幕'],[10,'荣耀登场'],[17,'方尖碑特写'],[26,'盛典主标题']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    assert.equal(await page.locator('#shot').innerText(),label);
+    await page.locator('#stage').screenshot({path:'review/opening-'+t+'.png',timeout:30000});
+  }
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}
