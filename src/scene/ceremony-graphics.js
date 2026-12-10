@@ -2,14 +2,40 @@
 export const SAMPLE={title:'年度最佳综合性能奖',winner:'Claude',reason:'综合能力、复杂任务与稳定表现'};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
+export const AWARD_TIMING=Object.freeze({reveal:7,revealEnd:7.8,reason:13,end:30});
+export function awardPhase(t){return t<7?'title':t<13?'winner':'reason';}
+export function awardPresentation(t){
+ const phase=awardPhase(t);
+ const start=phase==='title'?0:phase==='winner'?7:13;
+ const end=phase==='title'?7:phase==='winner'?13:30;
+ const alpha=ease((t-start)/.65)*(phase==='reason'?1:1-ease((t-end+.55)/.55));
+ return {phase,alpha,winnerVisible:phase==='winner'&&t>=7.8&&t<12.45,reasonVisible:phase==='reason'&&t>=13.65};
+}
+export function reasonPages(c,value){
+ const lines=wrapReason(c,value.replace(/\s+/g,' ').trim(),780,29);
+ const pages=[];for(let i=0;i<lines.length;i+=6)pages.push(lines.slice(i,i+6));
+ return pages.length?pages:[['']];
+}
+export function reasonPageIndex(t,count){
+ return Math.max(0,Math.min(count-1,Math.floor((t-13)/17*count)));
+}
+export function awardGraphicTime(t,count=1){
+ const q=Math.floor(t*30)/30,phase=awardPhase(t);
+ const start=phase==='title'?0:phase==='winner'?7:13;
+ const end=phase==='title'?7:phase==='winner'?13:30;
+ if(phase!=='reason')return t<start+.65||t>end-.55?Math.max(start,q):start+1;
+ const index=reasonPageIndex(t,count),span=17/count,a=13+span*index,b=a+span;
+ return t<a+.65||(index<count-1&&t>b-.55)?Math.max(a,q):a+span/2;
+}
 // Single uninterrupted C1-continuous camera move per award.
 const CAMERA_KEYS=[
  {t:0,p:[0,5.6,21],q:[0,3.4,-2]},
- {t:5,p:[-1.1,4.9,18.2],q:[0,3.3,-1.6]},
- {t:13,p:[-2.2,3.8,12.4],q:[0,2.9,-.5]},
- {t:17,p:[-1.1,3.1,8.7],q:[.65,2.4,0]},
- {t:22,p:[.3,3.1,7.7],q:[1.35,2.35,0]},
- {t:30,p:[.8,3.15,7.1],q:[1.7,2.35,0]}
+ {t:5,p:[-1.2,4.5,15.5],q:[0,3.05,-1]},
+ {t:7,p:[-1.1,3.4,10.8],q:[.85,2.5,0]},
+ {t:13,p:[.2,3.15,8.1],q:[1.55,2.35,0]},
+ {t:17,p:[.6,3.1,7.6],q:[.8,2.35,0]},
+ {t:22,p:[.9,3.2,8.2],q:[.2,2.55,0]},
+ {t:30,p:[1.3,3.6,10.2],q:[0,2.65,0]}
 ];
 function interpolatePath(t,field){
  const k=CAMERA_KEYS,i=Math.min(k.length-2,Math.max(0,k.findIndex(x=>x.t>t)-1));
@@ -19,7 +45,7 @@ function interpolatePath(t,field){
 }
 export function awardShot(t){
  t=30*clamp(t/30);
- return {name:t<5?'奖项登场':t<13?'颁奖理由':t<17?'悬念揭晓':'获奖者荣耀',
+ return {name:({title:'奖项登场',winner:'获奖者揭晓',reason:'获奖理由'})[awardPhase(t)],
  position:interpolatePath(t,'p'),target:interpolatePath(t,'q'),rotation:.28*Math.sin(t/30*Math.PI)-.10*Math.sin(t/15*Math.PI)};
 }
 function text(c,value,x,y,max,size,color,weight='600'){
@@ -52,7 +78,7 @@ function reasonBlock(c,value,x,y,width,maxRows=4,maxSize=22){
 // Engraved two-line nameplate at original texture resolution.
 export function plaqueContent(mode,award,t){
  if(mode!=='award'||!award)return {title:'AI MODEL AWARDS',subtitle:'2026'};
- return {title:award.title,subtitle:t>=17.85?award.winner:'2026 AI AWARDS'};
+ return {title:award.title,subtitle:t>=AWARD_TIMING.revealEnd?award.winner:'2026 AI AWARDS'};
 }
 export function drawPlaque(c,content){
  c.clearRect(0,0,1024,256);
@@ -78,11 +104,7 @@ export function drawLED(c,t,mode,theme,award,logo){
  c.globalAlpha=.12+.22*(.5+.5*Math.sin(i+motion));c.fillStyle=accent;c.fillRect(x,y,1+i%3,1+i%2);}
  c.restore();c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(42,42,W-84,H-84);
  if(mode==='award'){
-  // Keep one readable foreground title. The screen becomes ambient before reveal.
-  c.save();c.globalAlpha=1-ease((t-12.5)/4.5);
-  text(c,'0xAI   /   ANNUAL CEREMONY',800,105,1200,30,'#d7b681','500');
-  text(c,award.title,800,330,1330,94,'#f8e8ca','700');
-  text(c,'2026 AI MODEL AWARDS',800,425,1200,34,'#d6b781');c.restore();
+  // Ambient LED only. All three content cards use crisp foreground typography.
  }else if(['intro','recap','rules','closing'].includes(mode)){
   const headings={intro:'十五个奖项 · 一场年度盛典',recap:'2026 年度 AI 回顾',rules:'年度观察 · 娱乐向评选',closing:'感谢每一份探索'};
   text(c,headings[mode],800,340,1340,88,'#f8e8ca','700');
@@ -105,29 +127,41 @@ export function drawOverlay(c,t,mode,award,logo,awards=[]){
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
- if(mode==='award'&&t>=5&&t<17){
-  // Text enters independently of the uninterrupted camera; no black flashes.
-  c.save();c.globalAlpha=ease((t-5)/.8)*(1-ease((t-15.6)/1.4));
-  const grad=c.createLinearGradient(0,345,0,H);
-  grad.addColorStop(0,'rgba(3,5,9,0)');grad.addColorStop(1,'rgba(3,5,9,.86)');
-  c.fillStyle=grad;c.fillRect(0,345,W,195);
-  text(c,t<13?'评选理由':'即将揭晓',480,395,860,22,'#d7b681','600');
-  reasonBlock(c,award.reason,480,430,840,3,23);c.restore();
- }
- if(mode==='award'&&t>=17){
-  c.save();c.globalAlpha=ease((t-17)/.85);
-  const grad=c.createLinearGradient(380,0,960,0);
-  grad.addColorStop(0,'rgba(3,5,9,0)');grad.addColorStop(.33,'rgba(3,5,9,.82)');grad.addColorStop(1,'rgba(3,5,9,.97)');
-  c.fillStyle=grad;c.fillRect(380,0,580,540);
-  const x=708;c.fillStyle='#d7b681';c.fillRect(510,82,396,1);
-  text(c,'2026  /  AWARD WINNER',x,66,400,18,'#d7b681','500');
-  text(c,award.title,x,122,420,30,'#f1dfc2','700');
-  const hasLogo=logoFit(c,logo,555,139,306,112);
-  text(c,award.winner,x,hasLogo?307:255,422,62,'#fff0d4','700');
-  c.fillStyle='#d7b681';c.fillRect(510,332,396,1);
-  text(c,'获奖理由',x,363,400,19,'#d7b681','600');
-  reasonBlock(c,award.reason,x,394,410,4,22);
-  c.fillStyle='#d7b681';c.fillRect(510,510,396,1);c.restore();
+ if(mode==='award'){
+  const state=awardPresentation(t),phase=state.phase;
+  c.save();c.globalAlpha=state.alpha;
+  if(phase==='title'){
+   const grad=c.createLinearGradient(0,0,0,H);grad.addColorStop(0,'rgba(4,6,10,.28)');grad.addColorStop(.42,'rgba(4,6,10,.88)');grad.addColorStop(1,'rgba(4,6,10,.25)');
+   c.fillStyle=grad;c.fillRect(0,0,W,H);
+   text(c,'2026  /  AI MODEL AWARDS',480,165,850,22,'#d7b681','500');
+   c.fillStyle='#d7b681';c.fillRect(420,188,120,1);
+   text(c,award.title,480,281,850,65,'#fff0d4','700');
+   text(c,'年度荣誉',480,345,850,24,'#d7b681','500');
+  }else if(phase==='winner'){
+   const grad=c.createLinearGradient(370,0,960,0);grad.addColorStop(0,'rgba(3,5,9,0)');grad.addColorStop(.32,'rgba(3,5,9,.86)');grad.addColorStop(1,'rgba(3,5,9,.97)');
+   c.fillStyle=grad;c.fillRect(370,0,590,540);
+   const x=708;c.fillStyle='#d7b681';c.fillRect(510,102,396,1);
+   text(c,'获奖者  /  AWARD WINNER',x,86,420,23,'#d7b681','500');
+   // Neutral backing preserves dark and light official logo artwork.
+   if(logo){c.fillStyle='#e9e4d9';c.beginPath();c.roundRect(555,139,306,112,12);c.fill();}
+   const hasLogo=logoFit(c,logo,567,147,282,96);
+   text(c,award.winner,x,hasLogo?346:290,420,72,'#fff0d4','700');
+   c.fillStyle='#d7b681';c.fillRect(510,408,396,1);
+  }else{
+   const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length),span=17/pages.length;
+   // Give long reasons their own wide reading surface, without the winner card.
+   c.fillStyle='rgba(4,6,10,.88)';c.fillRect(0,0,W,H);
+   c.strokeStyle='#a98250';c.lineWidth=1;c.strokeRect(38,36,884,468);
+   text(c,'获奖理由  /  CITATION',480,104,830,27,'#d7b681','600');
+   c.fillStyle='#d7b681';c.fillRect(430,126,100,1);
+   const start=13+index*span,end=start+span;
+   c.globalAlpha=state.alpha*ease((t-start)/.65)*(index===pages.length-1?1:1-ease((t-end+.55)/.55));
+   const lines=pages[index],y=282-(lines.length-1)*21;
+   lines.forEach((line,i)=>text(c,line,480,y+i*42,780,29,'#f4e9d8','500'));
+   c.globalAlpha=state.alpha;
+   if(pages.length>1)text(c,(index+1)+' / '+pages.length,480,466,830,18,'#d7b681','500');
+  }
+  c.restore();
  }
  if(['intro','recap','rules','closing'].includes(mode)){
   c.save();c.fillStyle='rgba(3,5,9,.9)';c.fillRect(0,0,W,H);

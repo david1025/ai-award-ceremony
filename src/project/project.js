@@ -27,7 +27,7 @@ export function validateAwards(data){
   const d=defaults.find(x=>x.id===a?.id);
   if(!d||seen.has(d.id))throw Error('奖项编号无效或重复');
   seen.add(d.id);
-  for(const [k,max] of [['title',36],['winner',36],['reason',64]])if(typeof a[k]!=='string'||!a[k].trim()||a[k].length>max)throw Error('奖项字段无效：'+k);
+  for(const [k,max] of [['title',36],['winner',36],['reason',240]])if(typeof a[k]!=='string'||!a[k].trim()||a[k].length>max)throw Error('奖项字段无效：'+k);
   if(!BRANDS.includes(a.brand)&&a.brand!=='')throw Error('Logo 绑定无效');
   if(!['gold','blue','red','white'].includes(a.theme))throw Error('灯光主题无效');
   return {...d,title:a.title.trim(),winner:a.winner.trim(),reason:a.reason.trim(),brand:a.brand,theme:a.theme};

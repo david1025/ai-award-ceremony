@@ -16,10 +16,10 @@ test('template time mapping and editable data validation',()=>{
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
 
-import {awardShot,wrapReason,plaqueContent} from '../src/scene/ceremony-graphics.js';
+import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime} from '../src/scene/ceremony-graphics.js';
 test('continuous camera position, look target and trophy rotation through award phases',()=>{
  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
- for(const t of [5,13,17,22]){
+ for(const t of [5,7,13,17,22]){
   const a=awardShot(t-.001),b=awardShot(t+.001),m=awardShot(t);
   assert.ok(distance(a.position,b.position)<.01);assert.ok(distance(a.target,b.target)<.01);
   assert.ok(Math.abs(a.rotation-b.rotation)<.001);
@@ -35,8 +35,22 @@ test('wrap reason without losing characters',()=>{
 
 test('plaque follows current award and does not leak winner before reveal',()=>{
  const awards=defaultAwards();const a=awards[14];
- assert.deepEqual(plaqueContent('award',a,16),{title:a.title,subtitle:'2026 AI AWARDS'});
+ assert.deepEqual(plaqueContent('award',a,6),{title:a.title,subtitle:'2026 AI AWARDS'});
  assert.deepEqual(plaqueContent('award',a,20),{title:a.title,subtitle:a.winner});
  assert.equal(plaqueContent('award',awards[0],20).title,awards[0].title);
  assert.deepEqual(plaqueContent('stage',a,20),{title:'AI MODEL AWARDS',subtitle:'2026'});
+});
+
+test('three exclusive award phases, long citation pages and cache consistency',()=>{
+ const c={measureText:s=>({width:Array.from(s).length*29})};
+ const reason='测试获奖理由'.repeat(40),pages=reasonPages(c,reason);
+ assert.equal(pages.flat().join(''),reason);assert.ok(pages.length>1);
+ for(let t=0;t<=30;t+=.01){
+  const s=awardPresentation(t),q=awardGraphicTime(t,pages.length);
+  assert.equal(awardPresentation(q).phase,s.phase);
+  assert.ok(!(s.winnerVisible&&s.reasonVisible));
+  if(s.phase==='reason')assert.equal(reasonPageIndex(q,pages.length),reasonPageIndex(t,pages.length));
+ }
+ assert.equal(awardPresentation(2).phase,'title');assert.equal(awardPresentation(10).phase,'winner');assert.equal(awardPresentation(20).phase,'reason');
+ const awards=defaultAwards();awards[14].reason=reason;assert.equal(validateAwards(awards)[14].reason,reason);
 });

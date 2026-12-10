@@ -56,7 +56,7 @@ try {
   await page.fill('#award-title','测试奖项');
   await page.fill('#award-winner','测试模型');
   await page.locator('#award-winner').blur();
-  for(const [t,label] of [[2,'奖项登场'],[8,'颁奖理由'],[15,'悬念揭晓'],[23,'获奖者荣耀']]){
+  for(const [t,label] of [[2,'奖项登场'],[10,'获奖者揭晓'],[16,'获奖理由'],[26,'获奖理由']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
     assert.equal(await page.locator('#stage').getAttribute('data-mode'),'award');
@@ -101,11 +101,21 @@ try {
   }
   assert.ok(await logoPixels()>3000,'Logo must be visible in final rendered pixels');
   await page.locator('#stage').screenshot({path:'review/full-finale-logo.png',timeout:30000});
-  await page.evaluate(()=>window.renderFrame(410));
+  await page.evaluate(()=>window.renderFrame(401));
   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'false');
   assert.equal(await page.locator('#stage').getAttribute('data-plaque-title'),'测试奖项');
   assert.equal(await page.locator('#stage').getAttribute('data-plaque-subtitle'),'2026 AI AWARDS');
   assert.ok(await logoPixels()<100,'Logo must not reveal prematurely');
+  await page.click('#jump-reason');
+  assert.equal(await page.locator('#stage').getAttribute('data-award-phase'),'reason');
+  assert.equal(await page.locator('#stage').getAttribute('data-reason-visible'),'true');
+  assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'false');
+  assert.equal(await page.locator('#stage').getAttribute('data-plaque-subtitle'),'测试模型');
+  assert.ok(await logoPixels()<100,'Winner card must disappear during citation');
+  await page.fill('#award-reason','这是用于验证长段获奖理由完整分页的测试文字。'.repeat(10));
+  await page.locator('#award-reason').blur();
+  await page.click('#jump-reason');
+  await page.locator('#stage').screenshot({path:'review/full-finale-reason.png',timeout:30000});
   await page.click('#jump-reveal');
   await page.locator('#stage').screenshot({path:'review/full-finale.png',timeout:30000});
   await page.evaluate(()=>window.renderFrame(455));
