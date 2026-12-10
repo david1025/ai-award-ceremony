@@ -74,9 +74,12 @@ export function createCinemaVenue(){
    key.intensity=30+110*light+16*Math.sin(t*.74)*light;
    rim.intensity=25+20*light;fill.intensity=.18+.64*light;
   }
-  uniforms.strength.value=.8+.2*reveal;
+  const focus=kind==='opening'?Math.max(0,Math.min(1,(t-15)/2))*Math.max(0,Math.min(1,(25-t)/2)):kind==='closing'?.65:0;
+  uniforms.strength.value=(.8+.2*reveal)*(1-.30*focus);
+  pool.scale.setScalar(1-.18*focus);
+  key.angle=.43-.08*focus;fill.intensity+=.22*focus;rim.intensity+=9*focus;
   rim.color.set(theme==='blue'?0xc4d6ff:theme==='red'?0xe5a087:0xffba6d);
-  dustMat.uniforms.time.value=t;dustMat.uniforms.power.value=kind==='asset'?.25:kind==='opening'?.95:.75;
+  dustMat.uniforms.time.value=t;dustMat.uniforms.power.value=kind==='asset'?.25:kind==='opening'?.95-.35*focus:kind==='closing'?.40:.75;
  }
  return {root,background,update};
 }

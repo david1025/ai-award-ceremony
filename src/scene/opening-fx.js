@@ -27,10 +27,31 @@ export function createOpeningFX(){
    float envelope=exp(-pow((p.x+.24*sin(time*.5+fj))/.72,2.));
    rays+=exp(-abs(p.y-y)*270.)*envelope;
   }
+  // Distinct abstract motifs for the three technology beats.
+  float motif=0.;
+  if(chapter>=5. && chapter<7.){
+   vec2 q=p*vec2(1.,1.4);q.x+=.16*time;
+   vec2 cell=fract(q*7.)-.5;
+   motif=(exp(-min(abs(cell.x),abs(cell.y))*95.)*.35+exp(-length(cell)*24.))*smoothstep(.15,.60,abs(p.x));
+  }else if(chapter>=7. && chapter<9.){
+   for(int i=0;i<4;i++){
+    float f=float(i);vec2 q=p-vec2(.14*cos(time*.6+f),.13*sin(time*.6+f));
+    motif+=exp(-abs(length(q*vec2(1.,1.55))-(.22+.12*f))*180.)*.22;
+   }
+   motif*=smoothstep(.15,.45,abs(p.x));
+  }else if(chapter>=9. && chapter<11.){
+   for(int i=0;i<6;i++){
+    float f=float(i),angle=f*1.0472+time*.22;
+    vec2 q=vec2(cos(angle),sin(angle))*.52;
+    float along=clamp(dot(p,q)/dot(q,q),0.,1.);
+    motif+=exp(-length(p-q*along)*190.)*.22+exp(-length(p-q)*45.)*.7;
+   }
+   motif*=smoothstep(.12,.38,r);
+  }
   float diag=p.x*.78+p.y*.55;
   float beam=exp(-pow((diag-.27*sin(time*1.8))/.055,2.))*sweep;
   float ambient=exp(-pow((diag-.48*sin(time*.24))/.19,2.))*.06;
-  float lineAlpha=clamp((ring*.19+rays*.12)*energy+beam*.32+ambient,0.,.58);
+  float lineAlpha=clamp((ring*.13+rays*.08)*energy+motif*.45+beam*.22+ambient,0.,.58);
   vec3 rgb=mix(vec3(.63,.35,.12),vec3(1.,.83,.50),clamp(beam+ring*.20,0.,1.));
   // Composite dark opening/closing envelope and colored light in one pass.
   float alpha=dark+(1.-dark)*lineAlpha;
@@ -40,10 +61,10 @@ export function createOpeningFX(){
  return {scene,update(t,layer){
   const s=openingState(t);
   uniforms.time.value=t;uniforms.chapter.value=s.chapter.start;
-  uniforms.energy.value=t<11?.85:t<17?.11:t<23?.40:.13;
+  uniforms.energy.value=t<11?.72:t<17?.10:t<23?.10:.08;
   uniforms.sweep.value=s.sweep;
   // Darkness is rendered only AFTER foreground title plates.
   uniforms.dark.value=layer==='end'?s.dark:0;
-  if(layer==='end'){uniforms.energy.value=0;uniforms.sweep.value=0;}
+  if(layer==='end'){uniforms.energy.value=0;uniforms.sweep.value=0;uniforms.chapter.value=-1;}
  }};
 }

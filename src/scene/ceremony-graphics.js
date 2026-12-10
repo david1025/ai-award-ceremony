@@ -1,5 +1,5 @@
 // Deterministic opening and award packaging, drawn into the recorded canvas.
-import {openingState} from './opening-sequence.js';
+import {openingState,closingState} from './opening-sequence.js';
 export const SAMPLE={title:'年度最佳综合性能奖',winner:'Claude',reason:'综合能力、复杂任务与稳定表现'};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -111,7 +111,7 @@ export function drawLED(c,t,mode,theme,award,logo){
  c.restore();c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(42,42,W-84,H-84);
  if(mode==='award'){
   // Ambient LED only. All three content cards use crisp foreground typography.
- }else if(['intro','recap','rules','closing'].includes(mode)){
+ }else if(['intro','recap','rules'].includes(mode)){
   const headings={intro:'十五个奖项 · 一场年度盛典',recap:'2026 年度 AI 回顾',rules:'年度观察 · 娱乐向评选',closing:'感谢每一份探索'};
   text(c,headings[mode],800,340,1340,88,'#f8e8ca','700');
   text(c,'2026 AI MODEL AWARDS',800,440,1200,36,'#d6b781');
@@ -159,16 +159,18 @@ const INTRO_KEYS=[
  {t:8,p:[1.8,2.6,6.4],q:[-.75,1.75,0]},
  {t:11,p:[1.4,2.5,3.65],q:[.12,2.12,.08]},
  {t:14,p:[.55,2.25,2.25],q:[.12,1.94,.2]},
- {t:17,p:[-.65,2.05,4.8],q:[.02,1.5,0]},
- {t:20,p:[-.55,1.9,6.65],q:[0,1.43,0]},
- {t:23,p:[.08,1.95,7.1],q:[-1.50,1.45,0]},
- {t:27,p:[.12,1.9,6.85],q:[-1.85,1.45,0]},
- {t:30,p:[.14,1.9,6.85],q:[-1.85,1.45,0]}
+ {t:17,p:[-.52,1.86,5.85],q:[0,1.48,0]},
+ {t:18.5,p:[-.34,1.77,5.75],q:[0,1.48,0]},
+ {t:20,p:[-.13,1.75,5.78],q:[-.94,1.48,0]},
+ {t:21.5,p:[.02,1.75,5.93],q:[-1.48,1.48,0]},
+ {t:23,p:[.08,1.82,6.2],q:[-1.65,1.45,0]},
+ {t:27,p:[.12,1.9,6.25],q:[-1.85,1.45,0]},
+ {t:30,p:[.14,1.9,6.25],q:[-1.85,1.45,0]}
 ];
 export function cinemaOpeningShot(t){
  t=30*clamp(t/30);const state=openingState(t);
  const position=interpolatePath(t,'p',INTRO_KEYS),target=interpolatePath(t,'q',INTRO_KEYS);
- const rotation=Math.atan2(position[0],position[2])+.52*Math.sin(Math.PI*t/30)*(1-ease((t-17)/6));
+ const rotation=Math.atan2(position[0],position[2])+.52*Math.sin(Math.PI*t/30)*(1-ease((t-14)/3));
  return {name:state.chapter.name,position,target,rotation,rise:state.light};
 }
 // Stylized original laurel branches: gradient leaves, slender stems, no brand marks.
@@ -223,7 +225,7 @@ function openingCard(c,t){
  const shade=(a,b,stop=.58)=>{const gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,a);gr.addColorStop(stop,a);gr.addColorStop(1,b);c.fillStyle=gr;c.fillRect(0,0,W,H);};
  const line=(x,y,w)=>{c.fillStyle='#c79b5b';c.fillRect(x,y,w,1.4);};
  if(k.id==='signal'||['reason','vision','agents'].includes(k.id)){
-  c.fillStyle='rgba(9,6,4,.72)';c.fillRect(0,0,W,H);
+  c.fillStyle=k.id==='signal'?'rgba(9,6,4,.66)':'rgba(9,6,4,.49)';c.fillRect(0,0,W,H);
   // Oversize year / chapter numbers provide editorial depth.
   c.save();c.globalAlpha=.085;text(c,k.id==='signal'?'2026':k.eyebrow.slice(0,2),480,422,940,340,'#d8a762','700');c.restore();
   text(c,k.eyebrow,480,142,820,22,'#e8c58a','500');
@@ -237,13 +239,15 @@ function openingCard(c,t){
   const gr=c.createLinearGradient(0,325,0,540);gr.addColorStop(0,'rgba(8,5,3,0)');gr.addColorStop(1,'rgba(8,5,3,.92)');c.fillStyle=gr;c.fillRect(0,325,W,215);
   text(c,k.eyebrow,480,405,840,19,'#e7c38b','500');text(c,k.title,480,460,860,40,'#fff0d7','600');
  }else if(k.id==='hero'){
-  // Keep the center clear so the complete physical award can be seen.
-  text(c,'15',190,238,300,142,'#f3d6a1','700');
-  line(104,263,172);text(c,'项年度荣誉',190,311,290,34,'#fff0d7','600');
-  text(c,'15 ANNUAL AWARDS',190,347,290,17,'#dcb87f','500');
-  laurel(c,783,270,1,.65);
-  text(c,'致敬探索',793,315,260,36,'#fff0d7','600');
-  text(c,'THE YEAR IN AI',793,354,260,17,'#dcb87f','500');
+  // Transparent plate: the award alone carries this beat.
+ }else if(k.id==='honors'){
+  const gr=c.createLinearGradient(0,0,510,0);
+  gr.addColorStop(0,'rgba(9,6,4,.72)');gr.addColorStop(.62,'rgba(9,6,4,.28)');gr.addColorStop(1,'rgba(9,6,4,0)');
+  c.fillStyle=gr;c.fillRect(0,0,510,H);
+  text(c,k.eyebrow,225,199,350,18,'#e8c58a','500');
+  line(173,221,104);
+  text(c,k.title,225,288,375,48,'#fff0d7','600');
+  text(c,k.sub,225,332,375,19,'#dcb87f','500');
  }else{
   shade('rgba(10,7,5,.82)','rgba(10,7,5,0)',.43);
   const x=269;
@@ -253,13 +257,68 @@ function openingCard(c,t){
   text(c,'AI 大模型',x,308,440,57,'#fff0d7','700');
   text(c,'年度颁奖盛典',x,374,440,56,'#fff0d7','700');
   text(c,'AI MODEL AWARDS',x,423,460,22,'#e8c58a','500');
-  laurel(c,59,340,1,.33);laurel(c,480,340,-1,.33);
+  // No wreath overlapping the final title.
+ }
+}
+
+
+// A slower reverse of the opening: from the editorial list to the award,
+// followed by a restrained title lockup. Camera samples remain deterministic.
+const OUTRO_KEYS=[
+ {t:0,p:[.15,2.35,8.2],q:[0,1.48,0]},
+ {t:10,p:[.35,2.15,7.8],q:[0,1.48,0]},
+ {t:20,p:[-.12,1.85,6.5],q:[-.55,1.48,0]},
+ {t:27,p:[.10,1.82,6.25],q:[-1.75,1.48,0]},
+ {t:30,p:[.12,1.9,6.35],q:[-1.85,1.48,0]}
+];
+export function cinemaClosingShot(t){
+ const normalized=30*clamp(t/35),position=interpolatePath(normalized,'p',OUTRO_KEYS),target=interpolatePath(normalized,'q',OUTRO_KEYS);
+ return {name:closingState(t).chapter.name,position,target,rotation:Math.atan2(position[0],position[2])};
+}
+function closingCard(c,t,awards,look){
+ const {chapter:k}=closingState(t),W=960,H=540;
+ const lists=k.id.startsWith('winners');
+ const gradient=c.createLinearGradient(0,0,W,0);
+ gradient.addColorStop(0,lists?'rgba(10,7,5,.96)':'rgba(10,7,5,.88)');
+ gradient.addColorStop(.55,lists?'rgba(10,7,5,.92)':'rgba(10,7,5,.72)');
+ gradient.addColorStop(1,lists?'rgba(10,7,5,.88)':look==='cinema'?'rgba(10,7,5,.02)':'rgba(10,7,5,.84)');
+ c.fillStyle=gradient;c.fillRect(0,0,W,H);
+ if(lists){
+  const first=k.id==='winners-1',page=first?awards.slice(0,8):awards.slice(8);
+  text(c,'2026  /  AI MODEL AWARDS',480,54,850,18,'#d9b57f','500');
+  text(c,'年度获奖名单',480,105,850,37,'#fff0d7','700');
+  c.fillStyle='#b48d56';c.fillRect(96,125,768,1);
+  // Separate title and winner columns, with independent max widths.
+  text(c,'奖项',330,152,380,17,'#c6a16d','500');
+  text(c,'获奖者',730,152,230,17,'#c6a16d','500');
+  page.forEach((award,i)=>{
+   const y=190+i*38;
+   text(c,String((first?1:9)+i).padStart(2,'0'),113,y,40,17,'#b48d56','500');
+   text(c,award.title,330,y,376,24,'#f0e2cc','500');
+   text(c,award.winner,730,y,242,24,'#fff0d7','600');
+   c.fillStyle='rgba(180,141,86,.18)';c.fillRect(96,y+12,768,1);
+  });
+  text(c,first?'01 / 02':'02 / 02',480,510,850,17,'#cba36b','500');
+ }else{
+  const x=look==='cinema'?250:480,max=look==='cinema'?430:850;
+  text(c,'0xAI  /  2026 AI MODEL AWARDS',x,130,max,19,'#e8c58a','500');
+  c.fillStyle='#cba36b';c.fillRect(x-55,154,110,1.5);
+  if(k.id==='thanks'){
+   text(c,'感谢每一份探索',x,252,max,48,'#fff0d7','700');
+   text(c,'AI 的故事，仍在继续',x,319,max,30,'#e7c38b','500');
+  }else{
+   text(c,'2027',x,260,max,105,'#fff0d7','700');
+   text(c,'我们明年再见',x,325,max,38,'#fff0d7','600');
+   text(c,'SEE YOU IN 2027',x,369,max,20,'#e8c58a','500');
+   text(c,'非官方 · 娱乐向年度盘点',x,445,max,16,'#c6a16d','500');
+  }
  }
 }
 
 export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
  const W=960,H=540;c.clearRect(0,0,W,H);
  if(mode==='opening'&&look==='cinema'){openingCard(c,t);return;}
+ if(mode==='closing'){closingCard(c,t,awards,look);return;}
  if(mode==='opening'&&t>=21){
   c.save();c.globalAlpha=ease((t-21)/1.2);const grad=c.createLinearGradient(0,320,0,H);
   grad.addColorStop(0,'rgba(3,5,9,0)');grad.addColorStop(1,'rgba(3,5,9,.87)');
@@ -303,7 +362,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
  }
  if(['intro','recap','rules','closing'].includes(mode)){
   c.save();c.fillStyle='rgba(3,5,9,.9)';c.fillRect(0,0,W,H);
-  c.strokeStyle='#a98250';c.lineWidth=1;c.strokeRect(35,35,890,470);
+  c.fillStyle='#a98250';c.fillRect(425,110,110,1.5);
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,78,850,19,'#d7b681','500');
   if(mode==='intro'){
    text(c,'十五个奖项',480,225,850,68,'#fff0d4','700');
@@ -317,14 +376,6 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
    text(c,'创作者年度观察',480,217,850,52,'#fff0d4','700');
    text(c,'纯娱乐向评选 · 非官方排名',480,304,850,31,'#e0bd84');
    text(c,'不代表任何厂商背书或权威测评',480,357,850,23,'#c4b69d');
-  }else if(t<25){
-   text(c,'年度获奖名单',480,126,850,36,'#fff0d4','700');
-   const page=t<12.5?awards.slice(0,8):awards.slice(8);
-   page.forEach((a,i)=>{text(c,a.title+'  /  '+a.winner,480,172+i*38,850,24,'#e3c79d','500');});
-  }else{
-   text(c,'SEE YOU IN 2027',480,235,850,56,'#fff0d4','700');
-   text(c,'AI 的故事，仍在继续',480,310,850,32,'#e0bd84');
-   text(c,'0xAI · 非官方娱乐向年度盘点',480,403,850,19,'#c4b69d');
   }
   c.restore();
  }

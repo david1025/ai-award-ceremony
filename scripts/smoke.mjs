@@ -165,9 +165,12 @@ try {
     await page.locator('#stage').screenshot({path:'review/cinema-'+name+'.png',timeout:30000});
   }
   await page.selectOption('#mode','opening');
-  for(const [t,id] of [[2.5,'signal'],[6,'reason'],[8,'vision'],[10,'agents'],[14,'craft'],[20,'hero'],[26,'title']]){
+  for(const [t,id] of [[2.5,'signal'],[6,'reason'],[8,'vision'],[10,'agents'],[14,'craft'],[18.5,'hero'],[21.5,'honors'],[26,'title']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
+    const center=Number(await page.locator('#stage').getAttribute('data-opening-trophy-x'));
+    if(id==='hero')assert.ok(center>.45&&center<.55,'clean hero composition '+center);
+    if(id==='honors')assert.ok(center>.64&&center<.79,'single left title / right trophy '+center);
     await page.locator('#stage').screenshot({path:'review/cinema-opening-'+id+'.png',timeout:30000});
   }
   await page.selectOption('#look','stage');assert.equal(await page.locator('#stage').getAttribute('data-look'),'stage');
@@ -219,6 +222,16 @@ try {
   assert.deepEqual(encoded.bytes.slice(0,4),[0x1a,0x45,0xdf,0xa3]);assert.ok(encoded.bytes.length>100);
   const {writeFile}=await import('node:fs/promises');
   await writeFile('review/export-60fps.webm',Buffer.from(encoded.bytes));
+  await page.selectOption('#look','cinema');
+  await page.selectOption('#mode','full');
+  // Tests use the fixed 480-second timeline (no long narration assets).
+  for(const [t,id] of [[450,'winners-1'],[460,'winners-2'],[468,'thanks'],[475,'farewell']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    assert.equal(await page.locator('#stage').getAttribute('data-closing-chapter'),id);
+    await page.locator('#stage').screenshot({path:'review/cinema-closing-'+id+'.png',timeout:30000});
+  }
+  await page.evaluate(()=>window.renderFrame(480));
+  assert.equal(await page.locator('#stage').getAttribute('data-closing-dark'),'1');
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}

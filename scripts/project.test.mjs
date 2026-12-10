@@ -119,10 +119,24 @@ test('1080p60 export schedules every frame at fixed time, independent of realtim
  const p=slicePlan({duration:30,events:[{start:0,end:30},{start:7,end:8}]},3);assert.deepEqual(p.events,[{start:0,end:3}]);
 });
 
-import {openingState,OPENING_CHAPTERS} from '../src/scene/opening-sequence.js';
+import {openingState,OPENING_CHAPTERS,closingState,CLOSING_CHAPTERS,interludeState} from '../src/scene/opening-sequence.js';
 test('opening chapters span 30 seconds, cache plates, and preserve continuous camera',()=>{
  assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,30);
  for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
  for(let i=1;i<3000;i++){const t=i/100,s=openingState(t),a=cinemaOpeningShot(t-.001),b=cinemaOpeningShot(t+.001);assert.ok(s.alpha>=0&&s.alpha<=1.000001);assert.ok(Math.hypot(...a.position.map((x,j)=>x-b.position[j]))<.02);assert.ok(Math.hypot(...a.target.map((x,j)=>x-b.target[j]))<.02);}
  assert.equal(openingState(30).dark,1);assert.equal(openingState(0).dark,1);
+});
+
+test('clean hero reveal and single honor title with camera-facing engraving',()=>{
+ assert.equal(openingState(18.5).chapter.title,'');
+ assert.equal(openingState(20.3).chapter.id,'honors');
+ assert.equal(openingState(21.5).chapter.title,'15 项年度荣誉');
+ for(let i=1700;i<=3000;i++){const t=i/100,s=cinemaOpeningShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-8);}
+});
+test('closing four beats and interlude fades remain deterministic',()=>{
+ assert.equal(CLOSING_CHAPTERS.at(-1).end,35);
+ for(const c of CLOSING_CHAPTERS){assert.equal(closingState(c.start).alpha,0);assert.equal(closingState((c.start+c.end)/2).alpha,1);}
+ assert.equal(closingState(35).dark,1);assert.equal(closingState(30).dark,0);
+ assert.equal(interludeState('recap',5).alpha,0);assert.equal(interludeState('recap',20).alpha,0);
+ assert.equal(interludeState('intro',12).alpha,1);
 });
