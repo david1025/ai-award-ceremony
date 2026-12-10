@@ -1,12 +1,13 @@
 {
   "name": "ai-award-ceremony",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:browser": "node scripts/smoke.mjs"
+    "test:browser": "node scripts/smoke.mjs",
+    "test:project": "node --test scripts/project.test.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

@@ -55,12 +55,36 @@ try {
   await page.click('#play');
   await page.fill('#award-title','测试奖项');
   await page.fill('#award-winner','测试模型');
+  await page.locator('#award-winner').blur();
   for(const [t,label] of [[2,'奖项登场'],[8,'颁奖理由'],[15,'悬念揭晓'],[23,'获奖者荣耀']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
     assert.equal(await page.locator('#stage').getAttribute('data-mode'),'award');
     await page.locator('#stage').screenshot({path:'review/award-'+t+'.png',timeout:30000});
   }
+  await page.selectOption('#award-select','a08');
+  assert.equal(await page.locator('#award-winner').inputValue(),'Qwen');
+  // Small locally generated PNG; no external logo is fetched.
+  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=32;const x=c.getContext('2d');x.fillStyle='#6349ac';x.fillRect(0,0,32,32);return c.toDataURL().split(',')[1];});
+  await page.locator('#logo').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('1 /'));
+  await page.click('#jump-award');
+  assert.equal(await page.locator('#stage').getAttribute('data-segment'),'a08');
+  assert.equal(await page.locator('#stage').getAttribute('data-logo-ready'),'true');
+  await page.evaluate(()=>window.renderFrame(265));
+  assert.equal(await page.locator('#stage').getAttribute('data-award-id'),'a09');
+  assert.equal(await page.locator('#stage').getAttribute('data-logo-ready'),'true');
+  for(const [t,id] of [[1,'opening'],[31,'intro'],[56,'recap'],[76,'rules'],[86,'a01'],[398,'a15'],[446,'closing'],[480,'closing']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    assert.equal(await page.locator('#stage').getAttribute('data-segment'),id);
+  }
+  await page.evaluate(()=>window.renderFrame(420));
+  await page.locator('#stage').screenshot({path:'review/full-finale.png',timeout:30000});
+  await page.evaluate(()=>window.renderFrame(455));
+  await page.locator('#stage').screenshot({path:'review/full-closing.png',timeout:30000});
+  await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
+  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('1 /'));
+  assert.equal(await page.locator('#award-winner').inputValue(),'测试模型');
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}
