@@ -143,7 +143,7 @@ const plaqueMaterial=new T.MeshBasicMaterial({map:plaqueTexture,toneMapped:false
 plaqueMaterial.userData.trophyOwned=true;
 if(kind==='obelisk'){
  // A curved inscription wraps the real cylindrical pedestal, following its taper.
- mesh(new T.CylinderGeometry(.560,.574,.16,64,1,true,-.80,1.60),plaqueMaterial,trophy,0,.23,0);
+ mesh(new T.CylinderGeometry(.556,.575,.21,80,1,true,-1.02,2.04),plaqueMaterial,trophy,0,.23,0);
 }else{
  mesh(new T.PlaneGeometry(.65,.16),plaqueMaterial,trophy,0,kind==='genesis'?.16:kind==='sculpture'?.16:.28,kind==='genesis'?.597:kind==='sculpture'?.426:.643);
 }
@@ -193,7 +193,8 @@ function render(t){
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
  if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(overlayScene,overlayCamera);renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / 08:00':t.toFixed(1)+' / 30s';
- $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
+ $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
+ if(photo&&award){const center=new T.Vector3(0,1.4,0).project(camera);$('stage').dataset.trophyScreenX=String((center.x+1)/2);$('stage').dataset.plaqueFacingError=String(Math.abs(trophy.rotation.y-Math.atan2(camera.position.x,camera.position.z)));}else{delete $('stage').dataset.trophyScreenX;delete $('stage').dataset.plaqueFacingError;}$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
  $('stage').dataset.awardId=award?item.id:'';$('stage').dataset.logoReady=String(Boolean(logo));
  $('stage').dataset.awardPhase=presentation?.phase||'';
  $('stage').dataset.awardOpacity=String(presentation?.alpha??0);

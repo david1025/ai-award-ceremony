@@ -55,7 +55,7 @@ export function createCinemaVenue(){
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;root.add(shadow);
  const key=new T.SpotLight(0xffe0b2,115,24,.43,.95,1.5);key.position.set(-1,7,3.5);key.target.position.set(0,1.2,0);
  const rim=new T.PointLight(0xffba6d,28,18,1.5);rim.position.set(2.8,4,-2.6);
- const fill=new T.DirectionalLight(0xffe9ca,.55);fill.position.set(-4,2,5);
+ const fill=new T.DirectionalLight(0xffe9ca,.82);fill.position.set(-4,2,5);
  root.add(key,key.target,rim,fill);
  // Sparse floating motes with radial falloff, rather than opaque squares or hard light cones.
  const n=260,pos=new Float32Array(n*3),sizes=new Float32Array(n),phases=new Float32Array(n);

@@ -156,6 +156,9 @@ try {
     assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
     assert.equal(await page.locator('#stage').getAttribute('data-award-phase'),name);
     if(name==='winner'){
+      const x=Number(await page.locator('#stage').getAttribute('data-trophy-screen-x'));
+      assert.ok(x>.72&&x<.84,'Trophy is framed farther right: '+x);
+      assert.ok(Number(await page.locator('#stage').getAttribute('data-plaque-facing-error'))<.001);
       const n=await page.evaluate(()=>{const src=document.querySelector('#stage canvas'),c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);const data=x.getImageData(336,300,368,248).data;let n=0;for(let i=0;i<data.length;i+=4)if(data[i]>180&&data[i+1]<100&&data[i+2]>180)n++;return n;});
       assert.ok(n>3000,'Cinema winner card must contain the uploaded logo');
     }

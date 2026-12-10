@@ -90,9 +90,9 @@ export function drawPlaque(c,content){
  const grad=c.createLinearGradient(0,0,0,256);
  grad.addColorStop(0,'#151619');grad.addColorStop(.5,'#08090c');grad.addColorStop(1,'#151619');
  c.fillStyle=grad;c.fillRect(0,0,1024,256);
- c.strokeStyle='#b89660';c.lineWidth=3;c.strokeRect(12,12,1000,232);
- text(c,content.title,512,111,940,72,'#ebc985','700');
- text(c,content.subtitle,512,199,930,54,'#e6c48b','600');
+ c.strokeStyle='#b89660';c.lineWidth=2;c.strokeRect(8,8,1008,240);
+ text(c,content.title,512,109,976,102,'#fff0c2','700');
+ text(c,content.subtitle,512,211,976,88,'#f5d99f','700');
 }
 export function drawLED(c,t,mode,theme,award,logo){
  const W=1600,H=640,accent=theme==='red'?'#bd7380':theme==='blue'?'#527ec7':'#c9a063';
@@ -134,12 +134,25 @@ const CINEMA_KEYS=[
  {t:22,p:[-.5,2.5,7.7],q:[-.20,1.48,0]},
  {t:30,p:[0,2.8,9.6],q:[0,1.48,0]}
 ];
+// Shift the composition, not the physical award: the contact shadow and
+// light pool stay directly under its base. The opening retains its own path.
+const REVEAL_KEYS=[
+ {t:0,p:[0,2.8,9.6],q:[0,1.48,0]},
+ {t:5,p:[.48,2.15,7.9],q:[-.85,1.49,0]},
+ {t:7,p:[.25,1.83,6.9],q:[-1.88,1.49,0]},
+ {t:13,p:[.12,1.74,6.15],q:[-1.92,1.48,0]},
+ {t:17,p:[-.25,2.3,6.7],q:[-.68,1.48,0]},
+ {t:22,p:[-.5,2.5,7.7],q:[-.20,1.48,0]},
+ {t:30,p:[0,2.8,9.6],q:[0,1.48,0]}
+];
+// The plaque is centered on the model's local +Z face.
 export function cinemaAwardShot(t){
- const shot=awardShot(t);
- return {...shot,position:interpolatePath(t,'p',CINEMA_KEYS),target:interpolatePath(t,'q',CINEMA_KEYS),rotation:-.16*Math.sin(t/30*Math.PI)};
+ t=30*clamp(t/30);
+ const shot=awardShot(t),position=interpolatePath(t,'p',REVEAL_KEYS),target=interpolatePath(t,'q',REVEAL_KEYS);
+ return {...shot,position,target,rotation:Math.atan2(position[0],position[2])};
 }
 export function cinemaOpeningShot(t){
- const shot=cinemaAwardShot(t);
+ const shot={...awardShot(t),position:interpolatePath(t,'p',CINEMA_KEYS),target:interpolatePath(t,'q',CINEMA_KEYS),rotation:-.16*Math.sin(t/30*Math.PI)};
  return {...shot,name:t<7?'舞台启幕':t<14?'荣耀登场':t<21?'方尖碑特写':'盛典主标题',rise:ease(t/6)};
 }
 // Stylized original laurel branches: gradient leaves, slender stems, no brand marks.

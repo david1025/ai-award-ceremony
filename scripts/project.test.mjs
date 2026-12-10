@@ -78,3 +78,5 @@ test('cinema camera is continuous and places trophy on the right during reveal',
  for(const t of [5,7,13,17,22]){const a=cinemaAwardShot(t-.001),b=cinemaAwardShot(t+.001);assert.ok(Math.hypot(...a.position.map((x,i)=>x-b.position[i]))<.01);assert.ok(Math.hypot(...a.target.map((x,i)=>x-b.target[i]))<.01);}
  assert.ok(cinemaAwardShot(10).target[0]<-.8);assert.equal(cinemaOpeningShot(25).name,'盛典主标题');
 });
+
+test('cinema award plaque tracks camera yaw continuously',()=>{for(let i=0;i<=3000;i++){const t=i/100,s=cinemaAwardShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-10);if(t>=8&&t<=12)assert.ok(s.target[0]<-1.8);} });
