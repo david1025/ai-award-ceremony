@@ -47,6 +47,20 @@ try {
     assert.equal(await page.locator('#shot').innerText(),label);
     await page.locator('#stage').screenshot({path:'review/opening-'+t+'.png',timeout:30000});
   }
+  await page.click('#play-opening');
+  assert.equal(await page.locator('#mode').inputValue(),'opening');
+  await page.click('#play');
+  await page.click('#play-award');
+  assert.equal(await page.locator('#mode').inputValue(),'award');
+  await page.click('#play');
+  await page.fill('#award-title','测试奖项');
+  await page.fill('#award-winner','测试模型');
+  for(const [t,label] of [[2,'奖项登场'],[8,'颁奖理由'],[15,'悬念揭晓'],[23,'获奖者荣耀']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    assert.equal(await page.locator('#shot').innerText(),label);
+    assert.equal(await page.locator('#stage').getAttribute('data-mode'),'award');
+    await page.locator('#stage').screenshot({path:'review/award-'+t+'.png',timeout:30000});
+  }
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}

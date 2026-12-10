@@ -5,11 +5,11 @@ export const PODIUM_TOP=.66;
 export function createCeremonyStage(screenTexture){
   const root=new T.Group();root.name='Ceremony stage';
   const V=(x,y,z)=>new T.Vector3(x,y,z);
-  const metal=new T.MeshStandardMaterial({color:0x111827,metalness:.68,roughness:.32});
-  const black=new T.MeshStandardMaterial({color:0x080c15,metalness:.35,roughness:.48});
+  const metal=new T.MeshStandardMaterial({color:0x0b1019,metalness:.48,roughness:.43});
+  const black=new T.MeshStandardMaterial({color:0x05070a,metalness:.16,roughness:.64,envMapIntensity:.25});
   const champagne=new T.MeshStandardMaterial({color:0xb28b50,metalness:1,roughness:.32});
   const accent=new T.MeshBasicMaterial({color:0x315da5});
-  const warm=new T.MeshBasicMaterial({color:0xb89560});
+  const warm=new T.MeshBasicMaterial({color:0xc9a063});
   const screenMat=new T.MeshBasicMaterial({map:screenTexture,side:T.DoubleSide});
   const add=(geo,mat,x=0,y=0,z=0,parent=root)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m;};
   const disk=(a,b,h,y,m)=>add(new T.CylinderGeometry(a,b,h,128),m,0,y,0);
@@ -59,10 +59,31 @@ export function createCeremonyStage(screenTexture){
       add(new T.BoxGeometry(.19,.026,.065),warm,x,.36,z);
     }
   }
+  // Deep architectural backdrop, gold-edged portals and soft floor light pools.
+  const backdropMat=new T.MeshStandardMaterial({color:0x070a10,metalness:.2,roughness:.76,envMapIntensity:.2});
+  add(new T.BoxGeometry(24,9,.4),backdropMat,0,4.5,-8.2);
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      const x=side*(8.2+i*1.15),z=-6.75+i*.5,h=8.1-i*.75;
+      add(new T.BoxGeometry(.64,h,.6),backdropMat,x,h/2,z);
+      add(new T.BoxGeometry(.035,h-.45,.045),warm,x-side*.25,h/2,z+.32);
+      add(new T.BoxGeometry(.24,h-.75,.04),accent,x+side*.08,h/2,z+.32);
+    }
+  }
+  for(let i=0;i<4;i++){
+    const w=19.2+i*.75,y=7.15+i*.37;
+    add(new T.BoxGeometry(w,.12,.35),metal,0,y,-7.0-i*.15);
+    add(new T.BoxGeometry(w-.6,.023,.04),i%2===0?warm:accent,0,y-.075,-6.8-i*.15);
+  }
+  const poolCanvas=document.createElement('canvas');poolCanvas.width=128;poolCanvas.height=128;
+  const pc=poolCanvas.getContext('2d'),pg=pc.createRadialGradient(64,64,2,64,64,64);
+  pg.addColorStop(0,'rgba(209,158,78,.25)');pg.addColorStop(.34,'rgba(184,130,62,.12)');pg.addColorStop(1,'rgba(0,0,0,0)');pc.fillStyle=pg;pc.fillRect(0,0,128,128);
+  const poolMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(poolCanvas),transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+  for(const side of [-1,1])for(let i=0;i<4;i++){const pool=add(new T.PlaneGeometry(2.2,4.5),poolMat,side*(2.2+i*.96),.346,1.6-i*.65);pool.rotation.x=-Math.PI/2;}
   // Suspended segmented crown. Avoid overhead geometry obstructing the main screen.
-  for(let i=0;i<3;i++){
-    const radius=5.9+i*.55;
-    const arc=add(new T.TorusGeometry(radius,.048,8,100,Math.PI*1.08),i===1?accent:champagne,0,7.7+i*.17,-1.7);arc.rotation.set(Math.PI/2,0,Math.PI*.96);
+  for(let i=0;i<4;i++){
+    const radius=5.8+i*.48;
+    const arc=add(new T.TorusGeometry(radius,.075,10,120,Math.PI*1.22),i===1?accent:champagne,0,7.7+i*.17,-1.7);arc.rotation.set(Math.PI/2,0,Math.PI*.96);
   }
   // Theatrical light shafts are soft tapered meshes, not an actual volumetric solver.
   const beams=[];
@@ -73,13 +94,13 @@ export function createCeremonyStage(screenTexture){
     // Open cone, tip at origin, base toward target.
     const cone=add(new T.CylinderGeometry(.035,.66,length,32,1,true),mat);
     cone.position.copy(origin).lerp(target,.5);cone.quaternion.setFromUnitVectors(V(0,-1,0),direction.normalize());
-    beams.push({cone,mat,index:beams.length});
+    beams.push({cone,mat,index:beams.length,origin,target,length});
   }
   const stageLights=[];
   for(const side of [-1,1]){
     const light=new T.SpotLight(0x7299ec,42,25,.52,.8,1.7);light.position.set(side*6,6.8,1.2);light.target.position.set(side*2,.5,0);root.add(light,light.target);stageLights.push(light);
   }
-  const themeColors={blue:[0x315da5,0x7299ec],gold:[0xb89560,0xf5cf8c],white:[0x9aa9bf,0xdfe8ff]};
+  const themeColors={blue:[0x315da5,0x7299ec],gold:[0xb89560,0xe9c185],white:[0x9aa9bf,0xdfe8ff]};
   function setTheme(theme){
     const [a,b]=themeColors[theme]||themeColors.blue;
     accent.color.set(a);
@@ -88,8 +109,13 @@ export function createCeremonyStage(screenTexture){
   }
   function update(t,opening=false){
     const fade=opening?Math.min(1,.12+t/6):1;
-    for(const {mat,index} of beams)mat.uniforms.power.value=(.045+.02*Math.sin(t*.65+index*.83))*fade;
-    for(const light of stageLights)light.intensity=42*fade;
+    for(const {cone,mat,index,origin,target,length} of beams){
+      const end=target.clone();end.x+=Math.sin(t*.42+index*.9)*1.1;end.z+=Math.cos(t*.32+index)*.55;
+      const direction=end.clone().sub(origin);cone.position.copy(origin).lerp(end,.5);
+      cone.scale.y=direction.length()/length;cone.quaternion.setFromUnitVectors(V(0,-1,0),direction.normalize());
+      mat.uniforms.power.value=(.07+.025*Math.sin(t*.65+index*.83))*fade;
+    }
+    for(const light of stageLights)light.intensity=62*fade;
   }
   return {root,setTheme,update};
 }
