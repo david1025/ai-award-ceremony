@@ -45,13 +45,19 @@ export function timeline(awards){
  if(time!==TOTAL)throw Error('时间轴总长度不正确');
  return segments;
 }
+// Continuous-speed retiming through the extended finale reveal.
+function finaleTime(t){
+ const first=t<20,a=first?0:20,b=first?20:48,y0=first?0:17,y1=first?17:30;
+ const m0=first?.85:.60,m1=first?.60:13/28,h=b-a,v=(t-a)/h;
+ return (2*v*v*v-3*v*v+1)*y0+(v*v*v-2*v*v+v)*h*m0+(-2*v*v*v+3*v*v)*y1+(v*v*v-v*v)*h*m1;
+}
 export function resolveFrame(segments,t){
  const value=Math.max(0,Math.min(TOTAL,Number.isFinite(t)?t:0));
  const seg=segments.find(s=>value<s.end)||segments.at(-1);
  const elapsed=value-seg.start;
  // 30s template is normalized for standard awards; the finale deliberately
  // holds longer on the reveal without slowing every camera move.
- const local=seg.kind==='award'?(seg.duration===48?(elapsed<20?elapsed*17/20:17+(elapsed-20)*13/28):elapsed*30/seg.duration):elapsed;
+ const local=seg.kind==='award'?(seg.duration===48?finaleTime(elapsed):elapsed*30/seg.duration):elapsed;
  return {...seg,elapsed,local};
 }
 export const clock=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');

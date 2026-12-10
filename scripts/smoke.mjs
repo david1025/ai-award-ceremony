@@ -78,12 +78,42 @@ try {
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-segment'),id);
   }
-  await page.evaluate(()=>window.renderFrame(420));
+  // Verify a real uploaded image in final composited pixels, not only storage state.
+  await page.selectOption('#award-select','a15');
+  await page.selectOption('#award-brand','Claude');
+  await page.selectOption('#logo-brand','Claude');
+  const fixture=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');x.fillStyle='#ff00ff';x.fillRect(0,0,64,64);return c.toDataURL().split(',')[1];});
+  await page.locator('#logo').setInputFiles({name:'claude-test.png',mimeType:'image/png',buffer:Buffer.from(fixture,'base64')});
+  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
+  await page.click('#jump-reveal');
+  assert.equal(await page.locator('#stage').getAttribute('data-award-id'),'a15');
+  assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'true');
+  assert.equal(await page.locator('#stage').getAttribute('data-plaque-title'),'测试奖项');
+  assert.equal(await page.locator('#stage').getAttribute('data-plaque-subtitle'),'测试模型');
+  async function logoPixels(){
+    return page.evaluate(()=>{
+      const src=document.querySelector('#stage canvas'),c=document.createElement('canvas');c.width=src.width;c.height=src.height;
+      const ctx=c.getContext('2d');ctx.drawImage(src,0,0);
+      const data=ctx.getImageData(1100,280,620,224).data;let n=0;
+      for(let i=0;i<data.length;i+=4)if(data[i]>180&&data[i+1]<100&&data[i+2]>180)n++;
+      return n;
+    });
+  }
+  assert.ok(await logoPixels()>3000,'Logo must be visible in final rendered pixels');
+  await page.locator('#stage').screenshot({path:'review/full-finale-logo.png',timeout:30000});
+  await page.evaluate(()=>window.renderFrame(410));
+  assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'false');
+  assert.equal(await page.locator('#stage').getAttribute('data-plaque-title'),'测试奖项');
+  assert.equal(await page.locator('#stage').getAttribute('data-plaque-subtitle'),'2026 AI AWARDS');
+  assert.ok(await logoPixels()<100,'Logo must not reveal prematurely');
+  await page.click('#jump-reveal');
   await page.locator('#stage').screenshot({path:'review/full-finale.png',timeout:30000});
   await page.evaluate(()=>window.renderFrame(455));
   await page.locator('#stage').screenshot({path:'review/full-closing.png',timeout:30000});
   await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
-  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('1 /'));
+  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
+  await page.click('#preview-logo');
+  assert.ok(await logoPixels()>3000,'Logo remains visible after reload');
   assert.equal(await page.locator('#award-winner').inputValue(),'测试模型');
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');

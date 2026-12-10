@@ -15,3 +15,28 @@ test('template time mapping and editable data validation',()=>{
  a[0].title='测试奖项';assert.equal(validateAwards(a)[0].title,'测试奖项');
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
+
+import {awardShot,wrapReason,plaqueContent} from '../src/scene/ceremony-graphics.js';
+test('continuous camera position, look target and trophy rotation through award phases',()=>{
+ const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
+ for(const t of [5,13,17,22]){
+  const a=awardShot(t-.001),b=awardShot(t+.001),m=awardShot(t);
+  assert.ok(distance(a.position,b.position)<.01);assert.ok(distance(a.target,b.target)<.01);
+  assert.ok(Math.abs(a.rotation-b.rotation)<.001);
+  for(const field of ['position','target'])assert.ok(distance(a[field].map((x,i)=>(m[field][i]-x)/.001),b[field].map((x,i)=>(x-m[field][i])/.001))<.02);
+ }
+});
+test('wrap reason without losing characters',()=>{
+ const c={measureText:s=>({width:Array.from(s).length*22})};
+ const text='这是用于验证换行功能的获奖理由。'.repeat(3);
+ const lines=wrapReason(c,text,220,22);
+ assert.ok(lines.length>1);assert.equal(lines.join(''),text);assert.ok(lines.every(l=>c.measureText(l).width<=220));
+});
+
+test('plaque follows current award and does not leak winner before reveal',()=>{
+ const awards=defaultAwards();const a=awards[14];
+ assert.deepEqual(plaqueContent('award',a,16),{title:a.title,subtitle:'2026 AI AWARDS'});
+ assert.deepEqual(plaqueContent('award',a,20),{title:a.title,subtitle:a.winner});
+ assert.equal(plaqueContent('award',awards[0],20).title,awards[0].title);
+ assert.deepEqual(plaqueContent('stage',a,20),{title:'AI MODEL AWARDS',subtitle:'2026'});
+});

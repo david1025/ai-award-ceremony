@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
 import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
-import { SAMPLE, awardShot, drawLED, drawOverlay } from './scene/ceremony-graphics.js';
+import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent } from './scene/ceremony-graphics.js';
 import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock } from './project/project.js';
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import './style.css';
@@ -34,24 +34,29 @@ function cyl(parent,r1,r2,h,y,m=gold){return mesh(new T.CylinderGeometry(r1,r2,h
 function ring(parent,r,t,y,m=gold){const o=mesh(new T.TorusGeometry(r,t,16,100),m,parent,0,y,0);o.rotation.x=Math.PI/2;return o;}
 const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:0x020306,metalness:.03,roughness:.93,envMapIntensity:.04}),scene);floor.rotation.x=-Math.PI/2;floor.position.y=-.04;
 
-const screenCanvas=document.createElement('canvas');screenCanvas.width=1600;screenCanvas.height=640;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;
+const screenCanvas=document.createElement('canvas');screenCanvas.width=3200;screenCanvas.height=1280;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const project=readProject();
-let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastGraphicKey='',selectedId='a15',activeSegment='',logoBusy=false;
+let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',selectedId='a15',activeSegment='',logoBusy=false;
 const currentAward=()=>awards.find(a=>a.id===selectedId)||awards[0];
 function notify(message){$('project-status').textContent=message;}
 if(project.warning)notify(project.warning);
 
-const overlayCanvas=document.createElement('canvas');overlayCanvas.width=960;overlayCanvas.height=540;
-const overlayCtx=overlayCanvas.getContext('2d');const overlayTex=new T.CanvasTexture(overlayCanvas);overlayTex.colorSpace=T.SRGBColorSpace;
+const overlayCanvas=document.createElement('canvas');overlayCanvas.width=1920;overlayCanvas.height=1080;
+const overlayCtx=overlayCanvas.getContext('2d');const overlayTex=new T.CanvasTexture(overlayCanvas);overlayTex.colorSpace=T.SRGBColorSpace;overlayTex.generateMipmaps=false;overlayTex.minFilter=T.LinearFilter;overlayTex.magFilter=T.LinearFilter;
 const overlayScene=new T.Scene(),overlayCamera=new T.OrthographicCamera(-1,1,1,-1,0,2);overlayCamera.position.z=1;
 const overlayMaterial=new T.MeshBasicMaterial({map:overlayTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 overlayScene.add(new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial));
 function getAward(){return currentAward();}
 function screen(t,mode,award,theme,logo){
- const key=JSON.stringify([Math.round(t*30),mode,theme,award,logoRevision,mode==='closing'?awards:null]);
- if(key===lastGraphicKey)return;lastGraphicKey=key;
- drawLED(ctx,t,mode,theme,award,logo);screenTex.needsUpdate=true;
- drawOverlay(overlayCtx,t,mode,award,logo,awards);overlayTex.needsUpdate=true;
+ // High-resolution textures are uploaded only when their content changes.
+ // The award background is static except for its short fade before reveal.
+ const q=Math.floor(t*30)/30;
+ const ledTime=mode==='award'?Math.max(12.5,Math.min(17,q)):mode==='opening'?Math.floor(t*12)/12:0;
+ const overlayTime=mode==='award'?(t<5?0:t<5.8?q:t<13?6:t<15.6?13:t<17.85?q:18):mode==='intro'||mode==='rules'?0:mode==='recap'?Math.floor(t/5)*5:mode==='closing'?Math.floor(t/12.5)*12.5:q;
+ const ledKey=JSON.stringify([ledTime,mode,theme,award]);
+ const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,mode==='closing'?awards:null]);
+ if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
+ if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards);overlayTex.needsUpdate=true;}
 }
 screen(0,'stage',getAward(),'gold',null);
 const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);venue.setTheme($('theme').value);
@@ -111,7 +116,8 @@ function disposeTrophy(root){
   for(const texture of textures)texture.dispose();
   for(const material of ownedMaterials)material.dispose();
 }
-function build(kind){disposeTrophy(trophy);
+let plaqueCanvas=null,plaqueTexture=null,lastPlaqueKey='';
+function build(kind){disposeTrophy(trophy);plaqueCanvas=null;plaqueTexture=null;lastPlaqueKey='';
 if(kind==='obelisk'){trophy.add(createObelisk({gold,trim,brushed,obsidian}));}else if(kind==='genesis'){trophy.add(createGenesis({gold,trim,brushed,obsidian}));}else if(kind==='sculpture'){sculpture();}else{
 cyl(trophy,.72,.76,.08,.04,dark);cyl(trophy,.64,.72,.08,.12,trim);cyl(trophy,.60,.64,.26,.29,dark);ring(trophy,.61,.012,.41,trim);cyl(trophy,.36,.49,.10,.47,brushed);cyl(trophy,.23,.36,.10,.56,trim);
 const stemPoints=[[.23,.60],[.21,.69],[.15,.81],[.12,.94],[.14,1.08],[.20,1.18],[.18,1.27]].map(p=>new T.Vector2(...p));
@@ -125,7 +131,24 @@ for(let i=0;i<24;i++){const a=i*Math.PI/12;const pts=[[.49,1.69],[.55,1.84],[.59
 else if(kind==='orbit'){for(let i=0;i<3;i++){const o=mesh(new T.TorusGeometry(.77,.075,18,100),gold,trophy,0,2.15,0);o.rotation.set(i*Math.PI/3,.6+i*.6,0);}mesh(new T.IcosahedronGeometry(.43,2),glow,trophy,0,2.15,0);}
 else{const plate=mesh(new T.BoxGeometry(1.18,1.48,.22),gold,trophy,0,2.02,0);plate.rotation.z=Math.PI/12;mesh(new T.BoxGeometry(.65,.65,.27),dark,plate,0,0,0);mesh(new T.BoxGeometry(.4,.4,.29),glow,plate,0,0,0);for(let i=0;i<7;i++){const p=(i-3)*.13;mesh(new T.BoxGeometry(.06,.25,.12),gold,plate,p,.82,0);mesh(new T.BoxGeometry(.06,.25,.12),gold,plate,p,-.82,0);}}
 }
-const plaque=document.createElement('canvas');plaque.width=512;plaque.height=128;const p=plaque.getContext('2d');p.fillStyle='#1c2028';p.fillRect(0,0,512,128);p.fillStyle='#e2b96a';p.textAlign='center';p.font='bold 38px sans-serif';p.fillText('AI AWARDS',256,55);p.font='28px sans-serif';p.fillText('2026',256,100);const tx=new T.CanvasTexture(plaque);tx.colorSpace=T.SRGBColorSpace;const plaqueMaterial=new T.MeshBasicMaterial({map:tx});plaqueMaterial.userData.trophyOwned=true;mesh(new T.PlaneGeometry(.65,.16),plaqueMaterial,trophy,0,kind==='obelisk'?.23:kind==='genesis'?.16:kind==='sculpture'?.16:.28,kind==='obelisk'?.565:kind==='genesis'?.597:kind==='sculpture'?.426:.643);$('stage').dataset.trophy=kind;}
+plaqueCanvas=document.createElement('canvas');plaqueCanvas.width=1024;plaqueCanvas.height=256;
+plaqueTexture=new T.CanvasTexture(plaqueCanvas);plaqueTexture.colorSpace=T.SRGBColorSpace;
+plaqueTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const plaqueMaterial=new T.MeshBasicMaterial({map:plaqueTexture,toneMapped:false});
+plaqueMaterial.userData.trophyOwned=true;
+if(kind==='obelisk'){
+ // A curved inscription wraps the real cylindrical pedestal, following its taper.
+ mesh(new T.CylinderGeometry(.560,.574,.16,64,1,true,-.80,1.60),plaqueMaterial,trophy,0,.23,0);
+}else{
+ mesh(new T.PlaneGeometry(.65,.16),plaqueMaterial,trophy,0,kind==='genesis'?.16:kind==='sculpture'?.16:.28,kind==='genesis'?.597:kind==='sculpture'?.426:.643);
+}
+updatePlaque('stage',null,0);$('stage').dataset.trophy=kind;}
+function updatePlaque(kind,item,t){
+ const content=plaqueContent(kind,item,t),k=JSON.stringify(content);
+ if(!plaqueCanvas||k===lastPlaqueKey)return;lastPlaqueKey=k;
+ drawPlaque(plaqueCanvas.getContext('2d'),content);plaqueTexture.needsUpdate=true;
+ $('stage').dataset.plaqueTitle=content.title;$('stage').dataset.plaqueSubtitle=content.subtitle;
+}
 build('obelisk');
 const key=new T.SpotLight(0xffdfaa,90,35,.45,.5,1.5);key.position.set(4,9,7);key.target.position.set(0,2,0);scene.add(key,key.target);const rim=new T.PointLight(0xffb54a,38,30,1.5);rim.position.set(-5,4,-3);scene.add(rim,new T.HemisphereLight(0xb8d9ff,0x19101b,.45));
 const fill=new T.DirectionalLight(0xffecd4,.8);fill.position.set(-4,3,5);scene.add(fill);
@@ -139,7 +162,7 @@ function render(t){
  const segment=full?resolveFrame(segments,t):null;
  const kind=segment?.kind||mode,local=segment?.local??t;
  const item=segment?.award||getAward(),theme=full?(segment?.award?.theme||'gold'):$('theme').value;
- const logo=kind==='award'?logoImages[item.brand]||null:null;
+ const logo=kind==='award'&&item.brand?logoImages[item.brand]||null:null;
  const opening=kind==='opening',award=kind==='award',cinematic=full||opening||award;
  stage.visible=kind!=='asset';stars.visible=cinematic;
  stars.position.y=.25*Math.sin(local*.35);stars.rotation.z=.015*Math.sin(local*.2);
@@ -149,23 +172,32 @@ function render(t){
  if(cinematic){
    const shot=opening?openingShot(local):award?awardShot(local):{position:[0,5.6,21],target:[0,3.5,-2],rotation:local*.04,name:segment?.label||''};
    camera.position.set(...shot.position);camera.lookAt(...shot.target);trophy.rotation.y=shot.rotation;
-   key.intensity=opening?90*(.2+.8*shot.rise):award&&local>=17?115:90;
+   key.intensity=opening?90*(.2+.8*shot.rise):award?90+25*Math.min(1,Math.max(0,(local-16)/2)):90;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
- screen(local,kind,item,theme,logo);composer.render();
+ updatePlaque(kind,item,local);screen(local,kind,item,theme,logo);composer.render();
  if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(overlayScene,overlayCamera);renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / 08:00':t.toFixed(1)+' / 30s';
  $('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
  $('stage').dataset.awardId=award?item.id:'';$('stage').dataset.logoReady=String(Boolean(logo));
+ $('stage').dataset.logoVisible=String(award&&local>=17.85&&Boolean(logo));
+ const logoStatus=award?item.winner+' · '+(logo?(local>=17.85?'Logo 已进入揭晓画面':'Logo 已就绪，揭晓时显示'):(logoBusy?'Logo 正在加载':item.brand?'未上传或未解码 '+item.brand+' Logo':'此奖项未绑定品牌')):'';
+ if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
  const id=segment?.id||'';if(id!==activeSegment){activeSegment=id;document.querySelectorAll('[data-segment]').forEach(b=>b.classList.toggle('active',b.dataset.segment===id));}
 }
-function frame(now){const dt=Math.max(0,(now-last)/1000);last=now;if(playing){time=Math.min(duration(),time+dt);if(time>=duration()){playing=false;$('play').textContent='播放';}}render(time);if(recording&&time>=duration()&&rec?.state==='recording')rec.stop();requestAnimationFrame(frame);}requestAnimationFrame(frame);
+function frame(now){
+ const dt=Math.max(0,(now-last)/1000);last=now;const wasPlaying=playing;
+ if(playing){time=Math.min(duration(),time+dt);if(time>=duration()){playing=false;$('play').textContent='播放';}}
+ if(wasPlaying||recording||controls.enabled)render(time);
+ if(recording&&time>=duration()&&rec?.state==='recording')rec.stop();
+ requestAnimationFrame(frame);
+}requestAnimationFrame(frame);
 function startMode(mode){if(recording)return;$('mode').value=mode;time=0;playing=true;last=performance.now();$('play').textContent='暂停';render(time);}
 $('play-opening').onclick=()=>startMode('opening');$('play-award').onclick=()=>startMode('award');$('play-full').onclick=()=>startMode('full');
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen();}catch(e){$('error').textContent='全屏不可用：'+e.message;}};
 $('play').onclick=()=>{if(recording)return;if(time>=duration())time=0;playing=!playing;$('play').textContent=playing?'暂停':'播放';};
-$('time').oninput=e=>{if(!recording){time=Number(e.target.value);playing=false;$('play').textContent='播放';}};
-$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;playing=false;$('play').textContent='播放';resetCamera();}};$('mode').onchange=()=>{time=0;playing=false;$('play').textContent='播放';resetCamera();render(time);};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);venue.setTheme(v);render(time);};
+$('time').oninput=e=>{if(!recording){time=Number(e.target.value);playing=false;$('play').textContent='播放';render(time);}};
+$('design').onchange=e=>{build(e.target.value);if($('mode').value==='asset'){time=0;playing=false;$('play').textContent='播放';resetCamera();}render(time);};$('mode').onchange=()=>{time=0;playing=false;$('play').textContent='播放';resetCamera();render(time);};$('theme').onchange=e=>{const v=e.target.value;rim.color.set(v==='gold'?0xffb54a:v==='white'?0xffffff:0x286aff);venue.setTheme(v);render(time);};
 function saveProject(){
  try{saveAwards(awards);notify('奖项已保存至当前浏览器。');}catch(e){notify('本地保存失败：'+e.message);}
 }
@@ -206,15 +238,24 @@ for(const [id,key,max] of [['award-title','title',36],['award-winner','winner',3
 }
 $('award-brand').onchange=()=>{currentAward().brand=$('award-brand').value;if(currentAward().brand)$('logo-brand').value=currentAward().brand;refreshLibrary();saveProject();render(time);};
 $('award-theme').onchange=()=>{currentAward().theme=$('award-theme').value;saveProject();render(time);};
-$('jump-award').onclick=()=>{if(recording)return;$('mode').value='full';time=segments.find(s=>s.id===selectedId).start;playing=false;$('play').textContent='播放';render(time);};
+function jumpSelected(reveal=false){
+ if(recording)return;
+ const segment=segments.find(s=>s.id===selectedId);
+ $('mode').value='full';
+ time=segment.start+(reveal?(segment.duration===48?28:segment.duration*22/30):0);
+ playing=false;$('play').textContent='播放';render(time);
+}
+$('jump-award').onclick=()=>jumpSelected();
+$('jump-reveal').onclick=()=>jumpSelected(true);
 $('logo-brand').onchange=refreshLibrary;
+$('preview-logo').onclick=()=>{if(recording)return;const brand=$('logo-brand').value;const a=awards.find(a=>a.id===selectedId&&a.brand===brand)||awards.find(a=>a.brand===brand);if(!a){notify('该品牌尚未关联奖项，请先选择关联品牌。');return;}selectedId=a.id;refreshAwardList();refreshEditor();jumpSelected(true);};
 function syncAssetControls(){for(const id of ['logo','clear','logo-brand'])$(id).disabled=logoBusy||recording;}
 $('logo').onchange=async e=>{
  const f=e.target.files[0];if(!f||logoBusy||recording)return;
  const brand=$('logo-brand').value;logoBusy=true;syncAssetControls();
  try{
   const data=await normalizeLogo(f),im=await decodeImage(data),next={...logoData,[brand]:data};
-  saveLogos(next);logoData=next;logoImages[brand]=im;logoRevision++;refreshLibrary();notify(brand+' Logo 已保存并绑定至对应奖项。');render(time);
+  saveLogos(next);logoData=next;logoImages[brand]=im;logoRevision++;refreshLibrary();notify(brand+' Logo 已保存。'+(awards.some(a=>a.brand===brand)?'点击「检查获奖揭晓」查看关联奖项画面。':'尚无奖项关联该品牌，请在奖项管理中绑定。'));render(time);
  }catch(e){notify('Logo 保存失败：'+e.message);}finally{logoBusy=false;$('logo').value='';syncAssetControls();}
 };
 $('clear').onclick=()=>{if(logoBusy||recording)return;const brand=$('logo-brand').value,next={...logoData};delete next[brand];try{saveLogos(next);logoData=next;delete logoImages[brand];logoRevision++;refreshLibrary();notify(brand+' Logo 已移除。');render(time);}catch(e){notify('删除失败：'+e.message);}};
@@ -243,5 +284,5 @@ document.querySelectorAll('[data-stage-view]').forEach(b=>b.onclick=()=>{
 $('snapshot').onclick=()=>{render(time);renderer.domElement.toBlob(blob=>{if(!blob){$('error').textContent='截图失败';return;}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('design').value+'-'+$('mode').value+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);},'image/png');};
 window.__awardStudioReady=true;
 $('record').onclick=()=>{if(recording){if(rec?.state==='recording')rec.stop();return;}if(logoBusy){notify('素材正在读取，请完成后再录制。');return;}if($('mode').value==='full'){notify('完整盛典暂支持预览；正式 MP4 导出将在后续实现。');return;}if(!['opening','award'].includes($('mode').value)){$('mode').value='opening';time=0;playing=false;resetCamera();render(time);}if(!window.MediaRecorder||!renderer.domElement.captureStream){$('error').textContent='浏览器不支持录制';return;}let stream;try{stream=renderer.domElement.captureStream(30);const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('WebM 编码不可用');rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('mode').value+'.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stream.getTracks().forEach(t=>t.stop());recording=false;playing=false;$('record').textContent='录制当前动画';$('play').textContent='播放';document.querySelectorAll('aside input,aside select,aside button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=false);};time=0;render(0);rec.start();recording=true;playing=true;last=performance.now();$('record').textContent='停止并保存';document.querySelectorAll('aside input,aside select,aside button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=true);}catch(e){stream?.getTracks().forEach(t=>t.stop());$('error').textContent=e.message;}};
-window.renderFrame=t=>{playing=false;time=Math.max(0,Math.min(duration(),t));render(time);};
+window.renderFrame=t=>{playing=false;$('play').textContent='播放';time=Math.max(0,Math.min(duration(),t));render(time);};
 }
