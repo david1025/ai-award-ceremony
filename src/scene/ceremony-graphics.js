@@ -90,9 +90,9 @@ export function drawPlaque(c,content){
  const grad=c.createLinearGradient(0,0,0,256);
  grad.addColorStop(0,'#151619');grad.addColorStop(.5,'#08090c');grad.addColorStop(1,'#151619');
  c.fillStyle=grad;c.fillRect(0,0,1024,256);
- c.strokeStyle='#b89660';c.lineWidth=2;c.strokeRect(8,8,1008,240);
- text(c,content.title,512,109,976,102,'#fff0c2','700');
- text(c,content.subtitle,512,211,976,88,'#f5d99f','700');
+ // Borderless engraved typography with breathing room on the black base.
+ text(c,content.title,512,109,930,96,'#fff0cb','600');
+ text(c,content.subtitle,512,205,930,76,'#e7c38b','500');
 }
 export function drawLED(c,t,mode,theme,award,logo){
  const W=1600,H=640,accent=theme==='red'?'#bd7380':theme==='blue'?'#527ec7':'#c9a063';

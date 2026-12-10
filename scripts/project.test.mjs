@@ -80,3 +80,18 @@ test('cinema camera is continuous and places trophy on the right during reveal',
 });
 
 test('cinema award plaque tracks camera yaw continuously',()=>{for(let i=0;i<=3000;i++){const t=i/100,s=cinemaAwardShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-10);if(t>=8&&t<=12)assert.ok(s.target[0]<-1.8);} });
+
+import {buildAudioPlan,stageOffset,validateMix} from '../src/project/audio-plan.js';
+test('audio cues follow award retiming; narration fits segment boundaries',()=>{
+ const segments=timeline(defaultAwards()),assets={music:{duration:5},title:{duration:1},winner:{duration:1},reason:{duration:1},'voice:a15':{duration:60}};
+ const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
+ assert.equal(p.duration,480);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
+ const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
+ assert.ok(Math.abs(resolveFrame(segments,cue.start).local-7)<.0001);
+ assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
+ const sample=buildAudioPlan({mode:'award',segments,awardId:'a15',assets});
+ assert.equal(sample.events.find(e=>e.id==='winner').start,7);assert.equal(sample.events.find(e=>e.id==='reason').start,13);
+ assert.equal(sample.warnings[0].available,30);
+ assert.deepEqual(buildAudioPlan({mode:'asset',segments,assets}).events,[]);
+ assert.equal(validateMix({music:9,fx:-2}).music,1);assert.equal(validateMix({music:9,fx:-2}).fx,0);
+});

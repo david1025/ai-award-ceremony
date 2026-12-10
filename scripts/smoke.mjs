@@ -169,6 +169,25 @@ try {
   await page.locator('#stage').screenshot({path:'review/cinema-opening.png',timeout:30000});
   await page.selectOption('#look','stage');assert.equal(await page.locator('#stage').getAttribute('data-look'),'stage');
   await page.selectOption('#look','cinema');assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
+  // Local audio import: real PCM WAV, persistence and Web Audio transport.
+  await page.waitForFunction(()=>document.querySelector('#audio-panel').dataset.ready==='true');
+  const wav=Buffer.alloc(44+8000*2);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(16000,40);
+  for(let i=0;i<8000;i++)wav.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*440/8000)*500),44+i*2);
+  await page.selectOption('#audio-slot','music');
+  await page.locator('#audio-file').setInputFiles({name:'test-music.wav',mimeType:'audio/wav',buffer:wav});
+  await page.waitForFunction(()=>document.querySelector('#audio-count').textContent.startsWith('1 '));
+  await page.selectOption('#audio-slot','voice:a15');
+  await page.locator('#audio-file').setInputFiles({name:'test-voice.wav',mimeType:'audio/wav',buffer:wav});
+  await page.waitForFunction(()=>document.querySelector('#audio-count').textContent.startsWith('2 '));
+  await page.click('#play-award');
+  await page.waitForFunction(()=>document.querySelector('#audio-panel').dataset.playing==='true');
+  await page.click('#play');
+  await page.waitForFunction(()=>document.querySelector('#audio-panel').dataset.playing==='false');
+  await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
+  await page.waitForFunction(()=>document.querySelector('#audio-panel').dataset.ready==='true');
+  assert.match(await page.locator('#audio-count').innerText(),/^2 /);
+  await page.selectOption('#audio-slot','voice:a15');assert.match(await page.locator('#audio-file-info').innerText(),/test-voice.wav/);
+  await page.click('#audio-remove');await page.waitForFunction(()=>document.querySelector('#audio-count').textContent.startsWith('1 '));
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}
