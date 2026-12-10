@@ -68,10 +68,15 @@ export function createCinemaVenue(){
  const dust=new T.Points(geo,dustMat);root.add(dust);
  function update(t,kind,theme){
   const reveal=kind==='award'?Math.max(0,Math.min(1,(t-5)/3)):1;
-  key.intensity=95+32*reveal;rim.intensity=22+10*reveal;
+  key.intensity=95+32*reveal;rim.intensity=22+10*reveal;fill.intensity=.82;
+  if(kind==='opening'){
+   const q=Math.max(0,Math.min(1,(t-10)/7)),light=q*q*(3-2*q);
+   key.intensity=30+110*light+16*Math.sin(t*.74)*light;
+   rim.intensity=25+20*light;fill.intensity=.18+.64*light;
+  }
   uniforms.strength.value=.8+.2*reveal;
   rim.color.set(theme==='blue'?0xc4d6ff:theme==='red'?0xe5a087:0xffba6d);
-  dustMat.uniforms.time.value=t;dustMat.uniforms.power.value=kind==='asset'?.25:.75;
+  dustMat.uniforms.time.value=t;dustMat.uniforms.power.value=kind==='asset'?.25:kind==='opening'?.95:.75;
  }
  return {root,background,update};
 }

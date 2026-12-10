@@ -1,4 +1,5 @@
 // Deterministic opening and award packaging, drawn into the recorded canvas.
+import {openingState} from './opening-sequence.js';
 export const SAMPLE={title:'年度最佳综合性能奖',winner:'Claude',reason:'综合能力、复杂任务与稳定表现'};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -151,9 +152,24 @@ export function cinemaAwardShot(t){
  const shot=awardShot(t),position=interpolatePath(t,'p',REVEAL_KEYS),target=interpolatePath(t,'q',REVEAL_KEYS);
  return {...shot,position,target,rotation:Math.atan2(position[0],position[2])};
 }
+// Dedicated opening path: concealed wide view -> macro detail -> hero -> title.
+const INTRO_KEYS=[
+ {t:0,p:[2.7,2.9,9.4],q:[-.8,1.48,0]},
+ {t:5,p:[2.2,2.7,8.1],q:[-.9,1.52,0]},
+ {t:8,p:[1.8,2.6,6.4],q:[-.75,1.75,0]},
+ {t:11,p:[1.4,2.5,3.65],q:[.12,2.12,.08]},
+ {t:14,p:[.55,2.25,2.25],q:[.12,1.94,.2]},
+ {t:17,p:[-.65,2.05,4.8],q:[.02,1.5,0]},
+ {t:20,p:[-.55,1.9,6.65],q:[0,1.43,0]},
+ {t:23,p:[.08,1.95,7.1],q:[-1.50,1.45,0]},
+ {t:27,p:[.12,1.9,6.85],q:[-1.85,1.45,0]},
+ {t:30,p:[.14,1.9,6.85],q:[-1.85,1.45,0]}
+];
 export function cinemaOpeningShot(t){
- const shot={...awardShot(t),position:interpolatePath(t,'p',CINEMA_KEYS),target:interpolatePath(t,'q',CINEMA_KEYS),rotation:-.16*Math.sin(t/30*Math.PI)};
- return {...shot,name:t<7?'舞台启幕':t<14?'荣耀登场':t<21?'方尖碑特写':'盛典主标题',rise:ease(t/6)};
+ t=30*clamp(t/30);const state=openingState(t);
+ const position=interpolatePath(t,'p',INTRO_KEYS),target=interpolatePath(t,'q',INTRO_KEYS);
+ const rotation=Math.atan2(position[0],position[2])+.52*Math.sin(Math.PI*t/30)*(1-ease((t-17)/6));
+ return {name:state.chapter.name,position,target,rotation,rise:state.light};
 }
 // Stylized original laurel branches: gradient leaves, slender stems, no brand marks.
 function laurel(c,x,y,side,scale=1){
@@ -200,8 +216,50 @@ function cinematicCard(c,t,award,logo){
  }
 }
 
+
+// 1080p static title plates; alpha and fine motion are applied separately.
+function openingCard(c,t){
+ const {chapter:k}=openingState(t),W=960,H=540;
+ const shade=(a,b,stop=.58)=>{const gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,a);gr.addColorStop(stop,a);gr.addColorStop(1,b);c.fillStyle=gr;c.fillRect(0,0,W,H);};
+ const line=(x,y,w)=>{c.fillStyle='#c79b5b';c.fillRect(x,y,w,1.4);};
+ if(k.id==='signal'||['reason','vision','agents'].includes(k.id)){
+  c.fillStyle='rgba(9,6,4,.72)';c.fillRect(0,0,W,H);
+  // Oversize year / chapter numbers provide editorial depth.
+  c.save();c.globalAlpha=.085;text(c,k.id==='signal'?'2026':k.eyebrow.slice(0,2),480,422,940,340,'#d8a762','700');c.restore();
+  text(c,k.eyebrow,480,142,820,22,'#e8c58a','500');
+  line(422,165,116);
+  text(c,k.title,480,285,850,82,'#fff0d7','700');
+  text(c,k.sub,480,352,850,k.id==='signal'?39:25,'#d9b57f','500');
+  // Fine Art Deco corner rules, not a heavy slide border.
+  c.strokeStyle='rgba(215,178,111,.48)';c.lineWidth=1.2;
+  for(const [x,y,sx,sy] of [[55,55,1,1],[905,55,-1,1],[55,485,1,-1],[905,485,-1,-1]]){c.beginPath();c.moveTo(x,y+sy*38);c.lineTo(x,y);c.lineTo(x+sx*68,y);c.stroke();}
+ }else if(k.id==='craft'){
+  const gr=c.createLinearGradient(0,325,0,540);gr.addColorStop(0,'rgba(8,5,3,0)');gr.addColorStop(1,'rgba(8,5,3,.92)');c.fillStyle=gr;c.fillRect(0,325,W,215);
+  text(c,k.eyebrow,480,405,840,19,'#e7c38b','500');text(c,k.title,480,460,860,40,'#fff0d7','600');
+ }else if(k.id==='hero'){
+  // Keep the center clear so the complete physical award can be seen.
+  text(c,'15',190,238,300,142,'#f3d6a1','700');
+  line(104,263,172);text(c,'项年度荣誉',190,311,290,34,'#fff0d7','600');
+  text(c,'15 ANNUAL AWARDS',190,347,290,17,'#dcb87f','500');
+  laurel(c,783,270,1,.65);
+  text(c,'致敬探索',793,315,260,36,'#fff0d7','600');
+  text(c,'THE YEAR IN AI',793,354,260,17,'#dcb87f','500');
+ }else{
+  shade('rgba(10,7,5,.82)','rgba(10,7,5,0)',.43);
+  const x=269;
+  text(c,'0xAI  /  PRESENTS',x,99,470,20,'#e8c58a','500');
+  text(c,'2026',x,218,470,112,'#fff0d7','700');
+  line(80,243,378);
+  text(c,'AI 大模型',x,308,440,57,'#fff0d7','700');
+  text(c,'年度颁奖盛典',x,374,440,56,'#fff0d7','700');
+  text(c,'AI MODEL AWARDS',x,423,460,22,'#e8c58a','500');
+  laurel(c,59,340,1,.33);laurel(c,480,340,-1,.33);
+ }
+}
+
 export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
  const W=960,H=540;c.clearRect(0,0,W,H);
+ if(mode==='opening'&&look==='cinema'){openingCard(c,t);return;}
  if(mode==='opening'&&t>=21){
   c.save();c.globalAlpha=ease((t-21)/1.2);const grad=c.createLinearGradient(0,320,0,H);
   grad.addColorStop(0,'rgba(3,5,9,0)');grad.addColorStop(1,'rgba(3,5,9,.87)');

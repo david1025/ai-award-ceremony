@@ -165,8 +165,11 @@ try {
     await page.locator('#stage').screenshot({path:'review/cinema-'+name+'.png',timeout:30000});
   }
   await page.selectOption('#mode','opening');
-  await page.evaluate(()=>window.renderFrame(25));
-  await page.locator('#stage').screenshot({path:'review/cinema-opening.png',timeout:30000});
+  for(const [t,id] of [[2.5,'signal'],[6,'reason'],[8,'vision'],[10,'agents'],[14,'craft'],[20,'hero'],[26,'title']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
+    await page.locator('#stage').screenshot({path:'review/cinema-opening-'+id+'.png',timeout:30000});
+  }
   await page.selectOption('#look','stage');assert.equal(await page.locator('#stage').getAttribute('data-look'),'stage');
   await page.selectOption('#look','cinema');assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
   // Local audio import: real PCM WAV, persistence and Web Audio transport.

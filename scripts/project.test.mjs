@@ -118,3 +118,11 @@ test('1080p60 export schedules every frame at fixed time, independent of realtim
  assert.throws(()=>exportSpec(30,24));
  const p=slicePlan({duration:30,events:[{start:0,end:30},{start:7,end:8}]},3);assert.deepEqual(p.events,[{start:0,end:3}]);
 });
+
+import {openingState,OPENING_CHAPTERS} from '../src/scene/opening-sequence.js';
+test('opening chapters span 30 seconds, cache plates, and preserve continuous camera',()=>{
+ assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,30);
+ for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
+ for(let i=1;i<3000;i++){const t=i/100,s=openingState(t),a=cinemaOpeningShot(t-.001),b=cinemaOpeningShot(t+.001);assert.ok(s.alpha>=0&&s.alpha<=1.000001);assert.ok(Math.hypot(...a.position.map((x,j)=>x-b.position[j]))<.02);assert.ok(Math.hypot(...a.target.map((x,j)=>x-b.target[j]))<.02);}
+ assert.equal(openingState(30).dark,1);assert.equal(openingState(0).dark,1);
+});

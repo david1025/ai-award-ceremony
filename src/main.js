@@ -18,6 +18,8 @@ import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
 import { readNarration, writeNarration, scriptFor, makeCues, cueAt, toSrt } from './project/narration.js';
 import { createBackup, validateBackup } from './project/backup.js';
 import { exportSpec, slicePlan } from './project/export-plan.js';
+import {openingState} from './scene/opening-sequence.js';
+import {createOpeningFX} from './scene/opening-fx.js';
 import './style.css';
 const $=id=>document.getElementById(id);
 try { init(); } catch(e){$('error').textContent='3D 初始化失败：'+e.message;console.error(e);}
@@ -55,13 +57,14 @@ const overlayCtx=overlayCanvas.getContext('2d');const overlayTex=new T.CanvasTex
 const overlayScene=new T.Scene(),overlayCamera=new T.OrthographicCamera(-1,1,1,-1,0,2);overlayCamera.position.z=1;
 const overlayMaterial=new T.MeshBasicMaterial({map:overlayTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 overlayScene.add(new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial));
+const openingFX=createOpeningFX();
 function getAward(){return currentAward();}
 function screen(t,mode,award,theme,logo,look='stage'){
  // High-resolution textures are uploaded only when their content changes.
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
- const ledTime=mode==='award'?0:mode==='opening'?Math.floor(t*12)/12:0;
- const overlayTime=mode==='award'?awardGraphicTime(t,reasonCount(award)):mode==='intro'||mode==='rules'?0:mode==='recap'?Math.floor(t/5)*5:mode==='closing'?Math.floor(t/12.5)*12.5:q;
+ const ledTime=mode==='award'||(mode==='opening'&&look==='cinema')?0:mode==='opening'?Math.floor(t*12)/12:0;
+ const overlayTime=mode==='opening'&&look==='cinema'?openingState(t).graphicTime:mode==='award'?awardGraphicTime(t,reasonCount(award)):mode==='intro'||mode==='rules'?0:mode==='recap'?Math.floor(t/5)*5:mode==='closing'?Math.floor(t/12.5)*12.5:q;
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
@@ -201,9 +204,10 @@ function render(t){
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
  const presentation=award?awardPresentation(local,reasonCount(item)):null;
- overlayMaterial.opacity=presentation?.alpha??1;
+ const introState=opening&&photo?openingState(local):null;
+ overlayMaterial.opacity=presentation?.alpha??introState?.alpha??1;
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
- if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&lastCaption){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}renderer.autoClear=auto;}
+ if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&lastCaption){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}if(introState&&introState.dark>0){renderer.clearDepth();openingFX.update(local,'end');renderer.render(openingFX.scene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
  if(photo&&award){const center=new T.Vector3(0,1.4,0).project(camera);$('stage').dataset.trophyScreenX=String((center.x+1)/2);$('stage').dataset.plaqueFacingError=String(Math.abs(trophy.rotation.y-Math.atan2(camera.position.x,camera.position.z)));}else{delete $('stage').dataset.trophyScreenX;delete $('stage').dataset.plaqueFacingError;}$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
@@ -216,6 +220,7 @@ function render(t){
  const logoStatus=award?('当前播放：'+item.winner+' | 品牌：'+(brand||'不使用 Logo')+' | '+(logo?(presentation.phase==='winner'?'Logo 揭晓展示':'Logo 已加载'):(logoBusy?'Logo 正在加载':brand?'未上传或未解码 Logo':'仅文字'))):'';
  if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
  $('stage').dataset.caption=cinematic&&narration.settings.subtitles?lastCaption:'';
+ $('stage').dataset.openingChapter=introState?.chapter.id||'';
  const id=segment?.id||'';if(id!==activeSegment){activeSegment=id;document.querySelectorAll('[data-segment]').forEach(b=>b.classList.toggle('active',b.dataset.segment===id));}
 }
 function frame(now){
@@ -442,7 +447,7 @@ document.querySelectorAll('[data-stage-view]').forEach(b=>b.onclick=()=>{
 
 $('snapshot').onclick=()=>{render(time);renderer.domElement.toBlob(blob=>{if(!blob){$('error').textContent='截图失败';return;}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('design').value+'-'+$('mode').value+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);},'image/png');};
 window.__awardStudioReady=true;
-$('record').onclick=()=>{if(recording){if(rec?.state==='recording')rec.stop();return;}if(logoBusy||audioBusy||backupBusy||exportBusy){notify('素材正在读取，请完成后再录制。');return;}if($('mode').value==='full'){notify('完整盛典暂支持预览；正式 MP4 导出将在后续实现。');return;}if(!['opening','award'].includes($('mode').value)){$('mode').value='opening';refreshCues();time=0;pauseTransport();resetCamera();render(time);}if(!window.MediaRecorder||!renderer.domElement.captureStream){$('error').textContent='浏览器不支持录制';return;}let stream;try{stream=renderer.domElement.captureStream(30);const hasAudio=audioPlan().events.length>0;if(hasAudio)stream.addTrack(audio.captureTrack().clone());const mime=(hasAudio?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']).find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('WebM 编码不可用');rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('mode').value+'.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stream.getTracks().forEach(t=>t.stop());recording=false;pauseTransport();$('record').textContent='录制当前动画';$('play').textContent='播放';document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,#backup-panel input,#backup-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=false);};pauseTransport();time=0;render(0);rec.start();recording=true;playTransport();$('record').textContent='停止并保存';document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,#backup-panel input,#backup-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=true);}catch(e){stream?.getTracks().forEach(t=>t.stop());$('error').textContent=e.message;}};
+$('record').onclick=()=>{if(recording){if(rec?.state==='recording')rec.stop();return;}if(logoBusy||audioBusy||backupBusy||exportBusy){notify('素材正在读取，请完成后再录制。');return;}if($('mode').value==='full'){notify('完整盛典请使用正式视频导出面板，实时录制仅支持样片。');return;}if(!['opening','award'].includes($('mode').value)){$('mode').value='opening';refreshCues();time=0;pauseTransport();resetCamera();render(time);}if(!window.MediaRecorder||!renderer.domElement.captureStream){$('error').textContent='浏览器不支持录制';return;}let stream;try{stream=renderer.domElement.captureStream(30);const hasAudio=audioPlan().events.length>0;if(hasAudio)stream.addTrack(audio.captureTrack().clone());const mime=(hasAudio?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']).find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('WebM 编码不可用');rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:10000000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};rec.onstop=()=>{const url=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));const a=document.createElement('a');a.href=url;a.download='ai-awards-'+$('mode').value+'.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stream.getTracks().forEach(t=>t.stop());recording=false;pauseTransport();$('record').textContent='录制当前动画';$('play').textContent='播放';document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,#backup-panel input,#backup-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=false);};pauseTransport();time=0;render(0);rec.start();recording=true;playTransport();$('record').textContent='停止并保存';document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,#backup-panel input,#backup-panel button,#time,#play,#play-opening,#play-award,#play-full,#program-list button').forEach(x=>x.disabled=true);}catch(e){stream?.getTracks().forEach(t=>t.stop());$('error').textContent=e.message;}};
 function exportSettings(){
  const mode=$('export-scope').value,fps=Number($('export-fps').value),bitrate=Number($('export-bitrate').value)*1e6;
  const length=mode==='full'?segments.at(-1).end:mode==='sample'?Math.min(3,sampleDuration('award')):sampleDuration(mode);
