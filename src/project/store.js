@@ -2,7 +2,7 @@ import {BRANDS,defaultAwards,validateAwards} from './project.js';
 const AWARD_KEY='ai-awards-project-v1',LOGO_KEY='ai-awards-logos-v1';
 export function readProject(){
  let awards=defaultAwards(),logos={},warning='';
- try{const raw=localStorage.getItem(AWARD_KEY);if(raw)awards=validateAwards(JSON.parse(raw));}catch{warning='奖项本地配置无法读取，已使用默认草案。';}
+ try{const raw=localStorage.getItem(AWARD_KEY);if(raw){const saved=JSON.parse(raw);awards=validateAwards(saved);if(awards.some((a,i)=>a.brand!==saved[i].brand)){warning='已纠正历史奖项的品牌绑定；已保留 Logo 和文案。';try{localStorage.setItem(AWARD_KEY,JSON.stringify(awards));}catch{}}}}catch{warning='奖项本地配置无法读取，已使用默认草案。';}
  try{const raw=localStorage.getItem(LOGO_KEY);if(raw)logos=validateLogos(JSON.parse(raw));}catch{warning+=' Logo 本地配置无法读取。';}
  return {awards,logos,warning};
 }

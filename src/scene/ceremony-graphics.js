@@ -4,12 +4,18 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 export const AWARD_TIMING=Object.freeze({reveal:7,revealEnd:7.8,reason:13,end:30});
 export function awardPhase(t){return t<7?'title':t<13?'winner':'reason';}
-export function awardPresentation(t){
- const phase=awardPhase(t);
- const start=phase==='title'?0:phase==='winner'?7:13;
- const end=phase==='title'?7:phase==='winner'?13:30;
- const alpha=ease((t-start)/.65)*(phase==='reason'?1:1-ease((t-end+.55)/.55));
- return {phase,alpha,winnerVisible:phase==='winner'&&t>=7.8&&t<12.45,reasonVisible:phase==='reason'&&t>=13.65};
+const fadeEase=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
+// One continuous visual envelope per content card, including every citation page.
+// Opacity is applied to the completed texture in WebGL, not to its individual
+// shapes. This keeps text sharp and avoids expensive texture uploads on fades.
+export function awardPresentation(t,count=1){
+ const phase=awardPhase(t),index=phase==='reason'?reasonPageIndex(t,count):0;
+ const span=17/count;
+ const start=phase==='title'?0:phase==='winner'?7:13+span*index;
+ const end=phase==='title'?7:phase==='winner'?13:13+span*(index+1);
+ const fade=Math.min(1.45,(end-start)*.24);
+ const alpha=fadeEase((t-start)/fade)*fadeEase((end-t)/fade);
+ return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
 }
 export function reasonPages(c,value){
  const lines=wrapReason(c,value.replace(/\s+/g,' ').trim(),780,29);
@@ -19,13 +25,12 @@ export function reasonPages(c,value){
 export function reasonPageIndex(t,count){
  return Math.max(0,Math.min(count-1,Math.floor((t-13)/17*count)));
 }
+// Stable representative frame for each card; its opacity is animated separately.
 export function awardGraphicTime(t,count=1){
- const q=Math.floor(t*30)/30,phase=awardPhase(t);
- const start=phase==='title'?0:phase==='winner'?7:13;
- const end=phase==='title'?7:phase==='winner'?13:30;
- if(phase!=='reason')return t<start+.65||t>end-.55?Math.max(start,q):start+1;
- const index=reasonPageIndex(t,count),span=17/count,a=13+span*index,b=a+span;
- return t<a+.65||(index<count-1&&t>b-.55)?Math.max(a,q):a+span/2;
+ const phase=awardPhase(t);
+ if(phase==='title')return 3.5;
+ if(phase==='winner')return 10;
+ return 13+(reasonPageIndex(t,count)+.5)*17/count;
 }
 // Single uninterrupted C1-continuous camera move per award.
 const CAMERA_KEYS=[
@@ -129,7 +134,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[]){
  }
  if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;
-  c.save();c.globalAlpha=state.alpha;
+  c.save();c.globalAlpha=1;
   if(phase==='title'){
    const grad=c.createLinearGradient(0,0,0,H);grad.addColorStop(0,'rgba(4,6,10,.28)');grad.addColorStop(.42,'rgba(4,6,10,.88)');grad.addColorStop(1,'rgba(4,6,10,.25)');
    c.fillStyle=grad;c.fillRect(0,0,W,H);
@@ -148,17 +153,14 @@ export function drawOverlay(c,t,mode,award,logo,awards=[]){
    text(c,award.winner,x,hasLogo?346:290,420,72,'#fff0d4','700');
    c.fillStyle='#d7b681';c.fillRect(510,408,396,1);
   }else{
-   const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length),span=17/pages.length;
+   const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length);
    // Give long reasons their own wide reading surface, without the winner card.
    c.fillStyle='rgba(4,6,10,.88)';c.fillRect(0,0,W,H);
    c.strokeStyle='#a98250';c.lineWidth=1;c.strokeRect(38,36,884,468);
    text(c,'获奖理由  /  CITATION',480,104,830,27,'#d7b681','600');
    c.fillStyle='#d7b681';c.fillRect(430,126,100,1);
-   const start=13+index*span,end=start+span;
-   c.globalAlpha=state.alpha*ease((t-start)/.65)*(index===pages.length-1?1:1-ease((t-end+.55)/.55));
    const lines=pages[index],y=282-(lines.length-1)*21;
    lines.forEach((line,i)=>text(c,line,480,y+i*42,780,29,'#f4e9d8','500'));
-   c.globalAlpha=state.alpha;
    if(pages.length>1)text(c,(index+1)+' / '+pages.length,480,466,830,18,'#d7b681','500');
   }
   c.restore();

@@ -10,7 +10,7 @@ import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
 import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
 import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages } from './scene/ceremony-graphics.js';
-import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock } from './project/project.js';
+import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwardBrand } from './project/project.js';
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import './style.css';
 const $=id=>document.getElementById(id);
@@ -37,6 +37,8 @@ const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:
 const screenCanvas=document.createElement('canvas');screenCanvas.width=3200;screenCanvas.height=1280;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const project=readProject();
 let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',selectedId='a15',activeSegment='',logoBusy=false;
+let cachedReason='',cachedReasonCount=1;
+function reasonCount(award){if(award.reason!==cachedReason){cachedReason=award.reason;cachedReasonCount=reasonPages(overlayCtx,award.reason).length;}return cachedReasonCount;}
 const currentAward=()=>awards.find(a=>a.id===selectedId)||awards[0];
 function notify(message){$('project-status').textContent=message;}
 if(project.warning)notify(project.warning);
@@ -52,7 +54,7 @@ function screen(t,mode,award,theme,logo){
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
  const ledTime=mode==='award'?0:mode==='opening'?Math.floor(t*12)/12:0;
- const overlayTime=mode==='award'?awardGraphicTime(t,reasonPages(overlayCtx,award.reason).length):mode==='intro'||mode==='rules'?0:mode==='recap'?Math.floor(t/5)*5:mode==='closing'?Math.floor(t/12.5)*12.5:q;
+ const overlayTime=mode==='award'?awardGraphicTime(t,reasonCount(award)):mode==='intro'||mode==='rules'?0:mode==='recap'?Math.floor(t/5)*5:mode==='closing'?Math.floor(t/12.5)*12.5:q;
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
@@ -162,7 +164,8 @@ function render(t){
  const segment=full?resolveFrame(segments,t):null;
  const kind=segment?.kind||mode,local=segment?.local??t;
  const item=segment?.award||getAward(),theme=full?(segment?.award?.theme||'gold'):$('theme').value;
- const logo=kind==='award'&&item.brand?logoImages[item.brand]||null:null;
+ const brand=kind==='award'?resolveAwardBrand(item):'';
+ const logo=brand?logoImages[brand]||null:null;
  const opening=kind==='opening',award=kind==='award',cinematic=full||opening||award;
  stage.visible=kind!=='asset';stars.visible=cinematic;
  stars.position.y=.25*Math.sin(local*.35);stars.rotation.z=.015*Math.sin(local*.2);
@@ -175,16 +178,19 @@ function render(t){
    key.intensity=opening?90*(.2+.8*shot.rise):award?90+25*Math.min(1,Math.max(0,(local-6)/2)):90;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
+ const presentation=award?awardPresentation(local,reasonCount(item)):null;
+ overlayMaterial.opacity=presentation?.alpha??1;
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo);composer.render();
  if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(overlayScene,overlayCamera);renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / 08:00':t.toFixed(1)+' / 30s';
  $('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
  $('stage').dataset.awardId=award?item.id:'';$('stage').dataset.logoReady=String(Boolean(logo));
- const presentation=award?awardPresentation(local):null;
  $('stage').dataset.awardPhase=presentation?.phase||'';
+ $('stage').dataset.awardOpacity=String(presentation?.alpha??0);
+ $('stage').dataset.logoBrand=brand;
  $('stage').dataset.logoVisible=String(Boolean(presentation?.winnerVisible&&logo));
  $('stage').dataset.reasonVisible=String(Boolean(presentation?.reasonVisible));
- const logoStatus=award?(logo?(presentation.phase==='winner'?'Logo 揭晓展示':presentation.phase==='reason'?'Logo 展示已结束，当前为获奖理由':'Logo 已就绪，揭晓时显示'):(logoBusy?'Logo 正在加载':item.brand?'未上传或未解码 '+item.brand+' Logo':'此奖项未绑定品牌')):'';
+ const logoStatus=award?('当前播放：'+item.winner+' | 品牌：'+(brand||'不使用 Logo')+' | '+(logo?(presentation.phase==='winner'?'Logo 揭晓展示':'Logo 已加载'):(logoBusy?'Logo 正在加载':brand?'未上传或未解码 Logo':'仅文字'))):'';
  if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
  const id=segment?.id||'';if(id!==activeSegment){activeSegment=id;document.querySelectorAll('[data-segment]').forEach(b=>b.classList.toggle('active',b.dataset.segment===id));}
 }
@@ -220,8 +226,8 @@ function refreshTimeline(){
  }
  activeSegment='__refresh__';
 }
-function refreshLibrary(){
- const select=$('logo-brand'),prev=select.value;select.replaceChildren();
+function refreshLibrary(preferred){
+ const select=$('logo-brand'),prev=typeof preferred==='string'?preferred:select.value;select.replaceChildren();
  for(const brand of BRANDS)select.add(new Option(brand+(logoImages[brand]?' · 已上传':' · 缺少素材'),brand));
  select.value=BRANDS.includes(prev)?prev:(currentAward().brand||BRANDS[0]);
  const count=Object.keys(logoImages).length;$('logo-count').textContent=count+' / '+BRANDS.length+' 个品牌 Logo';
@@ -229,17 +235,17 @@ function refreshLibrary(){
 }
 function refreshEditor(){
  const a=currentAward();$('award-title').value=a.title;$('award-winner').value=a.winner;$('award-reason').value=a.reason;$('award-brand').value=a.brand;$('award-theme').value=a.theme;
- if(a.brand)$('logo-brand').value=a.brand;refreshLibrary();
+ refreshLibrary(resolveAwardBrand(a));
 }
 for(const b of BRANDS)$('award-brand').add(new Option(b,b));
 $('award-select').onchange=()=>{selectedId=$('award-select').value;refreshEditor();render(time);};
 for(const [id,key,max] of [['award-title','title',36],['award-winner','winner',36],['award-reason','reason',240]]){
  $(id).addEventListener('change',()=>{
   const a=currentAward(),value=$(id).value.trim();if(!value||value.length>max){$(id).value=a[key];notify('字段不能为空或超长。');return;}
-  a[key]=value;refreshAwardList();refreshTimeline();saveProject();render(time);
+  a[key]=value;if(key==='winner'){a.brand=resolveAwardBrand(a);refreshEditor();}refreshAwardList();refreshTimeline();saveProject();render(time);
  });
 }
-$('award-brand').onchange=()=>{currentAward().brand=$('award-brand').value;if(currentAward().brand)$('logo-brand').value=currentAward().brand;refreshLibrary();saveProject();render(time);};
+$('award-brand').onchange=()=>{const a=currentAward(),requested=$('award-brand').value;a.brand=requested;a.brand=resolveAwardBrand(a);refreshEditor();saveProject();if(a.brand!==requested)notify('已按获奖者名称自动匹配正确品牌：'+a.brand);render(time);};
 $('award-theme').onchange=()=>{currentAward().theme=$('award-theme').value;saveProject();render(time);};
 function jumpSelected(reveal=false){
  if(recording)return;
@@ -255,14 +261,14 @@ $('jump-award').onclick=()=>jumpSelected();
 $('jump-reveal').onclick=()=>jumpSelected(true);
 $('jump-reason').onclick=()=>jumpSelected('reason');
 $('logo-brand').onchange=refreshLibrary;
-$('preview-logo').onclick=()=>{if(recording)return;const brand=$('logo-brand').value;const a=awards.find(a=>a.id===selectedId&&a.brand===brand)||awards.find(a=>a.brand===brand);if(!a){notify('该品牌尚未关联奖项，请先选择关联品牌。');return;}selectedId=a.id;refreshAwardList();refreshEditor();jumpSelected(true);};
-function syncAssetControls(){for(const id of ['logo','clear','logo-brand'])$(id).disabled=logoBusy||recording;}
+$('preview-logo').onclick=()=>{if(recording)return;const brand=$('logo-brand').value;const a=awards.find(a=>a.id===selectedId&&resolveAwardBrand(a)===brand)||awards.find(a=>resolveAwardBrand(a)===brand);if(!a){notify('该品牌尚未关联奖项，请先选择关联品牌。');return;}selectedId=a.id;refreshAwardList();refreshEditor();jumpSelected(true);};
+function syncAssetControls(){for(const id of ['logo','clear','logo-brand','reload-logos'])$(id).disabled=logoBusy||recording;}
 $('logo').onchange=async e=>{
  const f=e.target.files[0];if(!f||logoBusy||recording)return;
  const brand=$('logo-brand').value;logoBusy=true;syncAssetControls();
  try{
   const data=await normalizeLogo(f),im=await decodeImage(data),next={...logoData,[brand]:data};
-  saveLogos(next);logoData=next;logoImages[brand]=im;logoRevision++;refreshLibrary();notify(brand+' Logo 已保存。'+(awards.some(a=>a.brand===brand)?'点击「检查获奖揭晓」查看关联奖项画面。':'尚无奖项关联该品牌，请在奖项管理中绑定。'));render(time);
+  saveLogos(next);logoData=next;logoImages[brand]=im;logoRevision++;refreshLibrary();notify(brand+' Logo 已保存。'+(awards.some(a=>resolveAwardBrand(a)===brand)?'点击「检查获奖揭晓」查看关联奖项画面。':'尚无奖项关联该品牌，请在奖项管理中绑定。'));render(time);
  }catch(e){notify('Logo 保存失败：'+e.message);}finally{logoBusy=false;$('logo').value='';syncAssetControls();}
 };
 $('clear').onclick=()=>{if(logoBusy||recording)return;const brand=$('logo-brand').value,next={...logoData};delete next[brand];try{saveLogos(next);logoData=next;delete logoImages[brand];logoRevision++;refreshLibrary();notify(brand+' Logo 已移除。');render(time);}catch(e){notify('删除失败：'+e.message);}};
@@ -273,6 +279,7 @@ async function loadLogos(){
  try{for(const [brand,data] of Object.entries(logoData)){try{logoImages[brand]=await decodeImage(data);}catch{notify(brand+' Logo 解码失败，请重新上传。');}}}
  finally{logoBusy=false;syncAssetControls();logoRevision++;refreshLibrary();render(time);}
 }
+$('reload-logos').onclick=()=>{if(logoBusy||recording)return;logoData=readProject().logos;logoImages={};logoRevision++;loadLogos();};
 loadLogos();
 const names={obelisk:'F · AI Monolith 智能方尖碑',genesis:'E · AI Genesis 智能之巅',sculpture:'D · AI 荣耀雕塑',classic:'A · 经典金杯',orbit:'B · 星核雕塑',chip:'C · 芯片纪念碑'};
 const approvalKey='award-trophy-v014';

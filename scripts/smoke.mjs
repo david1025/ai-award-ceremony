@@ -125,6 +125,25 @@ try {
   await page.click('#preview-logo');
   assert.ok(await logoPixels()>3000,'Logo remains visible after reload');
   assert.equal(await page.locator('#award-winner').inputValue(),'测试模型');
+  // Reproduce the reported screenshot: Claude winner, stale DeepSeek brand.
+  await page.evaluate(()=>{const key='ai-awards-project-v1',a=JSON.parse(localStorage.getItem(key));a.find(x=>x.id==='a15').winner='Claude';a.find(x=>x.id==='a15').brand='DeepSeek';localStorage.setItem(key,JSON.stringify(a));});
+  await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
+  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
+  assert.equal(await page.locator('#award-brand').inputValue(),'Claude');
+  await page.click('#jump-reveal');
+  await page.selectOption('#award-select','a08');
+  assert.equal(await page.locator('#stage').getAttribute('data-award-id'),'a15');
+  assert.equal(await page.locator('#stage').getAttribute('data-logo-brand'),'Claude');
+  assert.ok(await logoPixels()>3000,'Claude logo remains correct when another award is selected in editor');
+  await page.selectOption('#award-select','a15');
+  await page.selectOption('#mode','award');
+  for(const [t,kind] of [[7,'zero'],[7.6,'partial'],[10,'full'],[12.5,'partial'],[13,'zero'],[20,'full'],[29.4,'partial'],[30,'zero']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    const opacity=Number(await page.locator('#stage').getAttribute('data-award-opacity'));
+    if(kind==='zero')assert.ok(opacity<.001);
+    else if(kind==='full')assert.ok(opacity>.99);
+    else assert.ok(opacity>0&&opacity<1);
+  }
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
 } finally {await browser?.close();server.kill();}

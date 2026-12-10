@@ -18,6 +18,13 @@ const seeds=[
  ['年度最佳综合性能奖','Claude','综合能力、复杂任务与稳定表现']
 ];
 export const TOTAL=480;
+// Known winner names have a canonical brand. Explicit no-logo selection is
+// respected; a custom winner name can still use a manually associated brand.
+export function resolveAwardBrand(award){
+ if(!award||award.brand==='')return '';
+ const winner=String(award.winner||'').trim().toLowerCase();
+ return BRANDS.find(b=>b.toLowerCase()===winner)|| (BRANDS.includes(award.brand)?award.brand:'');
+}
 export function defaultAwards(){return seeds.map(([title,winner,reason],i)=>({id:'a'+String(i+1).padStart(2,'0'),title,winner,reason,brand:winner,theme:i<12?'gold':i===12?'red':i===13?'blue':'gold',duration:i<12?22:i<14?24:48}));}
 export function validateAwards(data){
  const defaults=defaultAwards();
@@ -30,7 +37,7 @@ export function validateAwards(data){
   for(const [k,max] of [['title',36],['winner',36],['reason',240]])if(typeof a[k]!=='string'||!a[k].trim()||a[k].length>max)throw Error('奖项字段无效：'+k);
   if(!BRANDS.includes(a.brand)&&a.brand!=='')throw Error('Logo 绑定无效');
   if(!['gold','blue','red','white'].includes(a.theme))throw Error('灯光主题无效');
-  return {...d,title:a.title.trim(),winner:a.winner.trim(),reason:a.reason.trim(),brand:a.brand,theme:a.theme};
+  return {...d,title:a.title.trim(),winner:a.winner.trim(),reason:a.reason.trim(),brand:resolveAwardBrand(a),theme:a.theme};
  });
 }
 export function timeline(awards){

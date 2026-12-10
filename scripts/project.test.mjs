@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaultAwards,validateAwards,timeline,resolveFrame,TOTAL,BRANDS} from '../src/project/project.js';
+import {defaultAwards,validateAwards,timeline,resolveFrame,TOTAL,BRANDS,resolveAwardBrand} from '../src/project/project.js';
 test('15 awards, 13 brands, 480 seconds and contiguous segments',()=>{
  const awards=defaultAwards(),s=timeline(awards);
  assert.equal(awards.length,15);assert.equal(BRANDS.length,13);assert.equal(new Set(awards.map(a=>a.brand)).size,13);
@@ -46,11 +46,30 @@ test('three exclusive award phases, long citation pages and cache consistency',(
  const reason='测试获奖理由'.repeat(40),pages=reasonPages(c,reason);
  assert.equal(pages.flat().join(''),reason);assert.ok(pages.length>1);
  for(let t=0;t<=30;t+=.01){
-  const s=awardPresentation(t),q=awardGraphicTime(t,pages.length);
+  const s=awardPresentation(t,pages.length),q=awardGraphicTime(t,pages.length);
   assert.equal(awardPresentation(q).phase,s.phase);
   assert.ok(!(s.winnerVisible&&s.reasonVisible));
   if(s.phase==='reason')assert.equal(reasonPageIndex(q,pages.length),reasonPageIndex(t,pages.length));
  }
  assert.equal(awardPresentation(2).phase,'title');assert.equal(awardPresentation(10).phase,'winner');assert.equal(awardPresentation(20).phase,'reason');
  const awards=defaultAwards();awards[14].reason=reason;assert.equal(validateAwards(awards)[14].reason,reason);
+});
+
+test('canonical brand repairs persisted mismatch without overriding explicit text-only',()=>{
+ const a=defaultAwards();a[14].brand='DeepSeek';
+ assert.equal(resolveAwardBrand(a[14]),'Claude');assert.equal(validateAwards(a)[14].brand,'Claude');
+ assert.equal(resolveAwardBrand({...a[14],brand:''}),'');
+ assert.equal(resolveAwardBrand({winner:'Custom model',brand:'Qwen'}),'Qwen');
+});
+test('smooth opacity envelope for all cards and pagination, including final fade',()=>{
+ for(const count of [1,2,3,4]){
+  for(const boundary of [0,7,13,30,...Array.from({length:count-1},(_,i)=>13+17*(i+1)/count)]){
+   assert.ok(awardPresentation(boundary,count).alpha<1e-8);
+   assert.ok(awardPresentation(Math.max(0,boundary-.001),count).alpha<.0001);
+   assert.ok(awardPresentation(Math.min(30,boundary+.001),count).alpha<.0001);
+  }
+ }
+ assert.equal(awardPresentation(10).alpha,1);
+ assert.equal(awardPresentation(2).alpha,1);
+ assert.ok(awardPresentation(7.6).alpha>0&&awardPresentation(7.6).alpha<1);
 });
