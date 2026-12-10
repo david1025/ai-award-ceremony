@@ -14,9 +14,17 @@ try {
   await mkdir('review',{recursive:true});
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
+    assert.equal(await page.locator('#stage').getAttribute('data-trophy'),kind);
+    assert.deepEqual(errors,[]);
     await page.click('[data-view=hero]');
     await page.waitForTimeout(400);
     await page.locator('#stage').screenshot({path:'review/'+kind+'.png',timeout:30000});
+  }
+  // Multi-material cleanup regression: switch away from and back to F repeatedly.
+  for(const kind of ['obelisk','classic','obelisk','genesis','obelisk']){
+    await page.selectOption('#design',kind);
+    assert.equal(await page.locator('#stage').getAttribute('data-trophy'),kind);
+    assert.deepEqual(errors,[]);
   }
   await page.selectOption('#design','obelisk');
   for(const view of ['front','side','detail']){

@@ -75,7 +75,23 @@ function sculpture(){
   }
 }
 
-function build(kind){while(trophy.children.length){const o=trophy.children[0];trophy.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material?.userData?.trophyOwned)c.material.dispose();if(c.material?.map&&c.material!==gold&&c.material!==dark&&c.material!==glow){c.material.map.dispose();c.material.dispose();}});}
+function disposeTrophy(root){
+  const geometries=new Set(),ownedMaterials=new Set(),textures=new Set();
+  root.traverse(node=>{
+    if(node.geometry?.isBufferGeometry)geometries.add(node.geometry);
+    const materials=Array.isArray(node.material)?node.material:[node.material];
+    for(const material of materials){
+      if(!material?.isMaterial||!material.userData.trophyOwned)continue;
+      ownedMaterials.add(material);
+      if(material.map?.isTexture)textures.add(material.map);
+    }
+  });
+  root.clear();
+  for(const geometry of geometries)geometry.dispose();
+  for(const texture of textures)texture.dispose();
+  for(const material of ownedMaterials)material.dispose();
+}
+function build(kind){disposeTrophy(trophy);
 if(kind==='obelisk'){trophy.add(createObelisk({gold,trim,brushed,obsidian}));}else if(kind==='genesis'){trophy.add(createGenesis({gold,trim,brushed,obsidian}));}else if(kind==='sculpture'){sculpture();}else{
 cyl(trophy,.72,.76,.08,.04,dark);cyl(trophy,.64,.72,.08,.12,trim);cyl(trophy,.60,.64,.26,.29,dark);ring(trophy,.61,.012,.41,trim);cyl(trophy,.36,.49,.10,.47,brushed);cyl(trophy,.23,.36,.10,.56,trim);
 const stemPoints=[[.23,.60],[.21,.69],[.15,.81],[.12,.94],[.14,1.08],[.20,1.18],[.18,1.27]].map(p=>new T.Vector2(...p));
@@ -89,7 +105,7 @@ for(let i=0;i<24;i++){const a=i*Math.PI/12;const pts=[[.49,1.69],[.55,1.84],[.59
 else if(kind==='orbit'){for(let i=0;i<3;i++){const o=mesh(new T.TorusGeometry(.77,.075,18,100),gold,trophy,0,2.15,0);o.rotation.set(i*Math.PI/3,.6+i*.6,0);}mesh(new T.IcosahedronGeometry(.43,2),glow,trophy,0,2.15,0);}
 else{const plate=mesh(new T.BoxGeometry(1.18,1.48,.22),gold,trophy,0,2.02,0);plate.rotation.z=Math.PI/12;mesh(new T.BoxGeometry(.65,.65,.27),dark,plate,0,0,0);mesh(new T.BoxGeometry(.4,.4,.29),glow,plate,0,0,0);for(let i=0;i<7;i++){const p=(i-3)*.13;mesh(new T.BoxGeometry(.06,.25,.12),gold,plate,p,.82,0);mesh(new T.BoxGeometry(.06,.25,.12),gold,plate,p,-.82,0);}}
 }
-const plaque=document.createElement('canvas');plaque.width=512;plaque.height=128;const p=plaque.getContext('2d');p.fillStyle='#1c2028';p.fillRect(0,0,512,128);p.fillStyle='#e2b96a';p.textAlign='center';p.font='bold 38px sans-serif';p.fillText('AI AWARDS',256,55);p.font='28px sans-serif';p.fillText('2026',256,100);const tx=new T.CanvasTexture(plaque);tx.colorSpace=T.SRGBColorSpace;mesh(new T.PlaneGeometry(.65,.16),new T.MeshBasicMaterial({map:tx}),trophy,0,kind==='obelisk'?.23:kind==='genesis'?.16:kind==='sculpture'?.16:.28,kind==='obelisk'?.565:kind==='genesis'?.597:kind==='sculpture'?.426:.643);}
+const plaque=document.createElement('canvas');plaque.width=512;plaque.height=128;const p=plaque.getContext('2d');p.fillStyle='#1c2028';p.fillRect(0,0,512,128);p.fillStyle='#e2b96a';p.textAlign='center';p.font='bold 38px sans-serif';p.fillText('AI AWARDS',256,55);p.font='28px sans-serif';p.fillText('2026',256,100);const tx=new T.CanvasTexture(plaque);tx.colorSpace=T.SRGBColorSpace;const plaqueMaterial=new T.MeshBasicMaterial({map:tx});plaqueMaterial.userData.trophyOwned=true;mesh(new T.PlaneGeometry(.65,.16),plaqueMaterial,trophy,0,kind==='obelisk'?.23:kind==='genesis'?.16:kind==='sculpture'?.16:.28,kind==='obelisk'?.565:kind==='genesis'?.597:kind==='sculpture'?.426:.643);$('stage').dataset.trophy=kind;}
 build('obelisk');
 const key=new T.SpotLight(0xffdfaa,90,35,.45,.5,1.5);key.position.set(4,9,7);key.target.position.set(0,2,0);scene.add(key,key.target);const rim=new T.PointLight(0x286aff,38,30,1.5);rim.position.set(-5,4,-3);scene.add(rim,new T.HemisphereLight(0xb8d9ff,0x19101b,.45));
 const fill=new T.DirectionalLight(0xffecd4,.8);fill.position.set(-4,3,5);scene.add(fill);
