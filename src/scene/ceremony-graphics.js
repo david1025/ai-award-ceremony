@@ -209,6 +209,7 @@ const REVEAL_KEYS=[
 ];
 // The plaque is centered on the model's local +Z face.
 export function cinemaAwardShot(t,citationEnd=24.5){
+ if(!Number.isFinite(citationEnd))citationEnd=24.5;
  t=30*clamp(t/30);
  const shot=awardShot(t),hold=REVEAL_KEYS[3],centre=REVEAL_KEYS.at(-1);
  const returnStart=Math.min(30,Math.max(13.15,citationEnd+.18));
