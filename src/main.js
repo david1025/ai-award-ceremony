@@ -543,7 +543,7 @@ function setH3(prepared){h3Sample?.frames.forEach(x=>x.close());h3Sample=prepare
 $('h3-file').onchange=async e=>{const file=e.target.files[0];if(!file||h3Busy||exportBusy||backupBusy||recording){e.target.value='';return;}h3Busy=true;pauseTransport();$('play').textContent='播放';$('h3-status').textContent='正在解码本地样片…';try{if(file.size>12*1024*1024)throw Error('样片包超过12MB');const p=JSON.parse(await file.text()),prepared=await prepareH3Pack(p,audio.init());try{await writeH3(p);}catch(err){prepared.frames.forEach(x=>x.close());throw err;}setH3(prepared);}catch(err){$('h3-status').textContent='导入失败：'+err.message;}finally{h3Busy=false;e.target.value='';}};
 $('h3-remove').onclick=async()=>{if(h3Busy||exportBusy||recording||backupBusy)return;h3Busy=true;try{await removeH3();setH3(null);}catch(err){$('h3-status').textContent=err.message;}finally{h3Busy=false;}};
 async function loadH3(){h3Busy=true;try{const p=await readH3();if(p)setH3(await prepareH3Pack(p,audio.init()));}catch(err){$('h3-status').textContent='本地样片加载失败：'+err.message;}finally{h3Busy=false;}}
-$('reset-awards').onclick=()=>{if(recording||!confirm('恢复15个默认奖项？已上传的 Logo 将保留。'))return;awards=defaultAwards();selectedId='a15';refreshAwardList();refreshEditor();refreshTimeline();saveProject();render(time);};
+$('reset-awards').onclick=()=>{if(recording||!confirm('恢复16个默认奖项？已上传的 Logo 将保留。'))return;awards=defaultAwards();selectedId='a15';refreshAwardList();refreshEditor();refreshTimeline();saveProject();render(time);};
 function refreshAudioChoices(){
  const sel=$('audio-slot'),old=sel.value;sel.replaceChildren();
  for(const [id,name] of Object.entries(TRACKS))sel.add(new Option(name,id));

@@ -177,7 +177,7 @@ export function drawLED(c,t,mode,theme,award,logo){
  if(mode==='award'||mode==='opening'){
   // Ambient LED only. All three content cards use crisp foreground typography.
  }else if(['intro','recap','rules'].includes(mode)){
-  const headings={intro:'十五个奖项 · 一场年度盛典',recap:'2026 年度 AI 回顾',rules:'年度观察 · 娱乐向评选',closing:'感谢每一份探索'};
+  const headings={intro:'十六个奖项 · 一场年度盛典',recap:'2026 年度 AI 回顾',rules:'年度观察 · 娱乐向评选',closing:'感谢每一份探索'};
   text(c,headings[mode],800,340,1340,88,'#f8e8ca','700');
   text(c,'2026 AI MODEL AWARDS',800,440,1200,36,'#d6b781');
  }else{
@@ -639,7 +639,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationE
   c.fillStyle='#a98250';c.fillRect(425,110,110,1.5);
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,78,850,19,'#d7b681','500');
   if(mode==='intro'){
-   text(c,'十五个值得记住的时刻',480,250,850,52,'#fff0d4','700');
+   text(c,'十六个值得记住的时刻',480,250,850,52,'#fff0d4','700');
    text(c,'依据公开记录的创作者年度观察',480,317,850,27,'#e0bd84');
   }else if(mode==='recap'){
    const topics=[['年初 · 办公','把资料整理成能编辑的文档'],['春天 · 工程','让模型反复测试、改进方案'],['夏天 · 创作','让生成的画面带上声音'],['年末 · 开放模型','给想自己部署的团队更多选择']];

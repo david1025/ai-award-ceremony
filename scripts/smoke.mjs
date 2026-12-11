@@ -15,7 +15,7 @@ try {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:4173');
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
-  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.ready==='true'&&document.querySelector('#logo-count').textContent.startsWith('13 /'));
+  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.ready==='true'&&document.querySelector('#logo-count').textContent.startsWith('14 /'));
   assert.equal(await page.locator('#logo-count').getAttribute('data-custom-count'),'0');
   await mkdir('review',{recursive:true});
   const saveStage=async path=>{
@@ -87,7 +87,7 @@ try {
   assert.equal(await page.locator('#quick-export-cancel').isEnabled(),false);
   // Real browser font measurements from the actual rendered overlay, every award.
   await page.selectOption('#look','cinema');
-  for(let i=1;i<=15;i++){
+  for(let i=1;i<=16;i++){
    const id='a'+String(i).padStart(2,'0');
    await page.selectOption('#award-select',id);
    await page.evaluate(()=>window.renderFrame(10));
@@ -95,7 +95,7 @@ try {
    assert.ok(layout.size>=18&&layout.size<=78,id+' font size');
    assert.ok(layout.left>=layout.safeLeft-.001&&layout.right<=layout.safeRight+.001,id+' winner exceeds safe box');
    assert.equal(layout.hasLogo,true,id+' logo presence');
-   if(['a03','a11','a12','a15'].includes(id))await saveStage('review/winner-fit-'+id+'.png');
+   if(['a03','a16','a11','a12','a15'].includes(id))await saveStage('review/winner-fit-'+id+'.png');
   }
   await page.selectOption('#award-select','a15');
   await page.selectOption('#mode','full');
@@ -339,7 +339,7 @@ try {
   assert.match(await page.locator('#stage').getAttribute('data-caption'),/Claude 字幕测试/);
   await page.evaluate(()=>window.renderFrame(2));
   assert.ok(!(await page.locator('#stage').getAttribute('data-caption')).includes('Claude'));
-  await page.check('#auto-duration');assert.match(await page.locator('#program-title').innerText(),/07:04/);
+  await page.check('#auto-duration');assert.match(await page.locator('#program-title').innerText(),/07:26/);
   await page.locator('#backup-panel summary').click();
   const downloaded=page.waitForEvent('download');await page.click('#export-project');
   const file=await (await downloaded).path();assert.ok(file);
@@ -350,7 +350,7 @@ try {
   assert.match(await page.locator('#audio-count').innerText(),/^1 /);
   await page.selectOption('#narration-segment','a15');assert.equal(await page.locator('#narration-winner').inputValue(),'Claude 字幕测试');
   assert.equal(await page.locator('#export-fps').inputValue(),'60');
-  assert.match(await page.locator('#export-info').innerText(),/25,440/);
+  assert.match(await page.locator('#export-info').innerText(),/26,760/);
   await page.selectOption('#export-scope','sample');assert.match(await page.locator('#export-info').innerText(),/180/);
   // Static review must not continuously redraw 1080p via software WebGL.
   await page.waitForFunction(()=>document.querySelector('#stage').dataset.mode==='stage');

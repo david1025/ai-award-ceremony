@@ -1,7 +1,7 @@
 // Editable editorial draft, not an authoritative ranking.
 import {OPENING_DURATION,INTRO_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
 import {fitDuration} from './timing.js';
-export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude'];
+export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude','Seedance'];
 import {PREVIOUS_BRIEF_FIELDS,V052_BRIEF_FIELDS} from './production-brief.js';
 import { AWARD_SCRIPTS, LEGACY_AWARD_SCRIPTS } from './editorial.js';
 
@@ -9,8 +9,10 @@ const awardsCatalog = AWARD_SCRIPTS.map(([title, winner, reason, narration, bran
  id: 'a' + String(index + 1).padStart(2, '0'),
  title, winner, reason, narration, brand, model,
  theme: index === 12 ? 'red' : index === 13 ? 'blue' : 'gold',
- duration: index < 12 ? 22 : index < 14 ? 24 : 48
+ duration: index === 14 ? 48 : index === 12 || index === 13 ? 24 : 22
 }));
+// Stable a01–a15 IDs are never renumbered. a16 enters immediately after a03.
+awardsCatalog.splice(3,0,awardsCatalog.pop());
 export const TOTAL=OPENING_DURATION+INTRO_DURATION+CLOSING_DURATION+awardsCatalog.reduce((seconds,award)=>seconds+award.duration,0);
 export const ARCHIVED_NARRATION={recap:'年度回顾',rules:'评选说明'};
 // Known winner names have a canonical brand. Explicit no-logo selection is
@@ -31,9 +33,9 @@ export function defaultAwardNarration(award) {
 }
 export function validateAwards(data){
  const defaults=defaultAwards();
- if(!Array.isArray(data)||data.length!==15)throw Error('奖项配置必须包含15项');
+ if(!Array.isArray(data)||![defaults.length,defaults.length-1].includes(data.length))throw Error('奖项配置必须包含16项，或完整的历史15项');
  const seen=new Set();
- return data.map(a=>{
+ const validated=data.map(a=>{
   const d=defaults.find(x=>x.id===a?.id);
   if(!d||seen.has(d.id))throw Error('奖项编号无效或重复');
   seen.add(d.id);
@@ -42,6 +44,8 @@ export function validateAwards(data){
   if(!['gold','blue','red','white'].includes(a.theme))throw Error('灯光主题无效');
   return {...d,title:a.title.trim(),winner:a.winner.trim(),reason:a.reason.trim(),brand:resolveAwardBrand(a),theme:a.theme,model:a.winner.trim()===d.winner?d.model:''};
  });
+ if(validated.length===defaults.length-1){if(seen.has('a16')||!defaults.filter(a=>a.id!=='a16').every(a=>seen.has(a.id)))throw Error('历史奖项配置不完整');const pos=validated.findIndex(a=>a.id==='a03');validated.splice(pos+1,0,defaults.find(a=>a.id==='a16'));}
+ return validated;
 }
 export function timeline(awards,{auto=false,assets={}}={}){
  let time=0;const segments=[];

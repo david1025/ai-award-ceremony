@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultAwards,validateAwards,timeline,resolveFrame,TOTAL,BRANDS,resolveAwardBrand} from '../src/project/project.js';
-test('15 awards, 13 brands, 424 seconds and contiguous segments',()=>{
+test('16 awards, 14 brands, 446 seconds and contiguous segments',()=>{
  const awards=defaultAwards(),s=timeline(awards);
- assert.equal(awards.length,15);assert.equal(BRANDS.length,13);assert.equal(new Set(awards.map(a=>a.brand)).size,13);
+ assert.equal(awards.length,16);assert.equal(BRANDS.length,14);assert.equal(new Set(awards.map(a=>a.brand)).size,14);
  assert.equal(s[0].start,0);assert.equal(s.at(-1).end,TOTAL);
  s.forEach((x,i)=>{assert.equal(x.end-x.start,x.duration);if(i)assert.equal(x.start,s[i-1].end);assert.equal(resolveFrame(s,x.start).id,x.id);});
- assert.equal(resolveFrame(s,TOTAL).id,'closing');assert.equal(TOTAL,424);assert.equal(resolveFrame(s,338).id,'a15');
- assert.equal(resolveFrame(s,204).id,'a09');assert.equal(resolveFrame(s,-1).id,'opening');
+ assert.equal(resolveFrame(s,TOTAL).id,'closing');assert.equal(TOTAL,446);assert.equal(resolveFrame(s,360).id,'a15');
+ assert.equal(resolveFrame(s,226).id,'a09');assert.equal(resolveFrame(s,-1).id,'opening');
 });
 test('template time mapping and editable data validation',()=>{
  const a=defaultAwards(),s=timeline(a);assert.equal(resolveFrame(s,26).local,0);
- assert.equal(resolveFrame(s,358).local,17);
+ assert.equal(resolveFrame(s,380).local,17);
  a[0].title='测试奖项';assert.equal(validateAwards(a)[0].title,'测试奖项');
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
@@ -73,7 +73,7 @@ test('cinema award citations wrap inside the left safe area and paginate without
 });
 
 test('plaque follows current award and does not leak winner before reveal',()=>{
- const awards=defaultAwards();const a=awards[14];
+ const awards=defaultAwards();const a=awards.find(a=>a.id==='a15');
  assert.deepEqual(plaqueContent('award',a,6),{title:a.title,subtitle:'2026 AI AWARDS'});
  assert.deepEqual(plaqueContent('award',a,8.5),{title:a.title,subtitle:'2026 AI AWARDS'});
  assert.deepEqual(plaqueContent('award',a,8.9),{title:a.title,subtitle:a.winner});
@@ -93,7 +93,7 @@ test('three exclusive award phases, long citation pages and cache consistency',(
   if(s.phase==='reason')assert.equal(reasonPageIndex(q,pages.length),reasonPageIndex(t,pages.length));
  }
  assert.equal(awardPresentation(2).phase,'title');assert.equal(awardPresentation(10).phase,'winner');assert.equal(awardPresentation(20).phase,'reason');
- const awards=defaultAwards();awards[14].reason=reason;assert.equal(validateAwards(awards)[14].reason,reason);
+ const awards=defaultAwards();awards.find(a=>a.id==='a15').reason=reason;assert.equal(validateAwards(awards).find(a=>a.id==='a15').reason,reason);
 });
 
 test('canonical brand repairs persisted mismatch without overriding explicit text-only',()=>{
@@ -153,8 +153,8 @@ test('automatic award duration reserves time for the citation fade and trophy re
 
 import {buildAudioPlan,stageOffset,validateMix} from '../src/project/audio-plan.js';
 import {ttsTasks,voiceSlots} from '../src/project/tts.js';
-test('TTS creates 47 independent clips and schedules award phases without overlap',()=>{
- const segments=timeline(defaultAwards()),tasks=ttsTasks(segments,{});assert.equal(tasks.length,47);assert.equal(new Set(tasks.map(t=>t.id)).size,47);
+test('TTS creates 50 independent clips and schedules award phases without overlap',()=>{
+ const segments=timeline(defaultAwards()),tasks=ttsTasks(segments,{});assert.equal(tasks.length,50);assert.equal(new Set(tasks.map(t=>t.id)).size,50);
  const s=segments.find(s=>s.id==='a15'),ids=voiceSlots(s),assets=Object.fromEntries(ids.map(id=>[id,{duration:1}]));assets['voice:a15']={duration:40};
  const plan=buildAudioPlan({mode:'full',segments,awardId:s.id,assets});const clips=plan.events.filter(e=>e.track==='voice');assert.deepEqual(clips.map(e=>e.id),ids);assert.equal(clips[0].start,s.start+1);assert.ok(Math.abs(clips[1].start-s.start-stageOffset(segments,s,8.1))<1e-6);assert.ok(clips[0].end<=clips[1].start&&clips[1].end<=clips[2].start);
  const over=buildAudioPlan({mode:'award',segments,awardId:s.id,assets:{[ids[0]]:{duration:30}}});assert.equal(over.warnings[0].id,ids[0]);assert.equal(over.events[0].end,8.1);
@@ -162,7 +162,7 @@ test('TTS creates 47 independent clips and schedules award phases without overla
 test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  const segments=timeline(defaultAwards()),assets={music:{duration:5},title:{duration:1},winner:{duration:1},reason:{duration:1},'voice:a15':{duration:60}};
  const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
- assert.equal(p.duration,TOTAL);assert.equal(p.events.filter(e=>e.id==='winner').length,14);assert.equal(p.warnings.length,1);
+ assert.equal(p.duration,TOTAL);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
  const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
  assert.ok(Math.abs(resolveFrame(segments,cue.start).local-8.32)<.0001);
  assert.equal(p.events.find(e=>e.id==='voice:a15').start,s.start+1);assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
@@ -208,14 +208,14 @@ test('subtitles never overlap: fade out, short blank gap, then fade in',()=>{
 });
 test('optional extended timing preserves phase order and avoids truncating narration',()=>{
  const a=defaultAwards(),assets={'voice:a15':{duration:65},'voice:opening':{duration:37}};
- const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,464,'legacy narration leaves time for the citation exit and camera return');
+ const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,486,'legacy narration leaves time for the citation exit and camera return');
  const finale=s.find(x=>x.id==='a15');assert.equal(finale.duration,88);
  const cues=makeCues(finale,scriptFor(finale,{}),t=>stageOffset(s,finale,t));
  assert.ok(!cueAt(cues,finale.start+1).includes('Claude'));
  assert.ok(cueAt(cues,finale.start+stageOffset(s,finale,9)).includes('Claude'));
  assert.equal(buildAudioPlan({mode:'full',segments:s,assets}).warnings.length,0);
  assert.equal(buildAudioPlan({mode:'award',segments:s,awardId:'a15',assets,sampleDuration:66}).warnings.length,0);
- assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,450).id,'closing');
+ assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,472).id,'closing');
  assert.throws(()=>validateNarration({bad:{text:'x'}},s));
 });
 
@@ -263,7 +263,7 @@ presetTest('ceremony presets resolve under Pages and preserve voice slots',async
 import {refreshAwardReasons} from '../src/project/project.js';
 presetTest('updated award citations separate screen copy from narration and retain custom winners',()=>{
  const awards=defaultAwards();
- presetAssert.equal(awards.length,15);
+ presetAssert.equal(awards.length,16);
  for(const award of awards){
   const reason=scriptFor({kind:'award',id:award.id,award},{}).reason;
   presetAssert.ok(award.reason.length>0&&award.reason.length<reason.length);
@@ -276,7 +276,7 @@ presetTest('updated award citations separate screen copy from narration and reta
 });
 
 import {BUNDLED_LOGOS,logoUrl} from '../src/project/bundled-logos.js';
-presetTest('all default brands have bundled logo mappings',()=>{presetAssert.ok(defaultAwards().every(a=>logoUrl('./',a.brand)));presetAssert.equal(Object.keys(BUNDLED_LOGOS).length,13);presetAssert.equal(logoUrl('./','unknown'),null);});
+presetTest('all default brands have bundled logo mappings',()=>{presetAssert.ok(defaultAwards().every(a=>logoUrl('./',a.brand)));presetAssert.equal(Object.keys(BUNDLED_LOGOS).length,14);presetAssert.equal(logoUrl('./','unknown'),null);});
 
 test('opening trophy reveal is reserved for the later exhibit handoff',()=>{assert.equal(openingState(0).reveal,0);assert.equal(openingState(9.2).reveal,0);assert.equal(openingState(11.7).reveal,1);assert.equal(openingState(18).chapter.id,'title');});
 
@@ -300,10 +300,10 @@ test('WAV header and credits distinguish verified assets from matching names',as
 
 import {productionCheck} from '../src/project/production-check.js';
 import {EFFECT_PRESETS} from '../src/project/ceremony-presets.js';
-test('mechanical effects follow opening and suspense precedes reveal',()=>{const segments=timeline(defaultAwards()),assets={'fx:hatch':{duration:1.65},'fx:lift':{duration:2.4},'fx:suspense':{duration:2.35},'fx:applause':{duration:3.4},winner:{duration:2.4}};const p=buildAudioPlan({mode:'full',segments,assets});assert.equal(p.events.find(e=>e.id==='fx:hatch').start,7.55);assert.equal(p.events.find(e=>e.id==='fx:lift').start,9.25);const a=segments.find(s=>s.id==='a01'),fx=p.events.filter(e=>e.start>=a.start&&e.end<=a.end);assert.ok(fx.find(e=>e.id==='fx:suspense').end<=fx.find(e=>e.id==='winner').start);assert.ok(fx.find(e=>e.id==='fx:applause').start>fx.find(e=>e.id==='winner').start);assert.equal(EFFECT_PRESETS.length,4);const r=productionCheck({segments,awards:defaultAwards(),scripts:{},assets,logos:{},mix:{}});assert.equal(r.missingVoice.length,47);assert.equal(r.missingEffects.length,0);assert.ok(r.noMusic);});
+test('mechanical effects follow opening and suspense precedes reveal',()=>{const segments=timeline(defaultAwards()),assets={'fx:hatch':{duration:1.65},'fx:lift':{duration:2.4},'fx:suspense':{duration:2.35},'fx:applause':{duration:3.4},winner:{duration:2.4}};const p=buildAudioPlan({mode:'full',segments,assets});assert.equal(p.events.find(e=>e.id==='fx:hatch').start,7.55);assert.equal(p.events.find(e=>e.id==='fx:lift').start,9.25);const a=segments.find(s=>s.id==='a01'),fx=p.events.filter(e=>e.start>=a.start&&e.end<=a.end);assert.ok(fx.find(e=>e.id==='fx:suspense').end<=fx.find(e=>e.id==='winner').start);assert.ok(fx.find(e=>e.id==='fx:applause').start>fx.find(e=>e.id==='winner').start);assert.equal(EFFECT_PRESETS.length,4);const r=productionCheck({segments,awards:defaultAwards(),scripts:{},assets,logos:{},mix:{}});assert.equal(r.missingVoice.length,50);assert.equal(r.missingEffects.length,0);assert.ok(r.noMusic);});
 
 import {rangePlan,chapterJobs,safeFilename,remainingSeconds} from '../src/project/export-plan.js';
-test('chapter ranges preserve source position and envelope across cuts',()=>{const p=rangePlan({events:[{id:'music',start:0,end:40,loop:true,sourceStart:20,fadeIn:2,fadeOut:2},{id:'voice',start:9,end:12}]},10,5);assert.deepEqual(p.events[0],{id:'music',start:0,end:5,loop:true,sourceStart:20,fadeIn:2,fadeOut:2,envelopeStart:-10,envelopeEnd:30,sourceElapsed:10});assert.equal(p.events[1].sourceElapsed,1);assert.equal(p.events[1].end,2);const s=timeline(defaultAwards());assert.equal(chapterJobs(s,'batch-awards').length,15);assert.equal(chapterJobs(s,'batch-chapters').length,18);assert.equal(chapterJobs(s,'chapter','opening')[0].length,22);assert.equal(remainingSeconds(10,100,5),45);assert.equal(remainingSeconds(0,100,5),null);assert.equal(safeFilename('a/b:c'),'a-b-c');});
+test('chapter ranges preserve source position and envelope across cuts',()=>{const p=rangePlan({events:[{id:'music',start:0,end:40,loop:true,sourceStart:20,fadeIn:2,fadeOut:2},{id:'voice',start:9,end:12}]},10,5);assert.deepEqual(p.events[0],{id:'music',start:0,end:5,loop:true,sourceStart:20,fadeIn:2,fadeOut:2,envelopeStart:-10,envelopeEnd:30,sourceElapsed:10});assert.equal(p.events[1].sourceElapsed,1);assert.equal(p.events[1].end,2);const s=timeline(defaultAwards());assert.equal(chapterJobs(s,'batch-awards').length,16);assert.equal(chapterJobs(s,'batch-chapters').length,19);assert.equal(chapterJobs(s,'chapter','opening')[0].length,22);assert.equal(remainingSeconds(10,100,5),45);assert.equal(remainingSeconds(0,100,5),null);assert.equal(safeFilename('a/b:c'),'a-b-c');});
 
 import {voiceInventory,changedVoiceTasks,voiceMetadata} from '../src/project/voice-provenance.js';
 test('voice provenance distinguishes changed, legacy and missing; no automatic legacy replacement',()=>{const tasks=ttsTasks(timeline(defaultAwards()),{}),a=tasks[0],b=tasks[1],c=tasks[2];const assets={[a.id]:{duration:1,provenance:voiceMetadata({text:a.text})},[b.id]:{duration:2,provenance:{text:'old'}},[c.id]:{duration:3}};assert.deepEqual(voiceInventory(tasks.slice(0,4),assets).map(t=>t.state),['ready','stale','unverified','missing']);assert.deepEqual(changedVoiceTasks(tasks.slice(0,4),assets).map(t=>t.id),[b.id,tasks[3].id]);assert.equal(voiceMetadata({text:'a',apiKey:'secret'}).apiKey,undefined);});
@@ -426,16 +426,16 @@ import {PRODUCTION_BRIEF,awardEvidence,evidenceRegister} from '../src/project/pr
 import {applyProductionBrief} from '../src/project/project.js';
 import {LEGACY_AWARD_SCRIPTS} from '../src/project/editorial.js';
 test('production brief preserves canonical ids and brands, migrates only untouched legacy fields',()=>{
- const awards=defaultAwards();assert.equal(PRODUCTION_BRIEF.length,15);assert.ok(awards.every(a=>awardEvidence(a)));
- const legacy=awards.map((a,i)=>({...a,title:LEGACY_AWARD_SCRIPTS[i][0],winner:LEGACY_AWARD_SCRIPTS[i][1],reason:LEGACY_AWARD_SCRIPTS[i][2]}));legacy[0].reason='自定义保留';const migrated=applyProductionBrief(legacy);
- assert.equal(migrated[0].reason,'自定义保留');assert.equal(migrated[1].title,awards[1].title);assert.equal(migrated[8].brand,'Qwen');assert.equal(migrated[14].winner,'Claude');assert.equal(evidenceRegister(awards).filter(e=>e.mode==='示意'&&!e.mediaFile).length,15);
- assert.match(awards[10].reason,/0.60/);assert.equal(awards[8].winner,'Qwen4-35B-A3B');
+ const awards=defaultAwards();assert.equal(PRODUCTION_BRIEF.length,16);assert.ok(awards.every(a=>awardEvidence(a)));
+ const legacy=awards.map(a=>{const row=LEGACY_AWARD_SCRIPTS[Number(a.id.slice(1))-1];return row?{...a,title:row[0],winner:row[1],reason:row[2]}:a;});legacy[0].reason='自定义保留';const migrated=applyProductionBrief(legacy);
+ assert.equal(migrated[0].reason,'自定义保留');assert.equal(migrated[1].title,awards[1].title);assert.equal(migrated.find(a=>a.id==='a09').brand,'Qwen');assert.equal(migrated.find(a=>a.id==='a15').winner,'Claude');assert.equal(evidenceRegister(awards).filter(e=>e.mode==='示意'&&!e.mediaFile).length,16);
+ assert.match(awards.find(a=>a.id==='a11').reason,/0.60/);assert.equal(awards.find(a=>a.id==='a09').winner,'Qwen4-35B-A3B');
 });
 
 import {VERIFIED_SOURCES} from '../src/project/verified-sources.js';
 import {claudeCycles,validateCycles} from '../src/project/claude-cycles.js';
 import {validateEvidenceRecord} from '../src/project/evidence-media.js';
-test('source snapshots preserve exact claims and the math construction is checked',()=>{assert.equal(Object.keys(VERIFIED_SOURCES).length,15);assert.ok(VERIFIED_SOURCES.a11.facts.some(x=>x.includes('609700570 requests')));assert.ok(VERIFIED_SOURCES.a04.facts.some(x=>x.includes('21.5k QPS')));for(const m of [3,5,7,9])assert.ok(validateCycles(claudeCycles(m),m));assert.throws(()=>claudeCycles(4));assert.equal(claudeCycles(3).flatMap(c=>c.slice(0,-1)).length,81);assert.throws(()=>validateEvidenceRecord({id:'a01',source:'javascript:alert(1)'}));assert.equal(validateEvidenceRecord({id:'a01',name:'sample.png',source:'https://example.com',date:'2026-12-11',basis:'self'}).basis,'self');});
+test('source snapshots preserve exact claims and the math construction is checked',()=>{assert.equal(Object.keys(VERIFIED_SOURCES).length,16);assert.ok(VERIFIED_SOURCES.a11.facts.some(x=>x.includes('609700570 requests')));assert.ok(VERIFIED_SOURCES.a04.facts.some(x=>x.includes('21.5k QPS')));for(const m of [3,5,7,9])assert.ok(validateCycles(claudeCycles(m),m));assert.throws(()=>claudeCycles(4));assert.equal(claudeCycles(3).flatMap(c=>c.slice(0,-1)).length,81);assert.throws(()=>validateEvidenceRecord({id:'a01',source:'javascript:alert(1)'}));assert.equal(validateEvidenceRecord({id:'a01',name:'sample.png',source:'https://example.com',date:'2026-12-11',basis:'self'}).basis,'self');});
 
 import {PREVIOUS_BRIEF_FIELDS} from '../src/project/production-brief.js';
 import {frameIndex,H3_SECONDS,H3_ID,validateH3Pack} from '../src/project/h3-sample.js';
@@ -444,7 +444,7 @@ test('public-evidence revision migrates previous untouched default fields but pr
 test('H3 local sample frame selection and citation voice scheduling are deterministic',()=>{assert.equal(frameIndex(0),0);assert.equal(frameIndex(1),24);assert.equal(frameIndex(3),71);assert.equal(frameIndex(-1),0);assert.equal(h3VoiceStart('a03',{[H3_ID]:{duration:H3_SECONDS}},t=>t),16);assert.equal(h3VoiceStart('a03',{},t=>t),14.1);assert.throws(()=>validateH3Pack({}));});
 
 import {V052_BRIEF_FIELDS} from '../src/project/production-brief.js';
-test('December final awards migrate all V0.5.2 defaults and keep canonical logos',()=>{const awards=defaultAwards(),prev=awards.map(a=>({...a,...V052_BRIEF_FIELDS[a.id]}));const migrated=applyProductionBrief(prev);assert.ok(migrated.every(a=>awardEvidence(a)));assert.equal(migrated[4].winner,'Kimi K3.1 Pro');assert.equal(migrated[14].title,'2026年度最强大模型奖');assert.equal(migrated[8].brand,'Qwen');assert.equal(migrated[11].brand,'DeepSeek');assert.equal(timeline(migrated).at(-1).end,424);});
+test('December final awards migrate all V0.5.2 defaults and keep canonical logos',()=>{const awards=defaultAwards(),prev=awards.map(a=>({...a,...V052_BRIEF_FIELDS[a.id]}));const migrated=applyProductionBrief(prev);assert.ok(migrated.every(a=>awardEvidence(a)));assert.equal(migrated.find(a=>a.id==='a05').winner,'Kimi K3.1 Pro');assert.equal(migrated.find(a=>a.id==='a15').title,'2026年度最强大模型奖');assert.equal(migrated.find(a=>a.id==='a09').brand,'Qwen');assert.equal(migrated.find(a=>a.id==='a12').brand,'DeepSeek');assert.equal(timeline(migrated).at(-1).end,446);});
 
 import {drawLED} from '../src/scene/ceremony-graphics.js';
 import {openingLighting} from '../src/scene/reveal-motion.js';
@@ -458,11 +458,13 @@ test('opening is text-free until title and remains free of legacy narration and 
  const assets={'voice:opening':{duration:37},[H3_ID]:{duration:H3_SECONDS},'voice:a03:reason':{duration:1}};
  const plan=buildAudioPlan({mode:'full',segments,assets});
  assert.ok(!plan.events.some(e=>e.start<22&&e.track==='voice'));assert.ok(plan.events.some(e=>e.id===H3_ID&&e.start>=segments.find(s=>s.id==='a03').start));
- assert.equal(ttsTasks(segments,{opening:{text:'旧稿'}}).length,47);assert.deepEqual(makeCues(segments[0],{text:'旧稿'},t=>t,assets),[]);
+ assert.equal(ttsTasks(segments,{opening:{text:'旧稿'}}).length,50);assert.deepEqual(makeCues(segments[0],{text:'旧稿'},t=>t,assets),[]);
 });
 
 import {introductionEnd} from '../src/project/timing.js';
 import {readProject} from '../src/project/store.js';
-test('old default projects regain every documentary scene while custom edits survive',()=>{const original=globalThis.localStorage,store=new Map();globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};try{const old=defaultAwards().map(a=>({...a,...V052_BRIEF_FIELDS[a.id]}));old[14].reason='自定义保留';store.set('ai-awards-project-v1',JSON.stringify(old));const p=readProject();assert.equal(p.awards.filter(a=>awardEvidence(a)).length,14);assert.equal(p.awards[14].reason,'自定义保留');assert.match(p.warning,/旧默认奖项同步/);assert.equal(readProject().warning,'');}finally{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original;}});
+test('old default projects regain every documentary scene while custom edits survive',()=>{const original=globalThis.localStorage,store=new Map();globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};try{const old=defaultAwards().map(a=>({...a,...V052_BRIEF_FIELDS[a.id]}));old.find(a=>a.id==='a15').reason='自定义保留';store.set('ai-awards-project-v1',JSON.stringify(old));const p=readProject();assert.equal(p.awards.filter(a=>awardEvidence(a)).length,15);assert.equal(p.awards.find(a=>a.id==='a15').reason,'自定义保留');assert.match(p.warning,/旧默认奖项同步/);assert.equal(readProject().warning,'');}finally{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original;}});
 test('short narration never collapses a documentary into a flash',()=>{assert.equal(introductionEnd(14.5),24.5);assert.equal(introductionEnd(13,true),24.5);assert.equal(introductionEnd(26),26);assert.equal(introductionEnd(30,true),27);});
 test('all award introductions draw an opaque full-screen background and model-specific contents',()=>{for(const a of defaultAwards()){const labels=[],rects=[],ctx=new Proxy({font:'',fillText(s){labels.push(String(s));},fillRect(x,y,w,h){rects.push([x,y,w,h]);},measureText(s){return {width:String(s).length*16};},createLinearGradient(){return {addColorStop(){}};}},{get(t,k){return k in t?t[k]:()=>{};}});for(const look of ['stage','cinema']){labels.length=0;rects.length=0;drawOverlay(ctx,18,'award',a,null,[] ,look,24.5);assert.ok(rects.some(r=>r.join()==='0,0,960,540'),a.id);assert.ok(labels.includes(a.title),a.id);assert.ok(labels.some(s=>s.includes('来源：')),a.id);assert.ok(labels.length>=5,a.id);}}});
+
+test('Seedance is fourth while all old IDs and Claude finale survive 15-award project migration',()=>{const current=defaultAwards(),legacy=current.filter(a=>a.id!=='a16');legacy.find(a=>a.id==='a04').reason='保留原文';const migrated=validateAwards(legacy);assert.deepEqual(migrated.map(a=>a.id),current.map(a=>a.id));assert.equal(migrated[3].id,'a16');assert.equal(migrated.find(a=>a.id==='a04').reason,'保留原文');assert.equal(migrated.at(-1).id,'a15');assert.equal(timeline(migrated).find(s=>s.id==='a16').start,92);assert.equal(timeline(migrated).at(-1).end,446);assert.equal(ttsTasks(timeline(migrated),{}).filter(t=>t.id.startsWith('voice:a16:')).length,3);assert.equal(validateEvidenceRecord({id:'a16',name:'seed.png',source:'https://example.com',date:'2026-12-11',basis:'permission'}).id,'a16');const backup=validateBackup({format:'ai-awards-project',version:1,awards:legacy,logos:{},scripts:{a04:{reason:'旧旁白'}},audio:[]});assert.equal(backup.awards.length,16);assert.equal(backup.scripts.a04.reason,'旧旁白');});

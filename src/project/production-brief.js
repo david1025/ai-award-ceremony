@@ -393,6 +393,35 @@ export const PRODUCTION_BRIEF = [
     "basis": "公开资料与官方评测；图解为自制，非节目实测",
     "mode": "示意",
     "status": "公开证据方案；无需新增实测"
+  },
+  {
+    "id": "a16",
+    "brand": "Seedance",
+    "title": "年度最佳AI视频生成模型奖",
+    "winner": "Seedance 2.5",
+    "model": "Seedance 2.5 · 字节跳动",
+    "claim": "30 秒原生声画 · 50 个参考素材 · 专业视频编辑",
+    "narration": "从 Seedance 二点零到二点五，字节跳动把 AI 视频从片段生成推向完整创作。单次三十秒声画生成，最多五十个参考素材，还支持精准视频编辑。年度最佳 AI 视频生成模型奖，颁给 Seedance。",
+    "source": "ByteDance Seed / Artificial Analysis",
+    "links": [
+      "https://seed.bytedance.com/zh/seedance2_5",
+      "https://seed.bytedance.com/en/blog/one-take-creation-flexible-referencing-introducing-seedance-2-5",
+      "https://artificialanalysis.ai/video/leaderboard/image-to-video/",
+      "https://artificialanalysis.ai/video/leaderboard/video-editing/",
+      "https://artificialanalysis.ai/video/leaderboard/text-to-video?audio-output=false"
+    ],
+    "heading": "长叙事与专业视频创作",
+    "steps": [
+      "30秒原生声画",
+      "30图 / 10视频 / 10音频",
+      "图生视频第2 / 编辑第3"
+    ],
+    "asOf": "2026-12-11",
+    "mediaFile": null,
+    "clip": null,
+    "basis": "官方发布与日期固定的公开榜单；自制图解不是模型输出",
+    "mode": "示意",
+    "status": "官方样片候选已登记，未取得可再发布媒体文件"
   }
 ];
 export const briefEntry=id=>PRODUCTION_BRIEF.find(x=>x.id===id);

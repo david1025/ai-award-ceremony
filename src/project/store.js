@@ -2,7 +2,7 @@ import {BRANDS,defaultAwards,validateAwards,applyProductionBrief} from './projec
 const AWARD_KEY='ai-awards-project-v1',LOGO_KEY='ai-awards-logos-v1';
 export function readProject(){
  let awards=defaultAwards(),logos={},warning='';
- try{const raw=localStorage.getItem(AWARD_KEY);if(raw){const saved=JSON.parse(raw);const validated=validateAwards(saved);awards=applyProductionBrief(validated);const migrated=awards.filter((a,i)=>['title','winner','reason'].some(k=>a[k]!==validated[i][k])).length;const brandFixed=awards.some((a,i)=>a.brand!==saved[i].brand);if(migrated||brandFixed){warning=(migrated?'已将 '+migrated+' 个未编辑的旧默认奖项同步为定稿，恢复专属介绍。':'')+(brandFixed?'已纠正历史品牌绑定。':'')+'自定义文案、Logo 和音频保留。';try{localStorage.setItem(AWARD_KEY,JSON.stringify(awards));}catch{}}}}catch{warning='奖项本地配置无法读取，已使用默认草案。';}
+ try{const raw=localStorage.getItem(AWARD_KEY);if(raw){const saved=JSON.parse(raw);const validated=validateAwards(saved);awards=applyProductionBrief(validated);const migrated=awards.filter((a,i)=>['title','winner','reason'].some(k=>a[k]!==validated[i][k])).length;const added=awards.length>saved.length;const brandFixed=awards.some(a=>saved.find(x=>x.id===a.id)&&a.brand!==saved.find(x=>x.id===a.id).brand);if(added||migrated||brandFixed){warning=(added?'已新增 Seedance 奖项，原奖项 ID 与素材保持不变。':'')+(migrated?'已将 '+migrated+' 个未编辑的旧默认奖项同步为定稿，恢复专属介绍。':'')+(brandFixed?'已纠正历史品牌绑定。':'')+'自定义文案、Logo 和音频保留。';try{localStorage.setItem(AWARD_KEY,JSON.stringify(awards));}catch{}}}}catch{warning='奖项本地配置无法读取，已使用默认草案。';}
  try{const raw=localStorage.getItem(LOGO_KEY);if(raw)logos=validateLogos(JSON.parse(raw));}catch{warning+=' Logo 本地配置无法读取。';}
  return {awards,logos,warning};
 }

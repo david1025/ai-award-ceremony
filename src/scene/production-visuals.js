@@ -109,6 +109,11 @@ export function drawEvidence(c,e,t,end=24.5,media=null){
  case 'a12':repository(c,p,'DeepSeek V4.1 Flash · MIT · 2026.09.10',['model-00035-of-00048.safetensors','Causal Encoder–Decoder (CED)','Pushing the Limits of KV Cache Compression'],'依据公开权重、模型卡与报告标题重绘');break;
  case 'a13':box(c,75,174,385,236,'#211e19');box(c,500,174,385,236,'#28201c');txt(c,'62',267,272,70,W,350,700);txt(c,'GPT-6.2 Astra Max · AA',267,328,23,G,350);txt(c,'仍属第一梯队',267,365,22,W,350);txt(c,'期待与体验',692,247,32,W,350,700);txt(c,'事实核对仍值得改善',692,316,25,G,350);txt(c,'创作者年度观点',692,365,22,M,350);txt(c,'不代表 GPT 整体能力落后',480,442,20,M,850);break;
  case 'a14':txt(c,'10 亿+',480,266,85,W,850,700);txt(c,'Llama 系列历史累计下载',480,320,29,G,850);line(c,140,367,820,367,'#826540',2);for(const [x,label] of [[140,'历史开源生态'],[480,'2025.04.29'],[820,'十亿下载']]){c.fillStyle=G;c.beginPath();c.arc(x,367,5,0,Math.PI*2);c.fill();txt(c,label,x,403,20,W,220);}txt(c,'Meta LlamaCon · 非 2026 年下载量／独立用户数',480,442,19,M,850);break;
+ case 'a16':{
+ const part=p<.43?0:1;
+ if(part===0){txt(c,'30秒',270,263,78,W,350,700);txt(c,'单次原生声画生成',270,310,24,G,350);for(let k=0;k<6;k++){const x=98+k*57;box(c,x,346,50,42,k<=Math.floor(p/.43*6)?'#6b5030':'#30281d');txt(c,String((k+1)*5),x+25,372,15,G,44);}txt(c,'50 个参考素材',692,208,33,W,355);for(const [n,label] of ['30 张图片','10 段视频','10 段音频'].entries())pill(c,label,692,260+n*63,285,49);txt(c,'专业运镜 · 多模态参考 · 精准编辑',480,440,23,G,850);}
+ else{txt(c,'图生视频',270,194,29,G,350);txt(c,'NO.2',270,292,67,W,350,700);txt(c,'Elo 1156 ±13',270,342,23,G,350);txt(c,'视频编辑',690,194,29,G,350);txt(c,'NO.3',690,292,67,W,350,700);txt(c,'Elo 1169 ±10',690,342,23,G,350);txt(c,'AA 2026.12.11 快照 · 文生视频名义第6 · 非全榜第一',480,435,20,M,850);}
+ break;}
  case 'a15':if(p<.18)grid(c,p/.18);else if(p<.35)finance(c,(p-.18)/.17);else{txt(c,'#1',480,224,100,W,850,700);txt(c,'Claude Fable 5.2',480,275,32,G,850);txt(c,'65',260,376,62,W,370,700);txt(c,'74.3%',700,376,57,W,370,700);txt(c,'AA 综合智能指数',260,420,22,G,370);txt(c,'HLE（AA run）',700,420,22,G,370);txt(c,'2026.12.11 · 两项榜单首位',480,451,18,M,850);}break;
  default:steps(c,e.steps,p);
  }

@@ -1,2 +1,2 @@
-export const BUNDLED_LOGOS={"Amazon Ergo":"aws-color","Muse Wonder":"meta-color","MiniMax":"minimax-color","GLM":"zai","Kimi":"kimi-color","Grok":"grok","腾讯混元 Hy":"hunyuan-color","Qwen":"qwen-color","Gemini":"gemini-color","DeepSeek":"deepseek-color","GPT":"openai","Llama":"meta-color","Claude":"claude-color"};
+export const BUNDLED_LOGOS={"Amazon Ergo":"aws-color","Muse Wonder":"meta-color","MiniMax":"minimax-color","GLM":"zai","Kimi":"kimi-color","Grok":"grok","腾讯混元 Hy":"hunyuan-color","Qwen":"qwen-color","Gemini":"gemini-color","DeepSeek":"deepseek-color","GPT":"openai","Llama":"meta-color","Claude":"claude-color","Seedance":"bytedance-color"};
 export const logoUrl=(base,brand)=>Object.hasOwn(BUNDLED_LOGOS,brand)?base+'logos/'+BUNDLED_LOGOS[brand]+'.svg':null;

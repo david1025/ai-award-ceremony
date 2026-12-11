@@ -252,5 +252,27 @@ export const VERIFIED_SOURCES={
     "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
+  },
+  "a16": {
+    "id": "a16",
+    "status": "官方发布与 AA 2026-12-11 榜单快照",
+    "urls": [
+      "https://seed.bytedance.com/zh/seedance2_5",
+      "https://seed.bytedance.com/en/blog/one-take-creation-flexible-referencing-introducing-seedance-2-5",
+      "https://artificialanalysis.ai/video/leaderboard/image-to-video/",
+      "https://artificialanalysis.ai/video/leaderboard/video-editing/",
+      "https://artificialanalysis.ai/video/leaderboard/text-to-video?audio-output=false"
+    ],
+    "facts": [
+      "2026-07-31 发布；单次生成最长30秒音视频",
+      "参考素材上限30张图、10段视频、10段音频",
+      "AA I2V v2.1：1156±13，名义第2，名次区间1–3",
+      "AA Video Editing v1.2：1169±10，名义第3，区间2–4",
+      "AA T2V v2.1：1150±11，名义第6，区间5–12",
+      "奖项为节目编辑选择，不宣称所有榜单第一"
+    ],
+    "missing": "官方发布页样片为候选；未取得可再发布视频文件与使用依据。无需付费实测；可选导入获准截图。",
+    "checked": "2026-12-11",
+    "assetType": "公开资料事实摘录（非截图）"
   }
 };

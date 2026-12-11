@@ -73,6 +73,6 @@ export function awardStory(award){
 }
 export const SEGMENT_NARRATION={
  opening:'',
- intro:'从今年的公开记录里，我们选了十五个值得记住的时刻。',
+ intro:'从今年的公开记录里，我们选了十六个值得记住的时刻。',
  closing:'今年，值得记住的有开放权重的进步、架构上的探索，也有智能能力的新高度。谢谢每一位把这些想法做出来的人。二〇二七年再见。'
 };
