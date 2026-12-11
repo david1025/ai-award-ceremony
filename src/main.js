@@ -1,3 +1,5 @@
+import {refreshAwardReasons} from './project/project.js';
+import {configureTtsKey} from './project/tts.js';
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -348,6 +350,12 @@ $('logo').onchange=async e=>{
  }catch(e){notify('Logo 保存失败：'+e.message);}finally{logoBusy=false;$('logo').value='';syncAssetControls();}
 };
 $('clear').onclick=()=>{if(logoBusy||recording)return;const brand=$('logo-brand').value,next={...logoData};delete next[brand];try{saveLogos(next);logoData=next;delete logoImages[brand];logoRevision++;refreshLibrary();notify(brand+' Logo 已移除。');render(time);}catch(e){notify('删除失败：'+e.message);}};
+$('refresh-reasons').onclick=()=>{
+ if(recording||backupBusy||exportBusy||audioBusy||!confirm('更新匹配默认奖项的理由和旁白稿？已有语音需重新生成。'))return;
+ pauseTransport();$('play').textContent='播放';const next=refreshAwardReasons(awards);
+ for(const a of next){const old=awards.find(x=>x.id===a.id);if(a.reason!==old.reason&&narration.scripts[a.id])narration.scripts[a.id]={...narration.scripts[a.id],reason:a.reason};}
+ awards=next;saveProject();saveNarration();refreshAwardList();refreshEditor();refreshTimeline();render(time);notify('获奖理由已更新，请重新生成对应旁白音频。');
+};
 $('reset-awards').onclick=()=>{if(recording||!confirm('恢复15个默认奖项？已上传的 Logo 将保留。'))return;awards=defaultAwards();selectedId='a15';refreshAwardList();refreshEditor();refreshTimeline();saveProject();render(time);};
 function refreshAudioChoices(){
  const sel=$('audio-slot'),old=sel.value;sel.replaceChildren();
@@ -470,6 +478,13 @@ function refreshTtsParts(s){
 }
 function ttsMessage(text,progress){$('tts-status').textContent=text;if(progress!==undefined)$('tts-progress').value=progress;}
 $('tts-provider').onchange=()=>{$('tts-model').value=$('tts-provider').value==='token-plan'?'qwen-audio-3.0-tts-plus':'qwen-audio-3.1-tts-plus';};
+$('tts-key-controls').hidden=!localStudio();
+$('tts-save-key').onclick=async()=>{
+ if(!localStudio()||ttsAbort)return;
+ const input=$('tts-key'),key=input.value.trim();if(!key){ttsMessage('请输入 API Key');return;}input.value='';
+ $('tts-save-key').disabled=true;
+ try{await configureTtsKey($('tts-provider').value,key);ttsMessage('本次本地服务密钥已配置，可生成配音。');}catch(e){ttsMessage('配置失败：'+e.message);}finally{$('tts-save-key').disabled=false;}
+};
 $('tts-connect').onclick=async()=>{
  if(!localStudio()){ttsMessage('请从本地 Python 服务打开工作台；线上页面不会请求本机或保存密钥。');return;}
  try{const status=await ttsStatus();ttsMessage('本地服务已连接 · Token Plan '+(status.configured['token-plan']?'已配置':'未配置')+' · 普通 API '+(status.configured.payg?'已配置':'未配置'));}
@@ -489,7 +504,7 @@ async function runTts(scope){
  pauseTransport();$('play').textContent='播放';ttsAbort=new AbortController();const signal=ttsAbort.signal;audioBusy=true;backupLock(true);$('tts-cancel').disabled=false;
  let done=0,hits=0;ttsMessage('正在检查服务…',0);
  try{
-  const status=await ttsStatus();if(!status.configured[config.provider])throw Error('该接口未配置密钥，请在本地终端设置环境变量');
+  const status=await ttsStatus();if(!status.configured[config.provider])throw Error('该接口未配置密钥，请在本地工作台输入 API Key 或设置环境变量');
   for(const task of tasks){
    if(signal.aborted)break;
    ttsMessage('正在生成 '+(done+1)+' / '+tasks.length+'：'+task.label,done/tasks.length);

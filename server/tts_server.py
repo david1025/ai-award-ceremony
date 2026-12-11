@@ -88,6 +88,16 @@ class TTS:
     def status(self):
         return {"configured": {p: bool(self.keys.get(p)) for p in ENDPOINTS}}
 
+    def configure(self, value):
+        if not isinstance(value, dict):
+            raise ValueError("请求格式无效")
+        provider, key = value.get("provider"), value.get("key")
+        if not isinstance(provider, str) or provider not in ENDPOINTS or not isinstance(key, str) or not 1 <= len(key) <= 4096 or any(ord(c) < 33 or ord(c) > 126 for c in key):
+            raise ValueError("接口或密钥格式无效")
+        with self.lock:
+            self.keys[provider] = key
+        return self.status()
+
     def synthesize(self, value):
         provider, body = validated(value)
         key = self.keys.get(provider)
@@ -144,7 +154,7 @@ def handler_for(service, directory, port):
             origin = self.headers.get("Origin")
             if not self.valid_host() or origin != "http://" + self.headers.get("Host", ""):
                 return self.send_json(403, {"error": "仅允许本机工作台同源请求"})
-            if self.path != "/api/tts/synthesize":
+            if self.path not in ("/api/tts/synthesize", "/api/tts/configure"):
                 return self.send_json(404, {"error": "未知接口"})
             if self.headers.get_content_type() != "application/json":
                 return self.send_json(415, {"error": "需要 JSON 请求"})
@@ -153,6 +163,8 @@ def handler_for(service, directory, port):
                 if not 1 <= length <= 16384:
                     raise ValueError("请求长度无效")
                 payload = json.loads(self.rfile.read(length))
+                if self.path == '/api/tts/configure':
+                    return self.send_json(200, service.configure(payload))
                 audio, cached = service.synthesize(payload)
                 self.send_bytes(200, audio, "audio/mpeg", {"X-TTS-Cache": "hit" if cached else "miss"})
             except (ValueError, UnicodeError) as e:

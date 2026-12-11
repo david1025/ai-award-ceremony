@@ -19,3 +19,5 @@ export async function synthesize(task,config,signal){
  const blob=await r.blob();if(!blob.size||!blob.type.startsWith('audio/'))throw Error('服务没有返回有效音频');
  return {file:new File([blob],task.id.replaceAll(':','-')+(blob.type==='audio/wav'?'.wav':'.mp3'),{type:blob.type}),cached:r.headers.get('X-TTS-Cache')==='hit'};
 }
+
+export async function configureTtsKey(provider,key){if(!localStudio())throw Error('仅允许本地工作台配置密钥');return (await request('configure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,key})})).json();}

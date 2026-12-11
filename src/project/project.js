@@ -2,21 +2,21 @@
 import {OPENING_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
 export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude'];
 const seeds=[
- ['年度开源新面孔奖','Amazon Ergo','开源世界的新面孔与技术探索'],
- ['年度旗舰新势力奖','Muse Wonder','旗舰模型竞争中的新选择'],
- ['年度多模态创新奖','MiniMax','文字、声音、图像与视频的融合'],
- ['年度代码与工程能力奖','GLM','代码生成、工程理解与复杂开发任务'],
- ['年度中文之光奖','Kimi','中文语境与复杂信息处理'],
- ['年度幽默敢说奖','Grok','不拘一格的对话风格'],
- ['年度稳步进取奖','腾讯混元 Hy','持续迭代与产品打磨'],
- ['年度最佳开源生态奖','Qwen','模型、开发者与部署生态'],
- ['年度最强中小模型奖','Qwen','小体量与灵活部署'],
- ['年度最大黑马奖','Gemini','年度竞争格局中的突出变化'],
- ['年度性价比之王奖','DeepSeek','能力与使用成本的平衡'],
- ['年度开源先锋奖','DeepSeek','开放研究、使用与部署'],
- ['年度最失望奖','GPT','用户预期与实际体验的落差'],
- ['年度时代的眼泪奖','Llama','曾经推动开源模型发展的代表'],
- ['年度最佳综合性能奖','Claude','综合能力、复杂任务与稳定表现']
+ ['年度开源新面孔奖','Amazon Ergo',"从云服务走向开放权重，为开发者带来新的模型选择。速度、成本与开放性，让这位新面孔值得期待。"],
+ ['年度旗舰新势力奖','Muse Wonder',"Meta 重返旗舰模型竞争，为行业格局带来新的变量，也让我们对下一代智能体有了更多期待。"],
+ ['年度多模态创新奖','MiniMax',"从文字到语音、图像和视频，让多模态不再只是单项能力，而是贯穿创作与交互的完整体验。"],
+ ['年度代码与工程能力奖','GLM',"从代码理解到复杂工程任务，持续打磨开发者体验，让国产模型在实际软件开发中多了一份可靠选择。"],
+ ['年度中文之光奖','Kimi',"面对中文长文、复杂资料和真实办公场景，把语言理解与信息处理变成用户能够感知的实用能力。"],
+ ['年度幽默敢说奖','Grok',"鲜明的个性与幽默表达，让严肃的 AI 对话多了几分意外，以独特风格赢得了自己的舞台。"],
+ ['年度稳步进取奖','腾讯混元 Hy',"持续推进模型、应用与生态建设，不靠单次热度定义自己，而以长期迭代积累竞争力。"],
+ ['年度最佳开源生态奖','Qwen',"从不同尺寸的模型到开放部署和开发者工具，把开源做成了生态，让更多人能够使用和改造 AI。"],
+ ['年度最强中小模型奖','Qwen',"让更小的模型承担更多实际任务，在模型能力与部署成本之间寻找新的平衡，让本地 AI 更具可行性。"],
+ ['年度最大黑马奖','Gemini',"从多模态体验到推理与智能体应用，不断刷新我们对行业竞争格局的判断，成为年度黑马。"],
+ ['年度性价比之王奖','DeepSeek',"让强模型与低成本不再是非此即彼的选择，改变了开发者对 AI 普及门槛的期待。"],
+ ['年度开源先锋奖','DeepSeek',"开放模型权重与技术成果，让更多团队能够研究、部署和二次开发。开放带来的可能性值得肯定。"],
+ ['年度最失望奖','GPT',"曾经定义行业期待的 GPT，依然拥有出色能力，却也承受着更高的用户预期。这个奖记录的是期待与体验之间的落差。"],
+ ['年度时代的眼泪奖','Llama',"Llama 曾经让开放模型走进更多开发者的视野。当行业竞争迈向新阶段，先行者的贡献依然值得被记住。"],
+ ['年度最佳综合性能奖','Claude',"从复杂推理、代码工程到长任务协作，Claude 在我们关注的多个场景中展现出均衡而稳定的表现。年度综合性能奖，献给这份兼顾能力与可靠性的答卷。"]
 ];
 export const TOTAL=490;
 // Known winner names have a canonical brand. Explicit no-logo selection is
@@ -74,3 +74,5 @@ export function resolveFrame(segments,t){
  return {...seg,elapsed,local};
 }
 export const clock=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
+
+export function refreshAwardReasons(awards){const defaults=defaultAwards();return awards.map(a=>{const d=defaults.find(x=>x.id===a.id&&x.title===a.title&&x.winner===a.winner);return d?{...a,reason:d.reason}:a;});}
