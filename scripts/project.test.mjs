@@ -83,7 +83,7 @@ test('award cards fade out, leave a clean gap, then fade in one at a time',()=>{
 
 test('cinema camera is continuous and places trophy on the right during reveal',()=>{
  for(const t of [5,7,13,17,22]){const a=cinemaAwardShot(t-.001),b=cinemaAwardShot(t+.001);assert.ok(Math.hypot(...a.position.map((x,i)=>x-b.position[i]))<.01);assert.ok(Math.hypot(...a.target.map((x,i)=>x-b.target[i]))<.01);}
- assert.ok(cinemaAwardShot(10).target[0]<-.8);assert.equal(cinemaOpeningShot(25).name,'盛典主标题');
+ assert.ok(cinemaAwardShot(10).target[0]<-.8);assert.equal(cinemaOpeningShot(33).name,'盛典主标题');
 });
 
 test('cinema award plaque tracks camera yaw continuously',()=>{for(let i=0;i<=3000;i++){const t=i/100,s=cinemaAwardShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-10);if(t>=8&&t<=12)assert.ok(s.target[0]<-1.8);} });
@@ -94,7 +94,7 @@ test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
  assert.equal(p.duration,490);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
  const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
- assert.ok(Math.abs(resolveFrame(segments,cue.start).local-7)<.0001);
+ assert.ok(Math.abs(resolveFrame(segments,cue.start).local-8.1)<.0001);
  assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
  const sample=buildAudioPlan({mode:'award',segments,awardId:'a15',assets});
  assert.equal(sample.events.find(e=>e.id==='winner').start,8.1);assert.equal(sample.events.find(e=>e.id==='reason').start,14.1);
@@ -160,7 +160,7 @@ test('clean hero reveal and single honor title with camera-facing engraving',()=
  assert.equal(openingState(27).chapter.title,'15 项年度荣誉');
  for(let i=2200;i<=3700;i++){const t=i/100,s=cinemaOpeningShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-8);}
 });
-test('closing beats fade in; recap holds its final card for the next segment cross-fade',()=>{
+test('closing chapters fade out, leave gaps, and reveal the next card sequentially',()=>{
  assert.equal(CLOSING_CHAPTERS.at(-1).end,38);
  for(const c of CLOSING_CHAPTERS){assert.equal(closingState(c.start).alpha,0);assert.equal(closingState((c.start+c.end)/2).alpha,1);}
  assert.equal(closingState(38).dark,1);assert.equal(closingState(30).dark,0);
