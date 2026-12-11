@@ -60,11 +60,14 @@ const overlayCtx=overlayCanvas.getContext('2d');const overlayTex=new T.CanvasTex
 const transitionCanvas=document.createElement('canvas');transitionCanvas.width=1920;transitionCanvas.height=1080;
 const transitionCtx=transitionCanvas.getContext('2d');const transitionTex=new T.CanvasTexture(transitionCanvas);transitionTex.colorSpace=T.SRGBColorSpace;transitionTex.generateMipmaps=false;transitionTex.minFilter=T.LinearFilter;transitionTex.magFilter=T.LinearFilter;
 const overlayScene=new T.Scene(),overlayCamera=new T.OrthographicCamera(-1,1,1,-1,0,2);overlayCamera.position.z=1;
-const overlayMaterial=new T.MeshBasicMaterial({map:overlayTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
-const transitionMaterial=new T.MeshBasicMaterial({map:transitionTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
-const transitionPlane=new T.Mesh(new T.PlaneGeometry(2,2),transitionMaterial);transitionPlane.renderOrder=0;
-const overlayPlane=new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial);overlayPlane.renderOrder=1;
-overlayScene.add(transitionPlane,overlayPlane);
+const overlayMaterial=new T.ShaderMaterial({
+ uniforms:{currentMap:{value:overlayTex},previousMap:{value:transitionTex},mixProgress:{value:1},opacity:{value:1}},
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:'uniform sampler2D currentMap;uniform sampler2D previousMap;uniform float mixProgress;uniform float opacity;varying vec2 vUv;void main(){vec4 oldCard=texture2D(previousMap,vUv);vec4 newCard=texture2D(currentMap,vUv);vec4 card=mix(oldCard,newCard,mixProgress);gl_FragColor=vec4(card.rgb,card.a*opacity);}',
+ transparent:true,depthTest:false,depthWrite:false,toneMapped:false
+});
+const overlayPlane=new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial);
+overlayScene.add(overlayPlane);
 const openingFX=createOpeningFX();
 const blackoutScene=new T.Scene(),blackoutMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 blackoutScene.add(new T.Mesh(new T.PlaneGeometry(2,2),blackoutMaterial));
@@ -247,9 +250,13 @@ function render(t,controlsUpdated=false){
  const baseOverlayAlpha=presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
  const transition=cardTransition(kind,local,segment,full,item,logo);
  const currentAlpha=transition?.currentAlpha??baseOverlayAlpha,previousAlpha=transition?.previousAlpha??0;
- overlayMaterial.opacity=currentAlpha;transitionMaterial.opacity=previousAlpha;
- overlayPlane.position.y=-.018*(1-currentAlpha);overlayPlane.scale.setScalar(.992+.008*currentAlpha);
- transitionPlane.position.y=.012*(transition?.progress??0);transitionPlane.scale.setScalar(1+.004*(transition?.progress??0));
+ // Mix both complete cards in one shader. This is a true cross-fade rather
+ // than two source-over transparent planes, which would dim the background.
+ const mixProgress=transition?.progress??1;
+ overlayMaterial.uniforms.mixProgress.value=mixProgress;
+ overlayMaterial.uniforms.opacity.value=transition?1:baseOverlayAlpha;
+ overlayPlane.position.y=-.018*(1-(transition?mixProgress:baseOverlayAlpha));
+ overlayPlane.scale.setScalar(.992+.008*(transition?mixProgress:baseOverlayAlpha));
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage',transition);composer.render();
  if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}const darkness=introState?.dark??outroState?.dark??0;if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
