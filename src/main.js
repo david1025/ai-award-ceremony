@@ -20,7 +20,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
 import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
-import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
+import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages, CINEMA_REASON_LAYOUT, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
 import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwardBrand } from './project/project.js';
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
@@ -64,8 +64,16 @@ const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:
 const screenCanvas=document.createElement('canvas');screenCanvas.width=3200;screenCanvas.height=1280;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const project=readProject();
 let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',selectedId='a15',activeSegment='',logoBusy=false;
-let cachedReason='',cachedReasonCount=1;
-function reasonCount(award){if(award.reason!==cachedReason){cachedReason=award.reason;cachedReasonCount=reasonPages(overlayCtx,award.reason).length;}return cachedReasonCount;}
+let cachedReasonKey='',cachedReasonCount=1;
+function reasonCount(award,look='stage'){
+ const key=look+'|'+award.reason;
+ if(key!==cachedReasonKey){
+  cachedReasonKey=key;
+  const layout=look==='cinema'?CINEMA_REASON_LAYOUT:null;
+  cachedReasonCount=layout?reasonPages(overlayCtx,award.reason,layout.maxWidth,layout.fontSize,layout.maxRows).length:reasonPages(overlayCtx,award.reason).length;
+ }
+ return cachedReasonCount;
+}
 const currentAward=()=>awards.find(a=>a.id===selectedId)||awards[0];
 function notify(message){$('project-status').textContent=message;}
 if(project.warning)notify(project.warning);
@@ -258,7 +266,7 @@ function render(t,controlsUpdated=false){
    key.intensity=intensity;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
- const presentation=award?awardPresentation(local,reasonCount(item)):null;
+ const presentation=award?awardPresentation(local,reasonCount(item,photo?'cinema':'stage')):null;
  const openingFade=opening?openingState(local):null;
  const introState=photo?openingFade:null;
  const outroState=kind==='closing'?closingState(local):null;
