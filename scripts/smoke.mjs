@@ -231,7 +231,7 @@ try {
     const y=Number(await page.locator('#stage').getAttribute('data-trophy-base-y'));
     if(t<4.7)assert.ok(y<0);else assert.equal(y,0);
     assert.equal(await page.locator('#stage').getAttribute('data-hatch-visible'),'true');
-    if(t>=4.7)assert.ok(Number(await page.locator('#stage').getAttribute('data-trophy-reflection'))>=1.79);
+    if(t>=4.7)assert.ok(Number(await page.locator('#stage').getAttribute('data-trophy-reflection'))>=1.43);
     await saveStage('review/hatch-'+t+'.png');
   }
   for(const [t,expected] of [[0,0],[2,0],[4,0],[5.5,0],[6,0],[6.3,0.3],[9,0],[9.5,0],[10.3,0.3],[12.5,0],[13,0],[16,0],[22,0],[25,0],[29,0]]){

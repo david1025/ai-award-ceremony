@@ -220,10 +220,11 @@ function render(t,controlsUpdated=false){
  const mechanical=opening&&local<6;
  stage.visible=kind!=='asset'&&!photo&&!mechanical;cinemaVenue.root.visible=photo||mechanical;stars.visible=cinematic&&!photo&&!mechanical;floor.visible=!photo&&!mechanical;
  scene.background=photo||mechanical?cinemaVenue.background:baseBackground;scene.fog=photo||mechanical?null:baseFog;
- scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.82:.65;renderer.toneMappingExposure=photo||mechanical?.92:.86;
+ scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.82:.65;renderer.toneMappingExposure=photo||mechanical?(opening?revealLighting(local).exposure:.90):.86;
  key.visible=!photo&&!mechanical;rim.visible=!photo&&!mechanical;fill.visible=!photo&&!mechanical;legacyHemi.visible=!photo&&!mechanical;
  const film=photo||mechanical,reflection=opening&&film?revealLighting(local).reflection:film?1.3:1;
- gold.roughness=film?.27:.30;trim.roughness=film?.21:.25;brushed.roughness=film?.34:.38;
+ const surface=opening&&film?revealLighting(local).roughness:.28;
+ gold.roughness=film?surface:.30;trim.roughness=film?surface-.04:.25;brushed.roughness=film?surface+.07:.38;
  // Explicit per-material environment bypasses global scene intensity; the
  // trophy gets a brighter reflection without boosting the hatch or backdrop.
  for(const m of [gold,trim,brushed]){const map=film?studioEnv.texture:null;if(m.envMap!==map){m.envMap=map;m.needsUpdate=true;}m.envMapIntensity=reflection;}

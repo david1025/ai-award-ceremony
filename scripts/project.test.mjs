@@ -240,3 +240,5 @@ test('mechanical aperture opens before lift and base stays below lip until compl
 
 import {revealLighting} from '../src/scene/reveal-motion.js';
 test('reveal lighting stays subdued until lift then illuminates hero',()=>{const a=revealLighting(1),b=revealLighting(2.25),c=revealLighting(4.7);assert.deepEqual(a,b);assert.ok(c.key>a.key*4);assert.ok(c.fill>a.fill&&c.reflection>a.reflection);assert.deepEqual(c,revealLighting(6));});
+
+test('metal close-up limits highlights without dimming first reveal',()=>{const hero=revealLighting(5),detail=revealLighting(19),rest=revealLighting(29);assert.ok(hero.reflection>=1.4);assert.ok(detail.reflection<1.15&&detail.key<150&&detail.exposure<hero.exposure&&detail.roughness>hero.roughness);assert.deepEqual(rest,hero);for(let t=0;t<37;t+=.02){const a=revealLighting(t),b=revealLighting(t+.02);assert.ok(Math.abs(a.reflection-b.reflection)<.02);assert.ok(Math.abs(a.exposure-b.exposure)<.01);}});

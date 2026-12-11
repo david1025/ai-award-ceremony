@@ -12,4 +12,4 @@ export function hatchState(t){
 export function liftY(lift,height){const remaining=1-clamp(lift);return remaining===0?0:-(height+.12)*remaining;}
 
 // Keep the mechanism subdued until the award actually emerges.
-export function revealLighting(t){const u=smooth((t-2.25)/2.45);return {key:28+192*u,rim:12+43*u,fill:.18+1.12*u,reflection:.8+1.0*u};}
+export function revealLighting(t){const u=smooth((t-2.25)/2.45);const close=smooth((t-16)/3)*(1-smooth((t-24.5)/2));return {key:(28+162*u)*(1-.25*close),rim:(12+36*u)*(1-.15*close),fill:(.18+.94*u)*(1-.18*close),reflection:(.8+.64*u)*(1-.24*close),exposure:.92-.09*close,roughness:.28+.055*close};}
