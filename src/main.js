@@ -375,7 +375,7 @@ $('logo').onchange=async e=>{
  try{
   const data=await normalizeLogo(f),im=await decodeImage(data),next={...logoData,[brand]:data};
   saveLogos(next);logoData=next;logoImages[brand]=im;logoRevision++;refreshLibrary();notify(brand+' Logo 已保存。'+(awards.some(a=>resolveAwardBrand(a)===brand)?'点击「检查获奖揭晓」查看关联奖项画面。':'尚无奖项关联该品牌，请在奖项管理中绑定。'));render(time);
- }catch(e){notify('Logo 保存失败：'+e.message);}finally{logoBusy=false;$('logo').value='';syncAssetControls();}
+ }catch(e){notify('Logo 保存失败：'+e.message);}finally{logoBusy=false;$('logo').value='';syncAssetControls();refreshLibrary();}
 };
 $('clear').onclick=async()=>{if(logoBusy||recording||backupBusy||exportBusy)return;const brand=$('logo-brand').value,next={...logoData};delete next[brand];try{saveLogos(next);logoData=next;await loadLogos();notify(brand+' 自定义 Logo 已移除，恢复内置素材。');}catch(e){notify('删除失败：'+e.message);}};
 $('refresh-reasons').onclick=()=>{
