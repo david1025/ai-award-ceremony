@@ -1,3 +1,5 @@
+import {awardEvidence} from '../project/production-brief.js';
+import {drawEvidence,drawOpeningExhibit} from './production-visuals.js';
 // Deterministic opening and award packaging, drawn into the recorded canvas.
 import {openingState,closingState,OPENING_DURATION,CLOSING_DURATION} from './opening-sequence.js';
 import {engineeringBeats,ENGINEERING_PLAQUE_CUT,FINALE_REPORT_START,WINNER_CUE} from '../project/timing.js';
@@ -101,7 +103,7 @@ export function winnerLayout(c,value,hasLogo,look='cinema'){
 function drawWinnerName(c,value,hasLogo,look){
  const layout=winnerLayout(c,value,hasLogo,look);
  c.fillStyle=look==='cinema'?'#fff1da':'#fff0d4';c.textAlign='center';
- c.fillText(value,layout.x,layout.baseline,layout.maxWidth);
+ const names=value.split(' 与 ');if(names.length===2){for(const [i,name] of names.entries())text(c,name,layout.x,layout.baseline+(i-.5)*34,layout.maxWidth,30,'#fff1da','700');}else c.fillText(value,layout.x,layout.baseline,layout.maxWidth);
  return layout;
 }
 const logoContrastCache=new WeakMap();
@@ -285,10 +287,11 @@ const INTRO_KEYS=[
  {t:30,p:[.14,1.9,6.25],q:[-1.85,1.45,0]}
 ];
 export function cinemaOpeningShot(t){
- const state=openingState(t);t=30*clamp(t/OPENING_DURATION);
- const position=interpolatePath(t,'p',INTRO_KEYS),target=interpolatePath(t,'q',INTRO_KEYS);
- const rotation=Math.atan2(position[0],position[2])+.52*Math.sin(Math.PI*t/30)*(1-ease((t-14)/3));
- return {name:state.chapter.name,position,target,rotation,rise:state.light};
+ const state=openingState(t),u=ease((t-10)/6),v=ease((t-16)/5);
+ const a=[.45,2.25,3.4],b=[.14,1.9,6.25],end=[0,2.8,9.6];
+ const position=a.map((n,i)=>n+(b[i]-n)*u+(end[i]-b[i])*v);
+ const target=[-1.75*u*(1-v),1.48,0];
+ return {name:state.chapter.name,position,target,rotation:Math.atan2(position[0],position[2]),rise:state.light};
 }
 // Stylized original laurel branches: gradient leaves, slender stems, no brand marks.
 function laurel(c,x,y,side,scale=1){
@@ -441,7 +444,7 @@ function engineeringCard(c,t,title,beats=engineeringBeats(22,1,0)){
  }
 
  c.save();c.globalAlpha=count;
- text(c,'600+',480,414,750,102,'#f9ddb0','700');
+ text(c,'数百轮',480,414,750,76,'#f9ddb0','700');
  text(c,'轮修改与测试',480,457,650,23,'#d9b57f','500');
  c.restore();
  text(c,'智谱公开实验 · 流程示意',480,510,650,15,'#b29b7b','500');
@@ -515,7 +518,7 @@ function openingCard(c,t){
  const shade=(a,b,stop=.58)=>{const gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,a);gr.addColorStop(stop,a);gr.addColorStop(1,b);c.fillStyle=gr;c.fillRect(0,0,W,H);};
  const line=(x,y,w)=>{c.fillStyle='#c79b5b';c.fillRect(x,y,w,1.4);};
  if(!k.title)return;
- if(k.id==='signal'||k.id==='reason'){geometryCard(c,t,k);return;}
+ if(['table','test','sound','exhibits'].includes(k.id)){drawOpeningExhibit(c,k.id,t);return;}
  if(k.id==='honors'){
   const x=278;
   const gr=c.createLinearGradient(0,0,575,0);
@@ -571,7 +574,7 @@ function closingCard(c,t,awards,look){
    const y=190+i*38;
    text(c,String((first?1:9)+i).padStart(2,'0'),113,y,40,17,'#b48d56','500');
    text(c,award.title,330,y,376,24,'#f0e2cc','500');
-   text(c,award.winner,730,y,242,24,'#fff0d7','600');
+   const names=award.winner.split(' 与 ');if(names.length===2){text(c,names[0],730,y-8,242,17,'#fff0d7','600');text(c,names[1],730,y+10,242,17,'#fff0d7','600');}else text(c,award.winner,730,y,242,24,'#fff0d7','600');
    c.fillStyle='rgba(180,141,86,.18)';c.fillRect(96,y+12,768,1);
   });
   text(c,first?'01 / 02':'02 / 02',480,510,850,17,'#cba36b','500');
@@ -581,7 +584,7 @@ function closingCard(c,t,awards,look){
   c.fillStyle='#cba36b';c.fillRect(x-55,154,110,1.5);
   if(k.id==='thanks'){
    text(c,'致敬每一次推进',x,252,max,48,'#fff0d7','700');
-   text(c,'从一张表，到一道新解',x,319,max,30,'#e7c38b','500');
+   text(c,'一张表 · 一段声画 · 三条路线',x,319,max,26,'#e7c38b','500');
   }else{
    text(c,'2027',x,260,max,105,'#fff0d7','700');
    text(c,'我们明年再见',x,325,max,38,'#fff0d7','600');
@@ -593,7 +596,7 @@ function closingCard(c,t,awards,look){
 
 export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationEnd=30,options={}){
  const W=960,H=540;c.clearRect(0,0,W,H);
- if(mode==='opening'&&look==='cinema'){openingCard(c,t);return;}
+ if(mode==='opening'){openingCard(c,t);return;}
  if(mode==='closing'){closingCard(c,t,awards,look);return;}
  if(mode==='opening'&&t>=21){
   c.save();c.globalAlpha=ease((t-21)/1.2);const grad=c.createLinearGradient(0,320,0,H);
@@ -602,6 +605,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationE
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
+ if(mode==='award'&&awardPhase(t)==='reason'&&awardEvidence(award)){drawEvidence(c,awardEvidence(award),t,citationEnd);return;}
  if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo,citationEnd,options);}
  else if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;

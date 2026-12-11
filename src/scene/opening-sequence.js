@@ -2,17 +2,15 @@
 import {hatchState} from './reveal-motion.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
-export const OPENING_DURATION=37;
-export const INTRO_DURATION=8;
+export const OPENING_DURATION=22;
+export const INTRO_DURATION=4;
 export const CLOSING_DURATION=38;
 export const OPENING_CHAPTERS=[
- {id:'reveal',start:0,end:6,name:'奖杯首次亮相',eyebrow:'',title:'',sub:''},
- {id:'signal',start:6,end:12.25,name:'数学 · 厄尔多斯猜想',eyebrow:'平面单位距离猜想',title:'一道题，近八十年',sub:'最多有多少对点恰好相距一个单位？'},
- {id:'reason',start:13,end:18.5,name:'数学 · 反例',eyebrow:'平面单位距离猜想',title:'模型找到了反例',sub:'数学家复核了论证'},
- {id:'craft',start:19,end:21.5,name:'方尖碑 · 金属特写',eyebrow:'',title:'',sub:''},
- {id:'hero',start:22.5,end:24.5,name:'荣耀登场 · 方尖碑',eyebrow:'',title:'',sub:''},
- {id:'honors',start:25.5,end:28.5,name:'年度观察',eyebrow:'2026 / THE YEAR IN AI',title:'哪些进步值得记住？',sub:''},
- {id:'title',start:29.5,end:37,name:'盛典主标题',eyebrow:'0xAI  /  PRESENTS',title:'AI 大模型年度颁奖盛典',sub:'AI MODEL AWARDS'}
+ {id:'table',start:0,end:4,name:'中文会议记录 → 表格',title:'周五交初稿',eyebrow:'Kimi Agent',sub:'示意'},
+ {id:'test',start:4,end:7,name:'修改 → 测试 → 瓶颈',title:'测试继续',eyebrow:'GLM-5.1',sub:'示意'},
+ {id:'sound',start:7,end:10,name:'原生声画生成',title:'画面与立体声',eyebrow:'MiniMax H3',sub:'流程示意 · 原声待补'},
+ {id:'exhibits',start:10,end:16,name:'三件展品',title:'三件作品',eyebrow:'2026 / THE YEAR IN AI',sub:'表格 · 测试 · 声画'},
+ {id:'title',start:16,end:22,name:'盛典主标题',title:'2026 AI 大模型年度颁奖盛典',eyebrow:'0xAI / PRESENTS',sub:'AI MODEL AWARDS'}
 ];
 function cardAlpha(t,start,end,delay=0,fadeIn=.7,fadeOut=.75){
  const visibleStart=start+delay,available=Math.max(.12,end-visibleStart);
@@ -30,8 +28,8 @@ export function openingState(value){
  const alpha=chapter&&active.title?cardAlpha(t,active.start,active.end,0,.9,.8):0;
  const u=chapter?clamp((t-active.start)/(active.end-active.start)):0;
  return {chapter:active,u,alpha,graphicTime:(active.start+active.end)/2,
-  sweep:[3.4,6,13,19,22.5,25.5,29.5].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
-  light:smooth((t-1.2)/3.5),reveal:hatchState(t).lift,dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-1.5))/1.5))};
+  sweep:[4,7,10,16].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
+  light:smooth((t-10)/5),reveal:hatchState(Math.max(0,t-10)).lift,dark:1-smooth(t/.25)};
 }
 export const CLOSING_CHAPTERS=[
  {id:'winners-1',start:0,end:10,name:'年度获奖名单 · 上篇'},
@@ -55,8 +53,7 @@ export function ceremonyEntrance(t){
 export function interludeState(kind,t){
  const span=kind==='intro'?INTRO_DURATION:kind==='rules'?10:20;
  if(kind==='intro'){
-  const entrance=ceremonyEntrance(t);
-  return {alpha:entrance.alpha*smooth((span-t)/1.1),dark:entrance.dark,graphicTime:span/2};
+  return {alpha:cardAlpha(t,0,span,0,.30,.55),dark:0,graphicTime:span/2};
  }
  if(kind==='recap'){
   const index=Math.min(3,Math.floor(Math.max(0,t)/5)),start=index*5,end=start+5;

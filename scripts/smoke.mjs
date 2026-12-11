@@ -56,7 +56,7 @@ try {
   await saveStage('review/stage-gold.png');
   await page.selectOption('#theme','blue');
   await page.selectOption('#mode','opening');
-  for(const [t,label] of [[3,'奖杯首次亮相'],[10,'荣耀登场'],[18,'方尖碑特写'],[26,'盛典主标题']]){
+  for(const [t,label] of [[3,'舞台启幕'],[10,'荣耀登场'],[18,'方尖碑特写'],[21.5,'盛典主标题']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
     await saveStage('review/opening-'+t+'.png');
@@ -115,7 +115,7 @@ try {
     await saveStage('review/award-'+t+'.png');
   }
   await page.selectOption('#award-select','a08');
-  assert.equal(await page.locator('#award-winner').inputValue(),'Qwen');
+  assert.equal(await page.locator('#award-winner').inputValue(),'Qwen 家族');
   // Small locally generated PNG; no external logo is fetched.
   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=32;const x=c.getContext('2d');x.fillStyle='#6349ac';x.fillRect(0,0,32,32);return c.toDataURL().split(',')[1];});
   await page.locator('#logo').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
@@ -158,22 +158,23 @@ try {
    assert.ok(Math.abs(states[0].yaw-states[1].yaw)<.01,'trophy boundary '+boundary);
    assert.ok(Math.abs(states[0].key-states[1].key)<1,'light boundary '+boundary);
   }
-  // Verify opening -> formal ceremony is continuous even when seeking directly.
+  // The revised title is held until the four-second editorial handoff.
   for(const look of ['stage','cinema']){
    await page.selectOption('#look',look);
-   for(const [t,phase] of [[36,'out'],[37,'black'],[37.7,'background'],[38.6,'text'],[39.5,'text'],[40.5,'hold']]){
-    await page.evaluate(t=>window.renderFrame(t),t);
-    const stage=page.locator('#stage'),dark=Number(await stage.getAttribute('data-scene-dark')),alpha=Number(await stage.getAttribute('data-card-opacity'));
-    if(phase==='out')assert.ok(dark>0&&dark<1);
-    if(phase==='black'){
-     assert.equal(dark,1);assert.equal(alpha,0);
-     const max=await stage.locator('canvas').evaluate(canvas=>{const sample=document.createElement('canvas');sample.width=16;sample.height=9;const ctx=sample.getContext('2d');ctx.drawImage(canvas,0,0,16,9);const pixels=ctx.getImageData(0,0,16,9).data;let max=0;for(let i=0;i<pixels.length;i++)if(i%4!==3)max=Math.max(max,pixels[i]);return max;});
-     assert.ok(max<5,'handoff must be black in the actual rendered canvas: '+max);
-    }
-    if(phase==='background'){assert.ok(dark>0&&dark<1);assert.equal(alpha,0);}
-    if(phase==='text')assert.ok(alpha>0&&alpha<1);
-    if(phase==='hold'){assert.equal(dark,0);assert.ok(alpha>.99);}
-    if(look==='cinema')await saveStage('review/ceremony-handoff-'+t+'.png');
+   await page.evaluate(()=>window.renderFrame(19));
+   assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),'title');
+   await page.evaluate(()=>window.renderFrame(24));
+   assert.equal(await page.locator('#stage').getAttribute('data-segment'),'intro');
+   assert.ok(Number(await page.locator('#stage').getAttribute('data-card-opacity'))>.9);
+   await page.evaluate(()=>window.renderFrame(26));
+   assert.equal(await page.locator('#stage').getAttribute('data-segment'),'a01');
+  }
+  for(const look of ['cinema','stage']){
+   await page.selectOption('#look',look);
+   for(const s of segments.filter(x=>x.kind==='award')){
+    await page.evaluate(t=>window.renderFrame(t),s.start+baseOffset(s.baseDuration,18));
+    if(s.id!=='a15')assert.equal(await page.locator('#stage').getAttribute('data-evidence'),s.id);
+    await saveStage('review/evidence-'+look+'-'+s.id+'.png');
    }
   }
   await page.selectOption('#look','stage');
@@ -271,30 +272,14 @@ try {
     await saveStage('review/cinema-'+name+'.png');
   }
   await page.selectOption('#mode','opening');
-  for(const [t,visible,aperture] of [[.5,false,0],[2.2,false,1],[3.3,true,1],[4.7,true,1],[5.5,true,1]]){
-    await page.evaluate(t=>window.renderFrame(t),t);
-    assert.equal(await page.locator('#stage').getAttribute('data-trophy-visible'),String(visible));
-    assert.equal(Number(await page.locator('#stage').getAttribute('data-hatch-aperture')),aperture);
-    assert.equal(await page.locator('#stage').getAttribute('data-trophy-clipped'),'true');
-    const y=Number(await page.locator('#stage').getAttribute('data-trophy-base-y'));
-    if(t<4.7)assert.ok(y<0);else assert.equal(y,0);
-    assert.equal(await page.locator('#stage').getAttribute('data-hatch-visible'),'true');
-    if(t>=4.7)assert.ok(Number(await page.locator('#stage').getAttribute('data-trophy-reflection'))>=1.43);
-    await saveStage('review/hatch-'+t+'.png');
+  for(const [t,id] of [[2,'table'],[5,'test'],[8.5,'sound'],[13,'exhibits'],[19,'title']]){
+   await page.evaluate(t=>window.renderFrame(t),t);
+   assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
+   await saveStage('review/cinema-opening-'+id+'.png');
   }
-  for(const [t,expected] of [[0,0],[2,0],[4,0],[5.5,0],[6,0],[6.3,0.3],[12.5,0],[13,0],[13.3,0.3],[19,0],[22,0],[25,0],[29,0]]){
-    await page.evaluate(t=>window.renderFrame(t),t);
-    const opacity=Number(await page.locator('#stage').getAttribute('data-card-opacity'));
-    if(expected===0)assert.ok(opacity<.001,'opening gap must contain no text at '+t);
-    else assert.ok(opacity>0&&opacity<1,'opening card fades in after gap at '+t);
-  }
-  for(const [t,id] of [[2.5,'reveal'],[5,'reveal'],[7.5,'signal'],[15.5,'reason'],[20.25,'craft'],[23.5,'hero'],[27,'honors'],[33.25,'title']]){
-    await page.evaluate(t=>window.renderFrame(t),t);
-    assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
-    const center=Number(await page.locator('#stage').getAttribute('data-opening-trophy-x'));
-    if(id==='hero')assert.ok(center>.45&&center<.55,'clean hero composition '+center);
-    if(id==='honors')assert.ok(center>.64&&center<.79,'single left title / right trophy '+center);
-    await saveStage('review/cinema-opening-'+id+'.png');
+  for(const [t,visible] of [[2,false],[10.5,false],[12.2,false],[13.3,true],[15.5,true],[19,true]]){
+   await page.evaluate(t=>window.renderFrame(t),t);
+   assert.equal(await page.locator('#stage').getAttribute('data-trophy-visible'),String(visible));
   }
   await page.selectOption('#look','stage');assert.equal(await page.locator('#stage').getAttribute('data-look'),'stage');
   await page.selectOption('#look','cinema');assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
@@ -337,7 +322,7 @@ try {
   assert.match(await page.locator('#stage').getAttribute('data-caption'),/Claude 字幕测试/);
   await page.evaluate(()=>window.renderFrame(2));
   assert.ok(!(await page.locator('#stage').getAttribute('data-caption')).includes('Claude'));
-  await page.check('#auto-duration');assert.match(await page.locator('#program-title').innerText(),/07:23/);
+  await page.check('#auto-duration');assert.match(await page.locator('#program-title').innerText(),/07:04/);
   await page.locator('#backup-panel summary').click();
   const downloaded=page.waitForEvent('download');await page.click('#export-project');
   const file=await (await downloaded).path();assert.ok(file);

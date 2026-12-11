@@ -2,7 +2,7 @@ import {resolveFrame} from './project.js';
 import {voiceSlots} from './tts.js';
 import {OPENING_DURATION} from '../scene/opening-sequence.js';
 import {awardStory} from './editorial.js';
-import {ENGINEERING_PLAQUE_CUT,REASON_VOICE_CUE,WINNER_CUE} from './timing.js';
+import {ENGINEERING_PLAQUE_CUT,REASON_VOICE_CUE,WINNER_CUE,OPENING_VOICE_START} from './timing.js';
 export const TRACKS={music:'通用背景音乐（备用）','music:opening':'片头配乐','music:intro':'评选视角配乐','music:recap':'旧版年度回顾与规则配乐','music:award':'普通奖项配乐','music:finale':'压轴奖项配乐','music:closing':'谢幕配乐',title:'奖项登场音效',winner:'获奖揭晓音效',reason:'理由登场音效','fx:hatch':'机械光圈开启','fx:lift':'奖杯升起','fx:suspense':'揭晓前鼓点','fx:applause':'揭晓后掌声'};
 export const DEFAULT_MIX={music:.24,voice:.90,fx:.45,muted:false};
 export function validateMix(value){
@@ -57,17 +57,19 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30,o
    // Split voice clips take priority over legacy full-segment narration.
    const points=[s.start+leadIn,s.start+offset(WINNER_CUE),s.start+offset(REASON_VOICE_CUE),end];
    for(let i=0;i<split.length;i++)event(split[i],'voice',points[i],Math.min(points[i+1],end));
-  }else event('voice:'+s.id,'voice',s.start+(s.kind==='opening'?offset(6):leadIn),end);
+  }else event('voice:'+s.id,'voice',s.start+(s.kind==='opening'?offset(OPENING_VOICE_START):leadIn),end);
   if(s.kind==='opening'){
-   event('fx:hatch','fx',s.start+offset(.55),s.start+offset(2.25));
-   event('fx:lift','fx',s.start+offset(2.25),s.start+offset(4.7));
+   event('fx:hatch','fx',s.start+offset(10.55),s.start+offset(12.25));
+   event('fx:lift','fx',s.start+offset(12.25),s.start+offset(14.7));
+   event('winner','fx',s.start+offset(16),s.start+offset(18));
   }
   if(s.kind==='award'&&s.id!=='a13'&&s.id!=='a14'){
    if(story==='engineering'){
     event('winner','fx',s.start+offset(WINNER_CUE),s.start+offset(ENGINEERING_PLAQUE_CUT));
     musicCues.push(...[[5.65,1],[6.85,.2],[WINNER_CUE,.2],[10.8,1]].map(([time,gain])=>[s.start+offset(time),gain]));
    }else{
-    event('fx:suspense','fx',s.start+offset(5.7),s.start+offset(WINNER_CUE));
+    const previous=list[list.indexOf(s)-1];
+    if(!previous?.award||previous.award.brand!==s.award?.brand)event('fx:suspense','fx',s.start+offset(5.7),s.start+offset(WINNER_CUE));
     event('fx:applause','fx',s.start+offset(10.6),s.start+offset(REASON_VOICE_CUE));
     event('title','fx',s.start+leadIn,end);
     event('winner','fx',s.start+offset(8.32),end);

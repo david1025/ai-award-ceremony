@@ -8,10 +8,10 @@ export function settings(value){return {auto:value?.auto===true,subtitles:value?
 export function scriptDefaults(segment){
  if(segment.kind==='award'){
   const a=segment.award,story=awardStory(a);
-  const lead={engineering:'同一道优化题，边改边测，六百多轮。',documents:'一叠中文材料，变成还能编辑的表格。'};
+  const lead={engineering:'同一道数据库优化题，边改边测，数百轮。',documents:'一句周五交初稿，能不能变成一格真正能改的截止日期？'};
   return {
    title:lead[story]||a.title,
-   winner:lead[story]?a.winner+'。':'获奖者，'+a.winner+'。',
+   winner:lead[story]?a.winner+'。':'获奖者，'+(a.id==='a09'&&a.winner.includes('Qwen3.6-27B 与 Qwen3.5-35B-A3B')?'千问三点六，二十七 B；千问三点五，三十五 B，A 三 B':a.winner)+'。',
    reason:defaultAwardNarration(a)
   };
  }

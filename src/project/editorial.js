@@ -1,6 +1,7 @@
+import {PRODUCTION_BRIEF,awardEvidence} from './production-brief.js';
 // 2026 year-end editorial draft. Sources checked on 2026-12-11.
 // Each award pairs a screen citation with a separately timed spoken citation.
-export const AWARD_SCRIPTS = [
+export const LEGACY_AWARD_SCRIPTS = [
  // https://www.aboutamazon.com/amazon-ergo
  ['年度开源新面孔奖', 'Amazon Ergo',
   '十二月登场，开放权重，给工程团队多一个能自己部署的选择。',
@@ -65,16 +66,13 @@ export const AWARD_SCRIPTS = [
   '在 Anthropic 公开的一场测试里，Claude 先得找到一份藏得很深的季度财报。报告中的数字和引文，由评分程序逐项对照原始资料。最后交到人手里的，是一份可以沿着出处复查的报告。我们看重的，是它能把复杂任务做到底。']
 ];
 
+export const AWARD_SCRIPTS=PRODUCTION_BRIEF.map(e=>[e.title,e.winner,e.claim,e.narration,e.brand,e.model]);
 export function awardStory(award){
- const story={a04:'engineering',a05:'documents',a14:'tribute',a15:'finale'}[award?.id];
- if(!story)return null;
- const [title,winner,reason]=AWARD_SCRIPTS[Number(award.id.slice(1))-1];
- return award.title===title&&award.winner===winner&&award.reason===reason?story:null;
+ if(!awardEvidence(award))return null;
+ return {a04:'engineering',a05:'documents',a14:'tribute',a15:'finale'}[award.id]||null;
 }
-
-export const SEGMENT_NARRATION = {
- // https://arxiv.org/abs/2605.20695 — human-verified account of the counterexample
- opening: '在平面上摆一些点，最多有多少对，能刚好相距一个单位？这个猜想已经提出近八十年。今年，模型找到了反例，数学家复核了论证。从这个反例开始，我们回看二零二六年，哪些进步值得记住？欢迎来到大模型年度颁奖盛典。',
- intro: '今晚，我们从公开记录里挑出十五个值得记住的时刻。',
- closing: '今晚，有新面孔第一次站上舞台，也有老名字值得再念一遍。从一张表、一段代码，到一道多年无人解开的题，这一年的进步都有具体的样子。谢谢每一位把工作往前推了一步的人。我们二零二七年再见。'
+export const SEGMENT_NARRATION={
+ opening:'一张能接着改的表，一次又一次的测试，还有一段自己带着声音的画面。',
+ intro:'从今年的公开记录里，我们选了十五个值得记住的时刻。',
+ closing:'今年，值得记住的有一张能继续编辑的表，一段带着声音的画面，还有三条走遍所有点的路线。谢谢每一位把这些想法做出来的人。二〇二七年再见。'
 };

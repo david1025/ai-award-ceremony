@@ -2,11 +2,11 @@
 import {OPENING_DURATION,INTRO_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
 import {fitDuration} from './timing.js';
 export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude'];
-import { AWARD_SCRIPTS } from './editorial.js';
+import { AWARD_SCRIPTS, LEGACY_AWARD_SCRIPTS } from './editorial.js';
 
-const awardsCatalog = AWARD_SCRIPTS.map(([title, winner, reason, narration], index) => ({
+const awardsCatalog = AWARD_SCRIPTS.map(([title, winner, reason, narration, brand, model], index) => ({
  id: 'a' + String(index + 1).padStart(2, '0'),
- title, winner, reason, narration, brand: winner,
+ title, winner, reason, narration, brand, model,
  theme: index === 12 ? 'red' : index === 13 ? 'blue' : 'gold',
  duration: index < 12 ? 22 : index < 14 ? 24 : 48
 }));
@@ -17,7 +17,7 @@ export const ARCHIVED_NARRATION={recap:'年度回顾',rules:'评选说明'};
 export function resolveAwardBrand(award){
  if(!award||award.brand==='')return '';
  const winner=String(award.winner||'').trim().toLowerCase();
- return BRANDS.find(b=>b.toLowerCase()===winner)|| (BRANDS.includes(award.brand)?award.brand:'');
+ return BRANDS.find(b=>b.toLowerCase()===winner)||awardsCatalog.find(a=>a.winner.toLowerCase()===winner)?.brand||(BRANDS.includes(award.brand)?award.brand:'');
 }
 export function defaultAwards(){return awardsCatalog.map(({narration,...award})=>award);}
 
@@ -39,7 +39,7 @@ export function validateAwards(data){
   for(const [k,max] of [['title',36],['winner',36],['reason',240]])if(typeof a[k]!=='string'||!a[k].trim()||a[k].length>max)throw Error('奖项字段无效：'+k);
   if(!BRANDS.includes(a.brand)&&a.brand!=='')throw Error('Logo 绑定无效');
   if(!['gold','blue','red','white'].includes(a.theme))throw Error('灯光主题无效');
-  return {...d,title:a.title.trim(),winner:a.winner.trim(),reason:a.reason.trim(),brand:resolveAwardBrand(a),theme:a.theme};
+  return {...d,title:a.title.trim(),winner:a.winner.trim(),reason:a.reason.trim(),brand:resolveAwardBrand(a),theme:a.theme,model:a.winner.trim()===d.winner?d.model:''};
  });
 }
 export function timeline(awards,{auto=false,assets={}}={}){
@@ -78,3 +78,16 @@ export function resolveFrame(segments,t){
 export const clock=t=>Math.floor(t/60).toString().padStart(2,'0')+':'+Math.floor(t%60).toString().padStart(2,'0');
 
 export function refreshAwardReasons(awards){const defaults=defaultAwards();return awards.map(a=>{const d=defaults.find(x=>x.id===a.id&&x.title===a.title&&x.winner===a.winner);return d?{...a,reason:d.reason}:a;});}
+
+// Explicit migration: replace only fields which still match the legacy defaults.
+export function applyProductionBrief(awards){
+ return awards.map(a=>{
+  const d=defaultAwards().find(x=>x.id===a.id),old=LEGACY_AWARD_SCRIPTS[Number(a.id.slice(1))-1];
+  if(!d||!old)return a;
+  const next={...a};
+  for(const [key,index] of [['title',0],['winner',1],['reason',2]])if(a[key]===old[index])next[key]=d[key];
+  if(next.winner===d.winner)next.model=d.model;
+  next.brand=resolveAwardBrand(next);
+  return ['title','winner','reason','brand','model'].some(k=>next[k]!==a[k])?next:a;
+ });
+}

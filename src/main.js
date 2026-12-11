@@ -1,3 +1,5 @@
+import {awardEvidence,evidenceRegister} from './project/production-brief.js';
+import {applyProductionBrief} from './project/project.js';
 import {transitionAt,chapterShot,blendShots,studioLighting,blendLighting,legacyKey,lerp,easeTransition} from './scene/chapter-transition.js';
 import {missingPresetAssignments,productionOverview,exportDiagnostic} from './project/production-prep.js';
 import {interludeMotionTime} from './scene/interlude-motion.js';
@@ -115,11 +117,11 @@ function screen(t,mode,award,theme,logo,look='stage',citationEnd=30,options={}){
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
  const ledTime=mode==='award'||(mode==='opening'&&look==='cinema')?0:mode==='opening'?Math.floor(t*12)/12:0;
- const opening=mode==='opening'&&look==='cinema'?openingState(t):null;
+ const opening=mode==='opening'?openingState(t):null;
  const chapter=opening?.chapter;
- const geometry=chapter?.id==='signal'||chapter?.id==='reason';
+ const geometry=['table','test','sound','exhibits'].includes(chapter?.id);
  const overlayTime=geometry&&opening.alpha>0
-  ?chapter.start+Math.min(1.8,Math.floor((t-chapter.start)*15)/15)
+  ?Math.floor(t*15)/15
   :opening?.graphicTime??(mode==='award'?q:mode==='intro'?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q);
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,citationEnd,options,mode==='closing'?awards:null]);
@@ -272,8 +274,8 @@ function smoothAlpha(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
 function sameBrandNeighbor(segment,shift){
  if(segment?.kind!=='award')return false;
  const i=segments.findIndex(s=>s.id===segment.id);
- const winner=segment.award.winner.trim().toLowerCase();
- return i>=0&&winner===segments[i+shift]?.award?.winner.trim().toLowerCase();
+ const brand=resolveAwardBrand(segment.award);
+ return i>=0&&!!brand&&brand===resolveAwardBrand(segments[i+shift]?.award);
 }
 function matchingAwardTake(award,part){
  const segment={id:award.id,kind:'award',award},id='voice:'+award.id+':'+part;
@@ -325,7 +327,7 @@ function render(t,controlsUpdated=false){
  const story=award&&photo?awardStory(item):null;
  const beats=story==='engineering'?engineeringTiming(item,segment,full):null;
  const finaleCuts=story==='finale'?finaleTiming(item,segment,full):undefined;
- const mechanical=opening&&local<6;
+ const mechanical=opening&&local>=10&&local<16;
  const transition=full?transitionAt(segments,t):null;
  const motionClock=full?t:local;
  const shotFns={cinemaOpeningShot,openingShot,cinemaAwardShot:(local,active)=>cinemaAwardShot(local,citationEndFor(active,full),{
@@ -346,9 +348,9 @@ function render(t,controlsUpdated=false){
  // Explicit per-material environment bypasses global scene intensity; the
  // trophy gets a brighter reflection without boosting the hatch or backdrop.
  for(const m of [gold,trim,brushed]){const map=film?studioEnv.texture:null;if(m.envMap!==map){m.envMap=map;m.needsUpdate=true;}m.envMapIntensity=reflection;}
- hatch.root.visible=opening&&(photo||mechanical);
- if(photo||mechanical)cinemaVenue.update(local,kind,theme,hatch.root.visible,light,motionClock);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
- setTrophyClip(mechanical);trophy.visible=!mechanical||mechanicalState.visible;
+ hatch.root.visible=opening&&local>=10&&(photo||mechanical);
+ if(photo||mechanical)cinemaVenue.update(local,kind,theme,hatch.root.visible,light,motionClock);const mechanicalState=opening?hatch.update(Math.max(0,local-10),trophyHeight):null;
+ setTrophyClip(mechanical);trophy.visible=opening?local>=10&&(!mechanical||mechanicalState.visible):true;
  stars.position.y=.25*Math.sin(motionClock*.35);stars.rotation.z=.015*Math.sin(motionClock*.2);
  trophy.position.y=mechanical?liftY(mechanicalState.lift,trophyHeight):kind==='asset'||photo?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
  controls.enabled=!cinematic&&!recording;if(transition){venue.setTheme(stageTheme(transition.from),stageTheme(transition.to),u);rim.color.set(themeColor(getTheme(transition.from))).lerp(new T.Color(themeColor(getTheme(transition.to))),u);}else{venue.setTheme(theme==='red'?'gold':theme);rim.color.set(themeColor(theme));}
@@ -366,10 +368,10 @@ function render(t,controlsUpdated=false){
  const citationEnd=award&&photo?citationEndFor(segment||{id:selectedId,award:item,start:0,duration:sampleDuration(mode)},full):30;
  const presentation=award?awardPresentation(local,reasonCount(item,photo?'cinema':'stage'),citationEnd,story):null;
  const openingFade=opening?openingState(local):null;
- const introState=photo?openingFade:null;
+ const introState=openingFade;
  const outroState=kind==='closing'?closingState(local):null;
  const interlude=['intro','recap','rules'].includes(kind)?interludeState(kind,local):null;
- const baseOverlayAlpha=mechanical?0:presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
+ const baseOverlayAlpha=presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
  const currentAlpha=cardOpacity(kind,local,segment,full,baseOverlayAlpha);
  // Keep a continuous full-frame fade across the opening/intro boundary.
  const darkness=openingFade?.dark??outroState?.dark??interlude?.dark??0;
@@ -383,7 +385,7 @@ function render(t,controlsUpdated=false){
   renderer.setRenderTarget(null);
  }
  composer.render();
- if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible&&(!opening||local>=6)){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
+ if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible&&(!opening||local>=10)){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
  if(photo&&award){const center=new T.Vector3(0,1.4,0).project(camera);$('stage').dataset.trophyScreenX=String((center.x+1)/2);$('stage').dataset.plaqueFacingError=String(Math.abs(trophy.rotation.y-Math.atan2(camera.position.x,camera.position.z)));}else{delete $('stage').dataset.trophyScreenX;delete $('stage').dataset.plaqueFacingError;}$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
@@ -396,10 +398,10 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.reasonVisible=String(Boolean(presentation?.reasonVisible));
  const logoStatus=award?('当前播放：'+item.winner+' | 品牌：'+(brand||'不使用 Logo')+' | '+(logo?(presentation.phase==='winner'?'Logo 揭晓展示':'Logo 已加载'):(logoBusy?'Logo 正在加载':brand?'未上传或未解码 Logo':'仅文字'))):'';
  if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
- $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=6)?lastCaption:'';
+ $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=10)?lastCaption:'';
  $('stage').dataset.interludeMotion=String(motionTime);$('stage').dataset.trophyYaw=String(trophy.rotation.y);
  $('stage').dataset.cameraPosition=JSON.stringify(camera.position.toArray());$('stage').dataset.chapterBlend=transition?String(u):'';$('stage').dataset.chapterTextLight=String(transition?.textLight??1);$('stage').dataset.keyLight=String(photo?light.key:key.intensity);
- $('stage').dataset.openingChapter=introState?.chapter.id||'';
+ $('stage').dataset.openingChapter=introState?.chapter.id||'';$('stage').dataset.evidence=award&&local>=13&&local<citationEnd&&awardEvidence(item)?item.id:'';
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';
  $('stage').dataset.hatchVisible=String(hatch.root.visible);$('stage').dataset.trophyReflection=String(reflection);
@@ -503,18 +505,17 @@ $('logo').onchange=async e=>{
 };
 $('clear').onclick=async()=>{if(logoBusy||recording||backupBusy||exportBusy)return;const brand=$('logo-brand').value,next={...logoData};delete next[brand];try{saveLogos(next);logoData=next;await loadLogos();notify(brand+' 自定义 Logo 已移除，恢复内置素材。');}catch(e){notify('删除失败：'+e.message);}};
 $('refresh-reasons').onclick=()=>{
- if(recording||backupBusy||exportBusy||audioBusy||!confirm('应用新版年度台本？这会替换开场至闭幕的节目旁白，以及奖名和获奖者与默认名单一致的获奖理由。已有配音请重新生成。'))return;
+ if(recording||backupBusy||exportBusy||audioBusy||!confirm('应用新版年度台本？仅迁移仍与旧默认稿相同的奖项字段；自定义文案与旁白保留。默认开场、闭幕旁白随新版变化，已有配音请检查并重新生成。'))return;
  pauseTransport();$('play').textContent='播放';
- const next=refreshAwardReasons(awards);
+ const next=applyProductionBrief(awards);
  for(const [index,award] of next.entries()){
   const script=narration.scripts[award.id];
-  if(award!==awards[index]&&script)delete script.reason;
+  // Explicitly edited narration is preserved; default scripts update automatically.
  }
- for(const segment of segments){
-  if(segment.kind!=='award')delete narration.scripts[segment.id];
- }
+ // Retain all explicitly saved scripts, including opening and closing.
  awards=next;saveProject();saveNarration();refreshAwardList();refreshEditor();refreshTimeline();render(time);notify('新版台本已应用，请重新生成对应旁白音频。');
 };
+$('export-evidence-register').onclick=()=>downloadText('2026-ai-awards-evidence-register.json',JSON.stringify(evidenceRegister(awards),null,2));
 $('reset-awards').onclick=()=>{if(recording||!confirm('恢复15个默认奖项？已上传的 Logo 将保留。'))return;awards=defaultAwards();selectedId='a15';refreshAwardList();refreshEditor();refreshTimeline();saveProject();render(time);};
 function refreshAudioChoices(){
  const sel=$('audio-slot'),old=sel.value;sel.replaceChildren();
