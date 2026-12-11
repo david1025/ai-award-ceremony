@@ -340,10 +340,10 @@ function render(t,controlsUpdated=false){
  const light=transition?blendLighting(lightFor(transition.from),lightFor(transition.to),u):studioLighting(local,kind,theme,story);
  stage.visible=kind!=='asset'&&!photo&&!mechanical;cinemaVenue.root.visible=photo||mechanical;stars.visible=cinematic&&!photo&&!mechanical;floor.visible=!photo&&!mechanical;
  scene.background=photo||mechanical?cinemaVenue.background:baseBackground;scene.fog=photo||mechanical?null:baseFog;
- scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.76:.65;renderer.toneMappingExposure=photo||mechanical?(opening?revealLighting(local).exposure:.88):.86;
+ scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.76:.65;renderer.toneMappingExposure=photo||mechanical?(opening?revealLighting(Math.max(0,local-10)).exposure:.88):.86;
  key.visible=!photo&&!mechanical;rim.visible=!photo&&!mechanical;fill.visible=!photo&&!mechanical;legacyHemi.visible=!photo&&!mechanical;
- const film=photo||mechanical,reflection=opening&&film?revealLighting(local).reflection:photo?.91:1;
- const surface=opening&&film?revealLighting(local).roughness:photo?.36:.28;
+ const film=photo||mechanical,reflection=opening&&film?revealLighting(Math.max(0,local-10)).reflection:photo?.91:1;
+ const surface=opening&&film?revealLighting(Math.max(0,local-10)).roughness:photo?.36:.28;
  gold.roughness=film?surface:.30;trim.roughness=film?surface-.04:.25;brushed.roughness=film?surface+.07:.38;
  // Explicit per-material environment bypasses global scene intensity; the
  // trophy gets a brighter reflection without boosting the hatch or backdrop.
@@ -363,7 +363,9 @@ function render(t,controlsUpdated=false){
    if(transition){const a=chapterShot(transition.from,photo,segments,shotFns),b=chapterShot(transition.to,photo,segments,shotFns);pose=blendShots(a,b,u);intensity=lerp(legacyKey(transition.from.kind,transition.from.local,a),legacyKey(transition.to.kind,transition.to.local,b),u);}
    camera.position.set(...pose.position);camera.lookAt(...pose.target);trophy.rotation.y=pose.rotation;
    key.intensity=intensity;
-   $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
+   const exhibit=awardEvidence(item),end=award&&photo?citationEndFor(activeSegment,full):30;
+   const shotName=award&&exhibit&&local>=13&&local<end?(item.id==='a15'?((local-13)/Math.max(.1,end-13)<.52?'Opus 4.6 · Claude’s Cycles':'Opus 5.5 · 财报核对'):exhibit.heading+' · 示意'):shot.name;
+   $('shot').textContent=full?segment.label+' / '+shotName:shotName;
  }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
  const citationEnd=award&&photo?citationEndFor(segment||{id:selectedId,award:item,start:0,duration:sampleDuration(mode)},full):30;
  const presentation=award?awardPresentation(local,reasonCount(item,photo?'cinema':'stage'),citationEnd,story):null;

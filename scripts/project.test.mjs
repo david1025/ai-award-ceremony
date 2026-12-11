@@ -162,7 +162,7 @@ test('TTS creates 48 independent clips and schedules award phases without overla
 test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  const segments=timeline(defaultAwards()),assets={music:{duration:5},title:{duration:1},winner:{duration:1},reason:{duration:1},'voice:a15':{duration:60}};
  const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
- assert.equal(p.duration,TOTAL);assert.equal(p.events.filter(e=>e.id==='winner').length,13);assert.equal(p.warnings.length,1);
+ assert.equal(p.duration,TOTAL);assert.equal(p.events.filter(e=>e.id==='winner').length,14);assert.equal(p.warnings.length,1);
  const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
  assert.ok(Math.abs(resolveFrame(segments,cue.start).local-8.32)<.0001);
  assert.equal(p.events.find(e=>e.id==='voice:a15').start,s.start+1);assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);

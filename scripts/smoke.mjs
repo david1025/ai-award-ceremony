@@ -56,7 +56,7 @@ try {
   await saveStage('review/stage-gold.png');
   await page.selectOption('#theme','blue');
   await page.selectOption('#mode','opening');
-  for(const [t,label] of [[3,'舞台启幕'],[10,'荣耀登场'],[18,'方尖碑特写'],[21.5,'盛典主标题']]){
+  for(const [t,label] of [[3,'中文会议记录 → 表格'],[5,'修改 → 测试 → 瓶颈'],[8.5,'原生声画生成'],[13,'三件展品'],[19,'盛典主标题']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
     await saveStage('review/opening-'+t+'.png');
@@ -98,9 +98,10 @@ try {
   }
   await page.selectOption('#award-select','a15');
   await page.selectOption('#mode','full');
-  for(const [local,name] of [[14.6,'找到财报'],[18.7,'核对数字与引文'],[22,'交付报告'],[28.6,'压轴奖杯']]){
+  for(const [local,name] of [[14.6,'Opus 4.6 · Claude’s Cycles'],[18.7,'Opus 4.6 · Claude’s Cycles'],[22,'Opus 5.5 · 财报核对'],[28.6,'压轴奖杯']]){
    await page.evaluate(t=>window.renderFrame(t),start('a15')+baseOffset(48,local));
    assert.ok((await page.locator('#shot').innerText()).endsWith(name));
+   if(local<24.5)assert.equal(await page.locator('#stage').getAttribute('data-evidence'),'a15');
    await saveStage('review/cinema-finale-'+local+'.png');
   }
   await page.selectOption('#look','stage');
@@ -173,7 +174,7 @@ try {
    await page.selectOption('#look',look);
    for(const s of segments.filter(x=>x.kind==='award')){
     await page.evaluate(t=>window.renderFrame(t),s.start+baseOffset(s.baseDuration,18));
-    if(s.id!=='a15')assert.equal(await page.locator('#stage').getAttribute('data-evidence'),s.id);
+    if(s.id!=='a15')assert.equal(await page.locator('#stage').getAttribute('data-evidence'),s.id); // a15 is intentionally customized earlier
     await saveStage('review/evidence-'+look+'-'+s.id+'.png');
    }
   }

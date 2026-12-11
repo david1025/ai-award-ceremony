@@ -1,8 +1,9 @@
 // Shared deterministic transition policy for preview, seek, and offline encoding.
-// Opening -> intro retains its intentional fade through black.
+// The 22-second opening hands off to the 4-second introduction.
 import {resolveFrame} from '../project/project.js';
 import {interludeMotionTime} from './interlude-motion.js';
 import {revealLighting} from './reveal-motion.js';
+import {openingState,OPENING_DURATION} from './opening-sequence.js';
 import {WINNER_CUE} from '../project/timing.js';
 export const easeTransition=x=>{x=Math.max(0,Math.min(1,x));return x*x*x*(x*(x*6-15)+10);};
 export const lerp=(a,b,u)=>a+(b-a)*u;
@@ -20,7 +21,7 @@ export function transitionAt(segments,t){
 }
 export function chapterShot(segment,photo,segments,shots){
  const {kind,local}=segment;
- if(kind==='opening')return photo||local<6?shots.cinemaOpeningShot(local):shots.openingShot(local);
+ if(kind==='opening')return photo||(local>=10&&local<16)?shots.cinemaOpeningShot(local):{...shots.openingShot(local*30/OPENING_DURATION),name:openingState(local).chapter.name};
  if(kind==='award')return photo?shots.cinemaAwardShot(local,segment):shots.awardShot(local);
  if(kind==='closing'&&photo)return shots.cinemaClosingShot(local);
  return {position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:interludeMotionTime(segments,segment)*.04,name:segment.label};
@@ -32,7 +33,7 @@ export function studioLighting(t,kind,theme,story=null){
  const rise=story==='engineering'?.23:.55;
  const sweep=kind==='award'&&!tribute?easeTransition((t-WINNER_CUE)/rise)*(1-easeTransition((t-WINNER_CUE-rise)/1.1)):0;
  const focus=kind==='opening'?Math.max(0,Math.min(1,(t-15)/2))*Math.max(0,Math.min(1,(25-t)/2)):kind==='closing'?.65:0;
- const opening=kind==='opening'?revealLighting(t):null;
+ const opening=kind==='opening'?revealLighting(Math.max(0,t-10)):null;
  return {key:opening?.key??(tribute?58+8*reveal:80+12*reveal),rim:opening?.rim??20+8*reveal+9*focus+42*sweep,fill:opening?.fill??.74+.16*focus-.19*reveal,
  keyPosition:opening?[-2.4,5.2,4.8]:kind==='award'?[-3.0,5.4,4.5]:[-1,7,3.5],keyTarget:opening?[0,1.65,0]:kind==='award'?[0,1.45,0]:[0,1.2,0],
  rimPosition:[2.8-1.05*sweep,4+.45*sweep,-2.6+1.8*sweep],
