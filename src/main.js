@@ -20,7 +20,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
 import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
-import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
+import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages, CINEMA_REASON_LAYOUT, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
 import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwardBrand } from './project/project.js';
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
@@ -64,8 +64,16 @@ const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:
 const screenCanvas=document.createElement('canvas');screenCanvas.width=3200;screenCanvas.height=1280;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const project=readProject();
 let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',selectedId='a15',activeSegment='',logoBusy=false;
-let cachedReason='',cachedReasonCount=1;
-function reasonCount(award){if(award.reason!==cachedReason){cachedReason=award.reason;cachedReasonCount=reasonPages(overlayCtx,award.reason).length;}return cachedReasonCount;}
+let cachedReasonKey='',cachedReasonCount=1;
+function reasonCount(award,look='stage'){
+ const key=look+'|'+award.reason;
+ if(key!==cachedReasonKey){
+  cachedReasonKey=key;
+  const layout=look==='cinema'?CINEMA_REASON_LAYOUT:null;
+  cachedReasonCount=layout?reasonPages(overlayCtx,award.reason,layout.maxWidth,layout.fontSize,layout.maxRows).length:reasonPages(overlayCtx,award.reason).length;
+ }
+ return cachedReasonCount;
+}
 const currentAward=()=>awards.find(a=>a.id===selectedId)||awards[0];
 function notify(message){$('project-status').textContent=message;}
 if(project.warning)notify(project.warning);
@@ -80,16 +88,16 @@ const openingFX=createOpeningFX();
 const blackoutScene=new T.Scene(),blackoutMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 blackoutScene.add(new T.Mesh(new T.PlaneGeometry(2,2),blackoutMaterial));
 function getAward(){return currentAward();}
-function screen(t,mode,award,theme,logo,look='stage'){
+function screen(t,mode,award,theme,logo,look='stage',citationEnd=30){
  // High-resolution textures are uploaded only when their content changes.
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
  const ledTime=mode==='award'||(mode==='opening'&&look==='cinema')?0:mode==='opening'?Math.floor(t*12)/12:0;
  const overlayTime=mode==='opening'&&look==='cinema'?openingState(t).graphicTime:mode==='award'?q:['intro','rules','recap'].includes(mode)?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q;
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
- const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,mode==='closing'?awards:null]);
+ const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,citationEnd,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
- if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);const layout=drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look);$('stage').dataset.winnerLayout=layout?JSON.stringify(layout):'';overlayTex.needsUpdate=true;}
+ if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);const layout=drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look,citationEnd);$('stage').dataset.winnerLayout=layout?JSON.stringify(layout):'';overlayTex.needsUpdate=true;}
 }
 screen(0,'stage',getAward(),'gold',null);
 const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);venue.setTheme($('theme').value);
@@ -200,6 +208,29 @@ resetCamera();
 const sampleDuration=(mode=$('mode').value)=>{const base=mode==='opening'?OPENING_DURATION:30;if(!narration.settings.auto||!['opening','award'].includes(mode))return base;return fitDuration(base,mode,mode==='opening'?'opening':selectedId,audio.assets,t=>t,0);};
 const duration=()=> $('mode').value==='full'?segments.at(-1).end:sampleDuration();
 function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardId:selectedId,assets:audio.assets,sampleDuration:sampleDuration(),offsets:audio.mix.offsets});}
+const DEFAULT_CITATION_END=24.5;
+function citationEndFor(segment,fullMode=$('mode').value==='full'){
+ const id=segment?.id||selectedId,assets=audio.assets;
+ const duration=fullMode?segment.duration:sampleDuration('award');
+ const split=voiceSlots({id,kind:'award'}).some(slot=>Number(assets[slot]?.duration)>0);
+ let speechEnd;
+ if(split){
+  const length=Number(assets['voice:'+id+':reason']?.duration)||0;
+  if(!length)return DEFAULT_CITATION_END;
+  const start=fullMode?stageOffset(segments,segment,14.1):14.1*duration/30;
+  speechEnd=Math.min(duration,start+length);
+ }else{
+  const length=Number(assets['voice:'+id]?.duration)||0;
+  if(!length)return DEFAULT_CITATION_END;
+  const leadIn=fullMode&&segment?.start>0?1:0;
+  speechEnd=Math.min(duration,leadIn+length);
+ }
+ const spokenEndLocal=fullMode
+  ?speechEnd>=duration-.001?30:resolveFrame(segments,segment.start+speechEnd).local
+  :speechEnd*30/duration;
+ // Keep a short breath after the final spoken word before the card fades out.
+ return Math.min(30,Math.max(14.5,spokenEndLocal+.65));
+}
 function pauseTransport(){playing=false;audio.stop();}
 function playTransport(){playing=true;last=performance.now();try{audio.start(audioPlan(),time,()=>time).catch(e=>audioStatus('音频播放失败：'+e.message));}catch(e){audioStatus('音频播放失败：'+e.message);}}
 function audioStatus(message){$('audio-status').textContent=message;}
@@ -227,7 +258,7 @@ function render(t,controlsUpdated=false){
  const mechanical=opening&&local<6;
  const transition=full?transitionAt(segments,t):null;
  const motionClock=full?t:local;
- const shotFns={cinemaOpeningShot,openingShot,cinemaAwardShot,awardShot,cinemaClosingShot};
+ const shotFns={cinemaOpeningShot,openingShot,cinemaAwardShot:(local,active)=>cinemaAwardShot(local,citationEndFor(active,full)),awardShot,cinemaClosingShot};
  const getTheme=s=>s.award?.theme||'gold',stageTheme=s=>getTheme(s)==='red'?'gold':getTheme(s);
  const themeColor=x=>x==='blue'?0x286aff:x==='white'?0xffffff:x==='red'?0xa84454:0xffb54a;
  const u=transition?.weight??0;
@@ -251,14 +282,16 @@ function render(t,controlsUpdated=false){
  venue.update(motionClock,opening,local);
  venue.setScreenLight(transition?.textLight??1);if(plaqueSurface)plaqueSurface.color.setScalar(transition?.textLight??1);
  if(cinematic){
-   const shot=chapterShot(segment||{kind,local,label:'',elapsed:local},photo,segments,shotFns);
+   const activeSegment=segment||{id:selectedId,kind,local,label:'',elapsed:local,start:0,duration:sampleDuration(mode),award:item};
+   const shot=chapterShot(activeSegment,photo,segments,shotFns);
    let pose=shot;let intensity=legacyKey(kind,local,shot);
    if(transition){const a=chapterShot(transition.from,photo,segments,shotFns),b=chapterShot(transition.to,photo,segments,shotFns);pose=blendShots(a,b,u);intensity=lerp(legacyKey(transition.from.kind,transition.from.local,a),legacyKey(transition.to.kind,transition.to.local,b),u);}
    camera.position.set(...pose.position);camera.lookAt(...pose.target);trophy.rotation.y=pose.rotation;
    key.intensity=intensity;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
- const presentation=award?awardPresentation(local,reasonCount(item)):null;
+ const citationEnd=award&&photo?citationEndFor(segment||{id:selectedId,start:0,duration:sampleDuration(mode)},full):30;
+ const presentation=award?awardPresentation(local,reasonCount(item,photo?'cinema':'stage'),citationEnd):null;
  const openingFade=opening?openingState(local):null;
  const introState=photo?openingFade:null;
  const outroState=kind==='closing'?closingState(local):null;
@@ -271,7 +304,7 @@ function render(t,controlsUpdated=false){
  overlayMaterial.opacity=currentAlpha;
  overlayPlane.position.y=-.018*(1-currentAlpha);
  overlayPlane.scale.setScalar(.992+.008*currentAlpha);
- updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
+ updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage',citationEnd);composer.render();
  if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible&&(!opening||local>=6)){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
