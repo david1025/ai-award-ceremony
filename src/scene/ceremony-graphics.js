@@ -22,8 +22,12 @@ export function awardPresentation(t,count=1){
  const span=phase==='reason'?17/count:phase==='title'?7:6;
  const start=phase==='title'?0:phase==='winner'?7:13+span*index;
  const end=start+span;
- const gap=phase==='title'?0:Math.min(1.1,span*.22);
- const alpha=cardAlpha(t,start,end,gap,.8,.9);
+ // Keep the intentional reveal pause, but make the name land quickly and
+ // let the citation take over without a second empty beat.
+ const gap=phase==='title'?0:phase==='winner'?Math.min(1.1,span*.22):0;
+ const fadeIn=phase==='winner'?.22:phase==='reason'?.42:.65;
+ const fadeOut=phase==='winner'?.24:.72;
+ const alpha=cardAlpha(t,start,end,gap,fadeIn,fadeOut);
  return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
 }
 export function reasonPages(c,value){
@@ -231,6 +235,8 @@ function laurel(c,x,y,side,scale=1){
 }
 function cinematicCard(c,t,award,logo){
  const phase=awardPhase(t);
+ const clamp01=x=>Math.max(0,Math.min(1,x));
+ const easeOut=x=>{x=clamp01(x);return 1-Math.pow(1-x,3);};
  if(phase==='title'){
   const gr=c.createLinearGradient(0,0,960,0);gr.addColorStop(0,'rgba(10,7,5,.84)');gr.addColorStop(.58,'rgba(10,7,5,.60)');gr.addColorStop(1,'rgba(10,7,5,.06)');c.fillStyle=gr;c.fillRect(0,0,960,540);
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,144,780,21,'#e8c58a','500');
@@ -243,22 +249,41 @@ function cinematicCard(c,t,award,logo){
   const x=260;
   text(c,'获奖者  /  AWARD WINNER',x,105,430,23,'#e6c28a','500');
   c.fillStyle='#d0a568';c.fillRect(77,126,366,1);
-  // Preserve original transparent artwork. A plain white contrast surface is
-  // reserved for intrinsically dark marks, never applied to light/color marks.
-  if(needsLogoBackdrop(logo)){c.save();c.fillStyle='#fff';c.fillRect(168,150,184,124);c.restore();}
-  const hasLogo=logoFit(c,logo,180,160,160,104);
-  const layout=drawWinnerName(c,award.winner,hasLogo,'cinema');
-  laurel(c,55,layout.laurelY,1,.42);laurel(c,465,layout.laurelY,-1,.42);
-  c.fillStyle='#d0a568';c.fillRect(195,hasLogo?393:346,130,2);
+  // The winner's name gets the impact beat. The logo and laurels follow it,
+  // so the brightest asset can never steal the first-read moment.
+  const hasLogo=Boolean(logo&&(logo.naturalWidth||logo.width));
+  const reveal=clamp01((t-8.1)/.20);
+  const logoAlpha=easeOut((t-8.34)/.28);
+  const bump=1+.035*Math.sin(Math.PI*clamp01((t-8.1)/.34))*(1-clamp01((t-8.1)/.34));
+  const layout=winnerLayout(c,award.winner,hasLogo,'cinema');
+  c.save();c.translate(layout.x,layout.baseline);c.scale(bump,bump);c.translate(-layout.x,-layout.baseline);
+  c.globalAlpha=reveal;drawWinnerName(c,award.winner,hasLogo,'cinema');c.restore();
+  if(logoAlpha>0&&hasLogo){
+   c.save();c.globalAlpha=logoAlpha;
+   if(needsLogoBackdrop(logo)){c.fillStyle='#fff';c.fillRect(168,150,184,124);}
+   logoFit(c,logo,180,160,160,104);
+   laurel(c,55,layout.laurelY,1,.42);laurel(c,465,layout.laurelY,-1,.42);
+   c.fillStyle='#d0a568';c.fillRect(195,hasLogo?393:346,130,2);
+   c.restore();
+  }
   return layout;
  }else{
   const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length);
-  const gr=c.createLinearGradient(0,0,960,0);gr.addColorStop(0,'rgba(10,7,5,.94)');gr.addColorStop(.52,'rgba(15,10,6,.88)');gr.addColorStop(1,'rgba(10,7,5,.79)');c.fillStyle=gr;c.fillRect(0,0,960,540);
-  text(c,'获奖理由  /  CITATION',480,101,850,26,'#e8c58a','600');
-  c.fillStyle='#cba36b';c.fillRect(420,122,120,1);
-  const lines=pages[index],y=282-(lines.length-1)*21;
-  lines.forEach((line,i)=>text(c,line,480,y+i*42,780,29,'#fff0d9','500'));
-  if(pages.length>1)text(c,(index+1)+' / '+pages.length,480,466,830,18,'#e8c58a','500');
+  // The right-hand trophy remains untouched. Only the left reading column
+  // receives a restrained vignette; no full-frame dimming during the handoff.
+  const gr=c.createLinearGradient(0,0,720,0);
+  gr.addColorStop(0,'rgba(10,7,5,.91)');gr.addColorStop(.58,'rgba(10,7,5,.70)');gr.addColorStop(1,'rgba(10,7,5,0)');
+  c.fillStyle=gr;c.fillRect(0,0,720,540);
+  const incoming=easeOut((t-12.55)/.58);
+  c.save();c.globalAlpha=incoming;
+  text(c,'获奖者  /  '+award.winner,310,76,570,21,'#d7b681','500');
+  c.fillStyle='rgba(208,165,104,.72)';c.fillRect(86,98,448,1);
+  text(c,'获奖理由  /  CITATION',310,158,590,25,'#e8c58a','600');
+  c.fillStyle='#cba36b';c.fillRect(275,178,70,1);
+  const lines=pages[index],y=294-(lines.length-1)*21;
+  lines.forEach((line,i)=>text(c,line,310,y+i*42,650,27,'#fff0d9','500'));
+  if(pages.length>1)text(c,(index+1)+' / '+pages.length,310,470,600,17,'#e8c58a','500');
+  c.restore();
  }
 }
 
