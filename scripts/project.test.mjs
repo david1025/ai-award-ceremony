@@ -97,9 +97,10 @@ test('three exclusive award phases, long citation pages and cache consistency',(
 });
 
 test('canonical brand repairs persisted mismatch without overriding explicit text-only',()=>{
- const a=defaultAwards();a[14].brand='DeepSeek';
- assert.equal(resolveAwardBrand(a[14]),'Claude');assert.equal(validateAwards(a)[14].brand,'Claude');
- assert.equal(resolveAwardBrand({...a[14],brand:''}),'');
+ const a=defaultAwards(),claude=a.find(x=>x.id==='a15');
+ assert.equal(claude.winner,'Claude');claude.brand='DeepSeek';
+ assert.equal(resolveAwardBrand(claude),'Claude');assert.equal(validateAwards(a).find(x=>x.id==='a15').brand,'Claude');
+ assert.equal(resolveAwardBrand({...claude,brand:''}),'');
  assert.equal(resolveAwardBrand({winner:'Custom model',brand:'Qwen'}),'Qwen');
 });
 test('award reveal lands quickly and citation takes over without a second blank beat',()=>{
