@@ -18,7 +18,7 @@ import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwa
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
 import { CeremonyAudio } from './project/audio.js';
-import { PRESETS, DEFAULT_PRESETS, presetUrl, fetchPreset } from './project/ceremony-presets.js';
+import { PRESETS, DEFAULT_PRESETS, SCENE_PRESETS, presetUrl, fetchPreset } from './project/ceremony-presets.js';
 import {PARTS,voiceSlots,ttsTasks,localStudio,ttsStatus,synthesize} from './project/tts.js';
 import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
 import { readNarration, writeNarration, scriptFor, makeCues, captionPresentation, toSrt } from './project/narration.js';
@@ -377,7 +377,7 @@ function refreshAudioInfo(){
  $('audio-mute').checked=audio.mix.muted;
 }
 function audioControls(){
- for(const id of ['audio-file','audio-slot','audio-remove','ceremony-preset','ceremony-apply','ceremony-default'])$(id).disabled=audioBusy||recording;
+ for(const id of ['audio-file','audio-slot','audio-remove','ceremony-preset','ceremony-apply','ceremony-default','ceremony-scenes'])$(id).disabled=audioBusy||recording;
 }
 $('audio-slot').onchange=refreshAudioInfo;
 const ceremonyBase=import.meta.env.BASE_URL;
@@ -388,14 +388,14 @@ $('ceremony-credits').href=ceremonyBase+'audio/ceremony/index.html';
 $('ceremony-preview').onloadedmetadata=()=>{const p=$('ceremony-preview');if($('ceremony-preset').value==='five-armies.ogg'&&p.duration>25)p.currentTime=20;};
 $('ceremony-preset').onchange=refreshCeremonyPreview;
 refreshCeremonyPreview();
-async function applyCeremonyPresets(files){
+async function applyCeremonyPresets(files,assignments=null){
  if(audioBusy||recording||backupBusy||exportBusy)return;
- const slots=files.map(file=>PRESETS[file].slot);
+ const slots=assignments?assignments.map(x=>x[0]):files.map(file=>PRESETS[file].slot);
  if(slots.some(id=>audio.assets[id])&&!confirm('替换所选背景音乐或音效？旁白和其他素材保持不变。'))return;
  pauseTransport();$('play').textContent='播放';$('ceremony-preview').pause();
  audioBusy=true;audioControls();
  try{
-  const records=await Promise.all(files.map(file=>fetchPreset(ceremonyBase,file)));
+  const unique=[...new Set(files)],loaded=await Promise.all(unique.map(file=>fetchPreset(ceremonyBase,file)));const records=files.map((file,i)=>({...loaded[unique.indexOf(file)],id:slots[i]}));
   const existing=await audio.records();
   const next=existing.filter(r=>!slots.includes(r.id)).concat(records);
   const prepared=await audio.prepareRecords(next);
@@ -407,6 +407,7 @@ async function applyCeremonyPresets(files){
 }
 $('ceremony-apply').onclick=()=>applyCeremonyPresets([$('ceremony-preset').value]);
 $('ceremony-default').onclick=()=>applyCeremonyPresets(DEFAULT_PRESETS);
+$('ceremony-scenes').onclick=()=>applyCeremonyPresets(SCENE_PRESETS.map(x=>x[1]),SCENE_PRESETS);
 $('audio-file').onchange=async e=>{
  const f=e.target.files[0],id=$('audio-slot').value;if(!f||audioBusy||recording)return;
  pauseTransport();$('play').textContent='播放';audioBusy=true;audioControls();

@@ -1,7 +1,7 @@
 import {resolveFrame} from './project.js';
 import {voiceSlots} from './tts.js';
 import {voiceWindows} from './timing.js';
-export const TRACKS={music:'背景音乐',title:'奖项登场音效',winner:'获奖揭晓音效',reason:'理由登场音效'};
+export const TRACKS={music:'通用背景音乐（备用）','music:opening':'片头配乐','music:intro':'开幕配乐','music:recap':'年度回顾与规则配乐','music:award':'普通奖项配乐','music:finale':'压轴奖项配乐','music:closing':'谢幕配乐',title:'奖项登场音效',winner:'获奖揭晓音效',reason:'理由登场音效'};
 export const DEFAULT_MIX={music:.24,voice:.90,fx:.45,muted:false};
 export function validateMix(value){
  const out={...DEFAULT_MIX};
@@ -21,7 +21,22 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
  const list=mode==='full'?segments:mode==='opening'?[{id:'opening',kind:'opening',start:0,duration:sampleDuration}]:[{id:awardId,kind:'award',start:0,duration:sampleDuration}];
  const duration=mode==='full'?segments.at(-1).end:sampleDuration,events=[],warnings=[];
  const length=id=>Number(assets[id]?.duration)||0;
- if(length('music')>0){const skip=assets.music?.name==='five-armies.ogg'&&length('music')>25?20:0;events.push({id:'music',track:'music',start:0,end:duration,loop:true,...(skip?{sourceStart:skip}:{})});}
+ // Group consecutive scenes using the same track so music never restarts at each award.
+ const groups=[];
+ for(const s of list){
+  const scene=s.kind==='award'?(s.id==='a15'?'finale':'award'):s.kind==='rules'?'recap':s.kind;
+  const specific='music:'+scene,id=length(specific)>0?specific:length('music')>0?'music':null;
+  const last=groups.at(-1),end=s.start+s.duration;
+  if(last&&last.id===id&&last.end===s.start)last.end=end;
+  else groups.push({id,start:s.start,end});
+ }
+ for(let i=0;i<groups.length;i++){
+  const g=groups[i];if(!g.id)continue;
+  const before=groups[i-1],after=groups[i+1],overlap=before?.id?Math.min(1.2,(g.end-g.start)/3,(before.end-before.start)/3):0;
+  const outgoing=after?.id?Math.min(1.2,(g.end-g.start)/3,(after.end-after.start)/3):0;
+  const skip=assets[g.id]?.name==='five-armies.ogg'&&length(g.id)>25?20:0;
+  events.push({id:g.id,track:'music',start:g.start-overlap,end:g.end,loop:true,fadeIn:overlap||.8,fadeOut:outgoing||1.8,...(skip?{sourceStart:skip}:{})});
+ }
  function event(id,track,start,limit){
   const len=length(id);if(len<=0)return;
   const end=Math.min(start+len,limit);
@@ -45,6 +60,6 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
   }
  }
  // Shared deterministic envelope metadata for preview and export.
- for(const e of events){if(e.track==='music'){e.fadeIn=.8;e.fadeOut=1.8;}if(e.track==='fx'){e.fadeIn=.02;e.fadeOut=.18;}}
+ for(const e of events){if(e.track==='music'){e.fadeIn??=.8;e.fadeOut??=1.8;}if(e.track==='fx'){e.fadeIn=.02;e.fadeOut=.18;}}
  return {duration,events,warnings};
 }

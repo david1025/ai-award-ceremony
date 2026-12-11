@@ -17,3 +17,6 @@ export async function fetchPreset(base,file,fetcher=fetch){
  if(!blob.size||blob.size>50*1024*1024)throw Error('内置音频大小无效：'+file);
  return {id:PRESETS[file].slot,name:file,blob};
 }
+
+// Reuse licensed bundled recordings; no new external media or TTS costs.
+export const SCENE_PRESETS=Object.freeze([['music:opening','space-ambient.ogg'],['music:intro','five-armies.ogg'],['music:recap','space-ambient.ogg'],['music:award','space-ambient.ogg'],['music:finale','five-armies.ogg'],['music:closing','space-ambient.ogg'],['winner','ceremony-reveal.wav']]);
