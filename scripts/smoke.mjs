@@ -75,10 +75,10 @@ try {
   await page.click('#jump-award');
   assert.equal(await page.locator('#stage').getAttribute('data-segment'),'a08');
   assert.equal(await page.locator('#stage').getAttribute('data-logo-ready'),'true');
-  await page.evaluate(()=>window.renderFrame(265));
+  await page.evaluate(()=>window.renderFrame(270));
   assert.equal(await page.locator('#stage').getAttribute('data-award-id'),'a09');
   assert.equal(await page.locator('#stage').getAttribute('data-logo-ready'),'true');
-  for(const [t,id] of [[1,'opening'],[31,'intro'],[56,'recap'],[76,'rules'],[86,'a01'],[398,'a15'],[446,'closing'],[480,'closing']]){
+  for(const [t,id] of [[1,'opening'],[38,'intro'],[63,'recap'],[83,'rules'],[93,'a01'],[405,'a15'],[453,'closing'],[480,'closing']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-segment'),id);
   }
