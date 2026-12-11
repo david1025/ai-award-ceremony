@@ -14,7 +14,7 @@ try {
   await mkdir('review',{recursive:true});
   assert.equal(await page.locator('#look').inputValue(),'cinema');
   assert.equal(await page.locator('#app-version').innerText(),'V0.2.14');
-  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.13');
+  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.14');
   await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
