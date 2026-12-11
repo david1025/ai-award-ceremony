@@ -1,4 +1,5 @@
 // Editable narration and estimated subtitle cues. No external TTS or speech recognition.
+import {voiceWindows} from './timing.js';
 export const NARRATION_KEY='ai-awards-narration-v1';
 export const DEFAULT_SETTINGS={auto:false,subtitles:false};
 export function settings(value){return {auto:value?.auto===true,subtitles:value?.subtitles===true};}
@@ -30,15 +31,11 @@ export function splitCaption(text,max=32){
  }
  if(line)out.push(line);return out;
 }
-export function makeCues(segment,script,offsetFor){
- const leadIn=segment.start>0?1:0;
- const sections=segment.kind==='award'?[
-  [leadIn,offsetFor(6.1),script.title],
-  [offsetFor(8.1),offsetFor(12.1),script.winner],
-  [offsetFor(14.1),offsetFor(29.2),script.reason]
- ]:[[leadIn,segment.duration,script.text]];
+export function makeCues(segment,script,offsetFor,assets={}){
+ const sections=voiceWindows(segment,offsetFor,assets).map(w=>[w.start,w.end,script[w.part]]);
  const cues=[];
  for(const [a,b,text] of sections){
+  if(b<=a)continue;
   const chunks=splitCaption(text||''),weight=chunks.reduce((s,x)=>s+x.length,0);let t=a;
   for(const chunk of chunks){const end=t+(b-a)*chunk.length/weight;cues.push({start:segment.start+t,end:segment.start+end,text:chunk});t=end;}
  }

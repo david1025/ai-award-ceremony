@@ -1,5 +1,6 @@
 import {resolveFrame} from './project.js';
 import {voiceSlots} from './tts.js';
+import {voiceWindows} from './timing.js';
 export const TRACKS={music:'背景音乐',title:'奖项登场音效',winner:'获奖揭晓音效',reason:'理由登场音效'};
 export const DEFAULT_MIX={music:.24,voice:.90,fx:.45,muted:false};
 export function validateMix(value){
@@ -30,12 +31,12 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
  for(const s of list){
   const end=s.start+s.duration,leadIn=mode==='full'&&s.start>0?1:0;
   const split=voiceSlots(s),hasSplit=split.some(id=>length(id)>0);
-  const offset=local=>mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30;
+  const offset=local=>s.kind==='opening'?local*s.duration/37:mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30;
   if(hasSplit){
    // Split voice clips take priority over legacy full-segment narration.
    const points=[s.start+leadIn,s.start+offset(8.1),s.start+offset(14.1),end];
    for(let i=0;i<split.length;i++)event(split[i],'voice',points[i],Math.min(points[i+1],end));
-  }else event('voice:'+s.id,'voice',s.start+leadIn,end);
+  }else event('voice:'+s.id,'voice',s.start+(s.kind==='opening'?offset(6):leadIn),end);
   if(s.kind==='award'){
    for(const [id,local] of [['title',0],['winner',8.1],['reason',14.1]]){
     const offset=(mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30)+(id==='title'?leadIn:0);
@@ -43,5 +44,7 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
    }
   }
  }
+ // Shared deterministic envelope metadata for preview and export.
+ for(const e of events){if(e.track==='music'){e.fadeIn=.8;e.fadeOut=1.8;}if(e.track==='fx'){e.fadeIn=.02;e.fadeOut=.18;}}
  return {duration,events,warnings};
 }

@@ -1,3 +1,4 @@
+import {fitDuration} from './project/timing.js';
 import {logoUrl} from './project/bundled-logos.js';
 import {refreshAwardReasons} from './project/project.js';
 import {configureTtsKey} from './project/tts.js';
@@ -184,7 +185,7 @@ const audio=new CeremonyAudio();let audioBusy=false,backupBusy=false,exportBusy=
 let narration=readNarration(segments),captionCues=[],sampleCues=[],lastCaption='',lastCaptionKey='',captionVisible=false;
 function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=$('look').value==='cinema'?CINEMA_VIEWS.wide:STAGE_VIEWS.wide;camera.position.set(...v.position);controls.target.set(...v.target);controls.update();return;}const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
 resetCamera();
-const sampleDuration=(mode=$('mode').value)=>mode==='opening'?(narration.settings.auto?Math.max(OPENING_DURATION,Math.ceil((audio.assets['voice:opening']?.duration||0)+1)):OPENING_DURATION):narration.settings.auto&&mode==='award'?Math.max(30,Math.ceil((audio.assets['voice:'+selectedId]?.duration||0)+1)):30;
+const sampleDuration=(mode=$('mode').value)=>{const base=mode==='opening'?OPENING_DURATION:30;if(!narration.settings.auto||!['opening','award'].includes(mode))return base;return fitDuration(base,mode,mode==='opening'?'opening':selectedId,audio.assets,t=>t,0);};
 const duration=()=> $('mode').value==='full'?segments.at(-1).end:sampleDuration();
 function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardId:selectedId,assets:audio.assets,sampleDuration:sampleDuration()});}
 function pauseTransport(){playing=false;audio.stop();}
@@ -447,9 +448,9 @@ function renderCaption(cues,t){
  captionTex.needsUpdate=true;
 }
 function refreshCues(){
- captionCues=segments.flatMap(s=>makeCues(s,scriptFor(s,narration.scripts),local=>stageOffset(segments,s,local)));
+ captionCues=segments.flatMap(s=>makeCues(s,scriptFor(s,narration.scripts),local=>s.kind==='opening'?local*s.duration/OPENING_DURATION:stageOffset(segments,s,local),audio.assets));
  const mode=$('mode').value,s=segments.find(s=>s.id===(mode==='opening'?'opening':selectedId));
- sampleCues=s?makeCues({...s,start:0,duration:sampleDuration(mode)},scriptFor(s,narration.scripts),local=>local*sampleDuration(mode)/30):[];
+ sampleCues=s?makeCues({...s,start:0,duration:sampleDuration(mode)},scriptFor(s,narration.scripts),local=>local*sampleDuration(mode)/(mode==='opening'?OPENING_DURATION:30),audio.assets):[];
 }
 function refreshNarrationChoices(){
  const sel=$('narration-segment'),old=sel.value;sel.replaceChildren();

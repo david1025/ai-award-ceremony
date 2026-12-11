@@ -1,5 +1,6 @@
 // Editable editorial draft, not an authoritative ranking.
 import {OPENING_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
+import {fitDuration} from './timing.js';
 export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude'];
 const seeds=[
  ['年度开源新面孔奖','Amazon Ergo',"从云服务走向开放权重，为开发者带来新的模型选择。速度、成本与开放性，让这位新面孔值得期待。"],
@@ -44,8 +45,7 @@ export function validateAwards(data){
 export function timeline(awards,{auto=false,assets={}}={}){
  let time=0;const segments=[];
  const add=(id,kind,label,baseDuration,award=null)=>{
-  const voice=Number(assets['voice:'+id]?.duration)||0;
-  const duration=auto?Math.max(baseDuration,Math.ceil(voice+1)):baseDuration;
+  const duration=auto?fitDuration(baseDuration,kind,id,assets,local=>baseOffset(baseDuration,local),kind==='opening'?0:1):baseDuration;
   segments.push({id,kind,label,start:time,end:time+duration,duration,baseDuration,award});time+=duration;
  };
  add('opening','opening','电影开场',OPENING_DURATION);
@@ -62,6 +62,10 @@ function finaleTime(t){
  const first=t<20,a=first?0:20,b=first?20:48,y0=first?0:17,y1=first?17:30;
  const m0=first?.85:.60,m1=first?.60:13/28,h=b-a,v=(t-a)/h;
  return (2*v*v*v-3*v*v+1)*y0+(v*v*v-2*v*v+v)*h*m0+(-2*v*v*v+3*v*v)*y1+(v*v*v-v*v)*h*m1;
+}
+export function baseOffset(base,local){
+ if(base!==48)return local*base/30;
+ let lo=0,hi=base;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(finaleTime(m)<local)lo=m;else hi=m;}return (lo+hi)/2;
 }
 export function resolveFrame(segments,t){
  const value=Math.max(0,Math.min(segments.at(-1).end,Number.isFinite(t)?t:0));

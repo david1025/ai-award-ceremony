@@ -142,7 +142,7 @@ test('subtitles never overlap: fade out, short blank gap, then fade in',()=>{
 });
 test('optional extended timing preserves phase order and avoids truncating narration',()=>{
  const a=defaultAwards(),assets={'voice:a15':{duration:65},'voice:opening':{duration:37}};
- const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,509);
+ const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,516);
  const finale=s.find(x=>x.id==='a15');assert.equal(finale.duration,66);
  const cues=makeCues(finale,scriptFor(finale,{}),t=>stageOffset(s,finale,t));
  assert.ok(!cueAt(cues,finale.start+1).includes('Claude'));
@@ -229,3 +229,5 @@ import {BUNDLED_LOGOS,logoUrl} from '../src/project/bundled-logos.js';
 presetTest('all default brands have bundled logo mappings',()=>{presetAssert.ok(defaultAwards().every(a=>logoUrl('./',a.brand)));presetAssert.equal(Object.keys(BUNDLED_LOGOS).length,13);presetAssert.equal(logoUrl('./','unknown'),null);});
 
 test('opening trophy completes its reveal before any title',()=>{for(let t=0;t<6;t+=.05)assert.equal(openingState(t).alpha,0);assert.equal(openingState(0).reveal,0);assert.equal(openingState(3.8).reveal,1);assert.equal(openingState(5).reveal,1);assert.ok(openingState(6.4).alpha>0);});
+
+test('opening narration waits for trophy and split narration expands award',()=>{const assets={'voice:opening':{duration:40},'voice:a01:title':{duration:12},'voice:a01:winner':{duration:9},'voice:a01:reason':{duration:35}};const s=timeline(defaultAwards(),{auto:true,assets});const p=buildAudioPlan({mode:'full',segments:s,assets});assert.ok(p.events.find(e=>e.id==='voice:opening').start>=6);assert.equal(p.warnings.length,0);assert.ok(s.find(x=>x.id==='a01').duration>22);});

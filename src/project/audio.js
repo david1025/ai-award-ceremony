@@ -1,4 +1,11 @@
 import {validateMix,DEFAULT_MIX} from './audio-plan.js';
+// Identical event gain envelope for realtime playback and offline rendering.
+function connectEvent(ctx,src,target,e,at,when,end){
+ const node=ctx.createGain(),g=node.gain,span=e.end-e.start,fi=Math.min(e.fadeIn||0,span/2),fo=Math.min(e.fadeOut||0,span/2);
+ const value=t=>Math.min(1,fi?Math.max(0,(t-e.start)/fi):1,fo?Math.max(0,(e.end-t)/fo):1);
+ g.setValueAtTime(value(at),when);for(const t of [e.start+fi,e.end-fo,e.end].sort((a,b)=>a-b))if(t>at&&t<end)g.linearRampToValueAtTime(value(t),when+t-at);g.linearRampToValueAtTime(value(end),when+end-at);src.connect(node).connect(target);
+ return node;
+}
 const DB='ai-awards-audio-v1',STORE='assets',MIX='ai-awards-audio-mix-v1';
 let database;
 function openDB(){
@@ -82,7 +89,7 @@ export class CeremonyAudio{
     const at=Math.max(start,e.start),delay=at-start,sourceOffset=at-e.start;
     if(!e.loop&&sourceOffset>=buffer.duration)continue;
     const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;const skip=e.sourceStart||0;if(e.loop&&skip)src.loopStart=skip;
-    src.connect(this[e.track]);this.sources.push(src);
+    connectEvent(ctx,src,this[e.track],e,at,when+delay,e.end);this.sources.push(src);
     src.start(when+delay,e.loop?skip+sourceOffset%(buffer.duration-skip):sourceOffset);
     src.stop(when+Math.max(0,e.end-start));
     if(e.track==='voice')duckIntervals.push([when+delay,when+e.end-start]);
@@ -110,7 +117,7 @@ export class CeremonyAudio{
   for(const e of plan.events){
    const buffer=this.buffers[e.id];if(!buffer)throw Error('音频未解码：'+e.id);
    const end=Math.min(seconds,e.end);if(end<=e.start)continue;
-   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;const skip=e.sourceStart||0;if(e.loop&&skip)src.loopStart=skip;src.connect(tracks[e.track]);src.start(e.start,skip);src.stop(end);
+   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;const skip=e.sourceStart||0;if(e.loop&&skip)src.loopStart=skip;connectEvent(ctx,src,tracks[e.track],e,e.start,e.start,end);src.start(e.start,skip);src.stop(end);
    if(e.track==='voice')intervals.push([e.start,end]);
   }
   intervals.sort((a,b)=>a[0]-b[0]);const merged=[];
