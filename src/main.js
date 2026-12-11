@@ -1,3 +1,4 @@
+import {missingPresetAssignments,productionOverview,exportDiagnostic} from './project/production-prep.js';
 import {interludeMotionTime} from './scene/interlude-motion.js';
 import {voiceInventory,changedVoiceTasks} from './project/voice-provenance.js';
 import {productionCheck,productionSummary} from './project/production-check.js';
@@ -416,7 +417,7 @@ $('ceremony-credits').href=ceremonyBase+'audio/ceremony/index.html';
 $('ceremony-preview').onloadedmetadata=()=>{const p=$('ceremony-preview');if($('ceremony-preset').value==='five-armies.ogg'&&p.duration>25)p.currentTime=20;};
 $('ceremony-preset').onchange=refreshCeremonyPreview;
 refreshCeremonyPreview();
-async function applyCeremonyPresets(files,assignments=null){
+async function applyCeremonyPresets(files,assignments=null,missingOnly=false){
  if(audioBusy||recording||backupBusy||exportBusy)return;
  const slots=assignments?assignments.map(x=>x[0]):files.map(file=>PRESETS[file].slot);
  if(slots.some(id=>audio.assets[id])&&!confirm('替换所选背景音乐或音效？旁白和其他素材保持不变。'))return;
@@ -425,7 +426,7 @@ async function applyCeremonyPresets(files,assignments=null){
  try{
   const unique=[...new Set(files)],loaded=await Promise.all(unique.map(file=>fetchPreset(ceremonyBase,file)));const records=files.map((file,i)=>({...loaded[unique.indexOf(file)],id:slots[i]}));
   const existing=await audio.records();
-  const next=existing.filter(r=>!slots.includes(r.id)).concat(records);
+  const next=missingOnly?existing.concat(records.filter(r=>!existing.some(old=>old.id===r.id))):existing.filter(r=>!slots.includes(r.id)).concat(records);
   const prepared=await audio.prepareRecords(next);
   await audio.replaceRecords(next,prepared);
   $('audio-slot').value=slots[0];
@@ -628,7 +629,7 @@ async function loadAudio(){
  audioBusy=true;audioControls();
  try{const failed=await audio.load();if(failed.length)audioStatus('部分音频无法解码：'+failed.join('、'));}
  catch(e){audioStatus('本地音频读取失败：'+e.message);}
- finally{audioBusy=false;audioControls();refreshTimeline();render(time);$('audio-panel').dataset.ready='true';}
+ finally{audioBusy=false;audioControls();refreshTimeline();render(time);$('audio-panel').dataset.ready='true';refreshProductionOverview();}
 }
 loadAudio();
 async function loadLogos(){
@@ -643,7 +644,7 @@ async function loadLogos(){
   }));
   logoImages=images;
   if(failed.length)notify('部分 Logo 未加载：'+failed.join('、')+'；可重新加载或手动上传。');
- }finally{logoBusy=false;syncAssetControls();logoRevision++;refreshLibrary();render(time);}
+ }finally{logoBusy=false;syncAssetControls();logoRevision++;refreshLibrary();render(time);refreshProductionOverview();}
 }
 $('logo-credits').href=import.meta.env.BASE_URL+'logos/README.txt';
 $('apply-bundled-logos').onclick=()=>{if(!logoBusy&&!recording&&!backupBusy&&!exportBusy)loadLogos();};
@@ -723,7 +724,7 @@ async function startExport(scopeOverride=null){
   }});
   if(result.blob){const url=URL.createObjectURL(result.blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
   exportStatus('导出完成：'+result.spec.frames.toLocaleString()+' 帧 · '+s.fps+' FPS · '+name,1);
- }catch(e){exportStatus(signal.aborted||e.name==='AbortError'?'已取消导出':'导出失败：'+e.message,0);}
+ }catch(e){exportStatus(signal.aborted||e.name==='AbortError'?'已取消导出':'导出失败：'+e.message+'。'+exportDiagnostic(e),0);}
  finally{exportAbort=null;$('mode').value=oldMode;refreshCues();time=Math.min(oldTime,duration());resetCamera();exportLock(false);render(time);}
 }
 function etaText(done,total,started){const n=remainingSeconds(done,total,(performance.now()-started)/1000);return n===null?'':' · 编码预计剩余 '+Math.ceil(n/60)+' 分钟';}
@@ -745,13 +746,19 @@ async function exportChapters(s){
    doneFrames+=spec.frames;completed.push(handle?.name||name);
   }
   exportStatus('导出完成 '+completed.length+' / '+s.jobs.length+' 个文件',1);
- }catch(e){exportStatus((signal.aborted||e.name==='AbortError'?'已取消':'导出失败：'+e.message)+'；已完成 '+completed.length+' 个文件，保留已完成文件。');}
+ }catch(e){exportStatus((signal.aborted||e.name==='AbortError'?'已取消':'导出失败：'+e.message+'。'+exportDiagnostic(e))+'；已完成 '+completed.length+' 个文件，保留已完成文件。');}
  finally{exportAbort=null;$('mode').value=oldMode;refreshCues();time=Math.min(oldTime,duration());resetCamera();exportLock(false);render(time);}
 }
 const checkProduction=()=>productionCheck({segments,awards,scripts:narration.scripts,assets:audio.assets,logos:logoImages,mix:audio.mix});
-$('production-check').onclick=()=>{$('production-report').textContent=productionSummary(checkProduction());};
+function refreshProductionOverview(){const r=checkProduction();$('production-overview').replaceChildren(...productionOverview(r,audio.assets).map(([name,state,detail])=>{const el=document.createElement('div');const heading=document.createElement('strong');heading.textContent=name+' · '+state;const desc=document.createElement('p');desc.textContent=detail;el.append(heading,desc);return el;}));return r;}
+$('prepare-materials').onclick=async()=>{if(audioBusy||logoBusy||recording||backupBusy||exportBusy)return;const assignments=missingPresetAssignments(audio.assets);if(!confirm('自动补齐缺失的内置 Logo 和 '+assignments.length+' 个推荐音轨？保留已有自定义素材，不调用 TTS。'))return;await loadLogos();if(assignments.length)await applyCeremonyPresets(assignments.map(x=>x[1]),assignments,true);refreshProductionOverview();$('production-report').textContent=productionSummary(checkProduction());};
+$('refresh-production').onclick=refreshProductionOverview;
+$('production-report-download').onclick=()=>downloadText('ai-awards-production-check.txt',productionSummary(refreshProductionOverview()),'text/plain;charset=utf-8');
+$('production-voice-link').onclick=()=>{$('narration-panel').open=true;$('narration-panel').scrollIntoView({block:'start'});};
+$('production-logo-link').onclick=()=>$('logo-count').scrollIntoView({block:'center'});
+$('production-check').onclick=()=>{$('production-report').textContent=productionSummary(refreshProductionOverview());};
 $('start-export').onclick=()=>{if($('export-scope').value==='full'){const r=checkProduction();$('production-report').textContent=productionSummary(r);if((r.missingVoice.length||r.staleVoice.length||r.unverifiedVoice.length||r.missingLogos.length||r.warnings.length||r.muted||r.noMusic)&&!confirm('成片检查发现素材缺失、静音或旁白超时。详见检查报告，仍要导出？'))return;}startExport();};
-refreshExportInfo();
+refreshExportInfo();refreshProductionOverview();
 // Small real-codec probe for CI: no full ceremony or heavyweight renderer.
 window.__exportSmoke=async(format='webm')=>{
  const {encodeMovie}=await import('./project/movie-export.js');
