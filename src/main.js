@@ -1,3 +1,5 @@
+import {interludeMotionTime} from './scene/interlude-motion.js';
+import {voiceInventory,changedVoiceTasks} from './project/voice-provenance.js';
 import {productionCheck,productionSummary} from './project/production-check.js';
 import {createRevealHatch} from './scene/reveal-hatch.js';
 import {hatchState,liftY,revealLighting} from './scene/reveal-motion.js';
@@ -218,6 +220,7 @@ function render(t,controlsUpdated=false){
  const brand=kind==='award'?resolveAwardBrand(item):'';
  const logo=brand?logoImages[brand]||null:null;
  const opening=kind==='opening',award=kind==='award',cinematic=full||opening||award;
+ const interludeMotion=full&&['intro','recap','rules'].includes(kind),motionTime=interludeMotion?interludeMotionTime(segments,segment):local;
  const look=$('look').value,photo=look==='cinema'&&kind!=='asset';
  const mechanical=opening&&local<6;
  stage.visible=kind!=='asset'&&!photo&&!mechanical;cinemaVenue.root.visible=photo||mechanical;stars.visible=cinematic&&!photo&&!mechanical;floor.visible=!photo&&!mechanical;
@@ -231,14 +234,14 @@ function render(t,controlsUpdated=false){
  // trophy gets a brighter reflection without boosting the hatch or backdrop.
  for(const m of [gold,trim,brushed]){const map=film?studioEnv.texture:null;if(m.envMap!==map){m.envMap=map;m.needsUpdate=true;}m.envMapIntensity=reflection;}
  hatch.root.visible=opening&&(photo||mechanical);
- if(photo||mechanical)cinemaVenue.update(local,kind,theme,hatch.root.visible);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
+ if(photo||mechanical)cinemaVenue.update(motionTime,kind,theme,hatch.root.visible);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
  setTrophyClip(mechanical);trophy.visible=!mechanical||mechanicalState.visible;
- stars.position.y=.25*Math.sin(local*.35);stars.rotation.z=.015*Math.sin(local*.2);
+ stars.position.y=.25*Math.sin(motionTime*.35);stars.rotation.z=.015*Math.sin(motionTime*.2);
  trophy.position.y=mechanical?liftY(mechanicalState.lift,trophyHeight):kind==='asset'||photo?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
- controls.enabled=!cinematic&&!recording;venue.setTheme(theme==='red'?'gold':theme);venue.update(local,opening||award);
+ controls.enabled=!cinematic&&!recording;venue.setTheme(theme==='red'?'gold':theme);venue.update(motionTime,opening||award);
  rim.color.set(theme==='blue'?0x286aff:theme==='white'?0xffffff:theme==='red'?0xa84454:0xffb54a);
  if(cinematic){
-   const shot=opening?(photo||mechanical?cinemaOpeningShot(local):openingShot(local)):award?(photo?cinemaAwardShot(local):awardShot(local)):kind==='closing'&&photo?cinemaClosingShot(local):{position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:local*.04,name:segment?.label||''};
+   const shot=opening?(photo||mechanical?cinemaOpeningShot(local):openingShot(local)):award?(photo?cinemaAwardShot(local):awardShot(local)):kind==='closing'&&photo?cinemaClosingShot(local):{position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:motionTime*.04,name:segment?.label||''};
    camera.position.set(...shot.position);camera.lookAt(...shot.target);trophy.rotation.y=shot.rotation;
    key.intensity=opening?90*(.2+.8*shot.rise):award?90+25*Math.min(1,Math.max(0,(local-6)/2)):90;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
@@ -271,6 +274,7 @@ function render(t,controlsUpdated=false){
  const logoStatus=award?('当前播放：'+item.winner+' | 品牌：'+(brand||'不使用 Logo')+' | '+(logo?(presentation.phase==='winner'?'Logo 揭晓展示':'Logo 已加载'):(logoBusy?'Logo 正在加载':brand?'未上传或未解码 Logo':'仅文字'))):'';
  if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
  $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=6)?lastCaption:'';
+ $('stage').dataset.interludeMotion=String(motionTime);$('stage').dataset.trophyYaw=String(trophy.rotation.y);
  $('stage').dataset.openingChapter=introState?.chapter.id||'';
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';
@@ -519,16 +523,23 @@ function saveNarration(){try{writeNarration(narration.scripts,narration.settings
 $('narration-segment').onchange=refreshNarrationEditor;
 function saveCurrentScript(){
  const s=segments.find(x=>x.id===$('narration-segment').value),fields=s.kind==='award'?['title','winner','reason']:['text'];
- narration.scripts[s.id]=Object.fromEntries(fields.map(k=>[k,$('narration-'+k).value.trim()]));saveNarration();refreshCues();
+ narration.scripts[s.id]=Object.fromEntries(fields.map(k=>[k,$('narration-'+k).value.trim()]));saveNarration();refreshCues();refreshVoiceOverview();
 }
 $('save-narration').onclick=()=>{saveCurrentScript();render(time);audioStatus('旁白稿已保存；修改稿件后请重新生成对应音频。');};
 let ttsAbort=null,ttsPreviewUrl='';
+function refreshVoiceOverview(){
+ const inventory=voiceInventory(ttsTasks(segments,narration.scripts),audio.assets),counts={ready:0,missing:0,stale:0,unverified:0};for(const t of inventory)counts[t.state]++;
+ $('voice-overview').textContent='已核对 '+counts.ready+' · 缺失 '+counts.missing+' · 过期 '+counts.stale+' · 未核对 '+counts.unverified+' / '+inventory.length+' 段';
+ const labels={ready:'已核对',missing:'缺失',stale:'稿件已变更',unverified:'来源未核对'};
+ $('voice-inventory').replaceChildren(...inventory.map(t=>{const li=document.createElement('li');li.textContent=t.label+' · '+labels[t.state];return li;}));
+ return inventory;
+}
 function refreshTtsParts(s){
  const sel=$('tts-part'),old=sel.value;sel.replaceChildren();
  for(const part of s.kind==='award'?['title','winner','reason']:['text'])sel.add(new Option(PARTS[part],part));
  if([...sel.options].some(o=>o.value===old))sel.value=old;
- const slots=s.kind==='award'?voiceSlots(s):['voice:'+s.id];
- $('tts-assets').textContent=slots.map(id=>{const asset=audio.assets[id];return (PARTS[id.split(':')[2]]||'片段旁白')+'：'+(asset?asset.duration.toFixed(1)+' 秒（已有素材）':'未生成');}).join('；');
+ const inventory=refreshVoiceOverview();const slots=s.kind==='award'?voiceSlots(s):['voice:'+s.id];
+ $('tts-assets').textContent=slots.map(id=>{const asset=audio.assets[id];return (PARTS[id.split(':')[2]]||'片段旁白')+'：'+(asset?asset.duration.toFixed(1)+' 秒（'+({ready:'已核对',stale:'稿件已变更',unverified:'未核对'}[inventory.find(t=>t.id===id)?.state]||'已有素材')+'）':'未生成');}).join('；');
 }
 function ttsMessage(text,progress){$('tts-status').textContent=text;if(progress!==undefined)$('tts-progress').value=progress;}
 $('tts-provider').onchange=()=>{$('tts-model').value=$('tts-provider').value==='token-plan'?'qwen-audio-3.0-tts-plus':'qwen-audio-3.1-tts-plus';};
@@ -549,8 +560,8 @@ async function runTts(scope){
  if(!localStudio()){ttsMessage('请先启动本地服务并打开 http://127.0.0.1:8765/');return;}
  saveCurrentScript();
  const current=$('narration-segment').value,part=$('tts-part').value,all=ttsTasks(segments,narration.scripts);
- const tasks=all.filter(x=>scope==='all'||x.segment===current&&(scope==='segment'||x.part===part));
- if(!tasks.length){ttsMessage('当前没有可合成的旁白文本');return;}
+ const tasks=scope==='changed'?changedVoiceTasks(all,audio.assets):all.filter(x=>scope==='all'||x.segment===current&&(scope==='segment'||x.part===part));
+ if(!tasks.length){ttsMessage(scope==='changed'?'没有缺失或过期旁白；未核对的旧配音不会自动替换。':'当前没有可合成的旁白文本');return;}
  const config={provider:$('tts-provider').value,model:$('tts-model').value.trim(),voice:$('tts-voice').value.trim()};
  if(!config.model||!config.voice){ttsMessage('请填写模型和音色 ID');return;}
  const chars=tasks.reduce((n,t)=>n+Array.from(t.text).length,0);
@@ -566,7 +577,7 @@ async function runTts(scope){
    if(result.cached)hits++;
    if(scope==='preview'){
     if(ttsPreviewUrl)URL.revokeObjectURL(ttsPreviewUrl);ttsPreviewUrl=URL.createObjectURL(result.file);$('tts-player').src=ttsPreviewUrl;$('tts-player').hidden=false;
-   }else await audio.upload(task.id,result.file);
+   }else await audio.upload(task.id,result.file,{text:task.text,...config});
    done++;ttsMessage('已完成 '+done+' / '+tasks.length+' · 缓存 '+hits,done/tasks.length);
   }
   if(signal.aborted)ttsMessage('已停止，保留已完成 '+done+' 段；已提交请求可能仍计费。',done/tasks.length);
@@ -574,7 +585,7 @@ async function runTts(scope){
  }catch(e){ttsMessage((signal.aborted?'已停止':'生成中断：'+e.message)+'；已保留 '+done+' 段。',done/tasks.length);}
  finally{ttsAbort=null;audioBusy=false;backupLock(false);$('tts-cancel').disabled=true;audioControls();refreshTimeline();render(time);}
 }
-$('tts-preview').onclick=()=>runTts('preview');$('tts-one').onclick=()=>runTts('one');$('tts-segment').onclick=()=>runTts('segment');$('tts-all').onclick=()=>runTts('all');$('tts-cancel').onclick=()=>{ttsAbort?.abort();ttsMessage('正在停止后续任务…');};
+$('tts-preview').onclick=()=>runTts('preview');$('tts-one').onclick=()=>runTts('one');$('tts-segment').onclick=()=>runTts('segment');$('tts-all').onclick=()=>runTts('all');$('tts-changed').onclick=()=>runTts('changed');$('tts-cancel').onclick=()=>{ttsAbort?.abort();ttsMessage('正在停止后续任务…');};
 if(!localStudio())ttsMessage('线上工作台仅支持手动导入音频，AI 配音请使用本地工作台。');
 
 $('auto-duration').onchange=e=>{pauseTransport();$('play').textContent='播放';narration.settings.auto=e.target.checked;saveNarration();refreshTimeline();render(time);};
@@ -737,7 +748,7 @@ async function exportChapters(s){
 }
 const checkProduction=()=>productionCheck({segments,awards,scripts:narration.scripts,assets:audio.assets,logos:logoImages,mix:audio.mix});
 $('production-check').onclick=()=>{$('production-report').textContent=productionSummary(checkProduction());};
-$('start-export').onclick=()=>{if($('export-scope').value==='full'){const r=checkProduction();$('production-report').textContent=productionSummary(r);if((r.missingVoice.length||r.missingLogos.length||r.warnings.length||r.muted||r.noMusic)&&!confirm('成片检查发现素材缺失、静音或旁白超时。详见检查报告，仍要导出？'))return;}startExport();};
+$('start-export').onclick=()=>{if($('export-scope').value==='full'){const r=checkProduction();$('production-report').textContent=productionSummary(r);if((r.missingVoice.length||r.staleVoice.length||r.unverifiedVoice.length||r.missingLogos.length||r.warnings.length||r.muted||r.noMusic)&&!confirm('成片检查发现素材缺失、静音或旁白超时。详见检查报告，仍要导出？'))return;}startExport();};
 refreshExportInfo();
 // Small real-codec probe for CI: no full ceremony or heavyweight renderer.
 window.__exportSmoke=async(format='webm')=>{

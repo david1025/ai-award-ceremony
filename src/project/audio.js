@@ -1,3 +1,4 @@
+import {voiceMetadata} from './voice-provenance.js';
 import {validateMix,DEFAULT_MIX} from './audio-plan.js';
 // Identical event gain envelope for realtime playback and offline rendering.
 function connectEvent(ctx,src,target,e,at,when,end){
@@ -46,21 +47,22 @@ export class CeremonyAudio{
  setMix(value){this.mix=validateMix(value);this.applyMix();try{localStorage.setItem(MIX,JSON.stringify(this.mix));}catch{}}
  async load(){
   const records=await readAll(),failed=[];
-  for(const r of records){try{const buffer=await this.init().decodeAudioData(await r.blob.arrayBuffer());this.assets[r.id]={name:r.name,duration:buffer.duration};this.buffers[r.id]=buffer;}catch{failed.push(r.name);}}
+  for(const r of records){try{const buffer=await this.init().decodeAudioData(await r.blob.arrayBuffer());this.assets[r.id]={name:r.name,duration:buffer.duration,...(r.id.startsWith('voice:')&&voiceMetadata(r.provenance)?{provenance:voiceMetadata(r.provenance)}:{})};this.buffers[r.id]=buffer;}catch{failed.push(r.name);}}
   return failed;
  }
- async upload(id,file){
+ async upload(id,file,provenance){
   if(!file||file.size>50*1024*1024)throw Error('单个音频不能超过 50MB');
   const buffer=await this.init().decodeAudioData(await file.arrayBuffer());
   const max=(id==='music'||id.startsWith('music:'))?600:id.startsWith('voice:')?180:10;
   if(!Number.isFinite(buffer.duration)||buffer.duration<=0||buffer.duration>max)throw Error('音频时长须大于0且不超过 '+max+' 秒');
-  await put({id,name:file.name,blob:file});
-  this.assets[id]={name:file.name,duration:buffer.duration};this.buffers[id]=buffer;
+  const meta=id.startsWith('voice:')?voiceMetadata(provenance):undefined;
+  await put({id,name:file.name,blob:file,...(meta?{provenance:meta}:{})});
+  this.assets[id]={name:file.name,duration:buffer.duration,...(meta?{provenance:meta}:{})};this.buffers[id]=buffer;
  }
  async delete(id){await remove(id);delete this.assets[id];delete this.buffers[id];}
  async records(){return readAll();}
  async prepareRecords(records){
-  const assets={},buffers={};for(const r of records){const buffer=await this.init().decodeAudioData(await r.blob.arrayBuffer());const max=(r.id==='music'||r.id.startsWith('music:'))?600:r.id.startsWith('voice:')?180:10;if(!buffer.duration||buffer.duration>max)throw Error('音频时长无效：'+r.name);assets[r.id]={name:r.name,duration:buffer.duration};buffers[r.id]=buffer;}return {assets,buffers};
+  const assets={},buffers={};for(const r of records){const buffer=await this.init().decodeAudioData(await r.blob.arrayBuffer());const max=(r.id==='music'||r.id.startsWith('music:'))?600:r.id.startsWith('voice:')?180:10;if(!buffer.duration||buffer.duration>max)throw Error('音频时长无效：'+r.name);assets[r.id]={name:r.name,duration:buffer.duration,...(r.id.startsWith('voice:')&&voiceMetadata(r.provenance)?{provenance:voiceMetadata(r.provenance)}:{})};buffers[r.id]=buffer;}return {assets,buffers};
  }
  async replaceRecords(records,prepared){
   const db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite'),s=tx.objectStore(STORE);s.clear();for(const r of records)s.put(r);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('备份恢复中断'));});
