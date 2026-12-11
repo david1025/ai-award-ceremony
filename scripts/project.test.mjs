@@ -180,8 +180,8 @@ test('opening and ceremony handoff fades through black, then reveals text slowly
 });
 test('opening chapters use sequential cards with one-second blank gaps',()=>{
  assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,37);
- for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
- for(const [t,id] of [[5.5,'reason'],[9,'vision'],[12.5,'agents'],[16,'craft'],[22,'hero'],[25,'honors'],[29,'title']]){const s=openingState(t);assert.equal(s.chapter.id,id);assert.equal(s.alpha,0,'text must be absent during the gap');}
+ for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,c.id==='reveal'?0:1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
+ for(const [t,id] of [[9.5,'reason'],[12.5,'vision'],[15.5,'agents'],[18.5,'craft'],[22,'hero'],[25,'honors'],[29,'title']]){const s=openingState(t);assert.equal(s.chapter.id,id);assert.equal(s.alpha,0,'text must be absent during the gap');}
  for(let i=1;i<3700;i++){const t=i/100,s=openingState(t),a=cinemaOpeningShot(t-.001),b=cinemaOpeningShot(t+.001);assert.ok(s.alpha>=0&&s.alpha<=1.000001);assert.ok(Math.hypot(...a.position.map((x,j)=>x-b.position[j]))<.02);assert.ok(Math.hypot(...a.target.map((x,j)=>x-b.target[j]))<.02);}
  assert.equal(openingState(37).dark,1);assert.equal(openingState(0).dark,1);
 });
@@ -227,3 +227,5 @@ presetTest('updated award reasons retain custom winners',()=>{const awards=defau
 
 import {BUNDLED_LOGOS,logoUrl} from '../src/project/bundled-logos.js';
 presetTest('all default brands have bundled logo mappings',()=>{presetAssert.ok(defaultAwards().every(a=>logoUrl('./',a.brand)));presetAssert.equal(Object.keys(BUNDLED_LOGOS).length,13);presetAssert.equal(logoUrl('./','unknown'),null);});
+
+test('opening trophy completes its reveal before any title',()=>{for(let t=0;t<6;t+=.05)assert.equal(openingState(t).alpha,0);assert.equal(openingState(0).reveal,0);assert.equal(openingState(3.8).reveal,1);assert.equal(openingState(5).reveal,1);assert.ok(openingState(6.4).alpha>0);});

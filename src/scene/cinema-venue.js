@@ -70,9 +70,9 @@ export function createCinemaVenue(){
   const reveal=kind==='award'?Math.max(0,Math.min(1,(t-5)/3)):1;
   key.intensity=95+32*reveal;rim.intensity=22+10*reveal;fill.intensity=.82;
   if(kind==='opening'){
-   const q=Math.max(0,Math.min(1,(t-10)/7)),light=q*q*(3-2*q);
-   key.intensity=30+110*light+16*Math.sin(t*.74)*light;
-   rim.intensity=25+20*light;fill.intensity=.18+.64*light;
+   const q=Math.max(0,Math.min(1,(t-.7)/3.3)),light=q*q*(3-2*q);
+   key.intensity=5+135*light+8*Math.sin(t*.74)*light;
+   rim.intensity=12+33*light;fill.intensity=.04+.78*light;
   }
   const focus=kind==='opening'?Math.max(0,Math.min(1,(t-15)/2))*Math.max(0,Math.min(1,(25-t)/2)):kind==='closing'?.65:0;
   uniforms.strength.value=(.8+.2*reveal)*(1-.30*focus);

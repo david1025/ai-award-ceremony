@@ -4,11 +4,12 @@ const smooth=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 export const OPENING_DURATION=37;
 export const CLOSING_DURATION=38;
 export const OPENING_CHAPTERS=[
- {id:'signal',start:0,end:5,name:'序章 · 智能初现',eyebrow:'0xAI  /  PRESENTS',title:'每一次突破',sub:'都在重塑可能'},
- {id:'reason',start:6,end:8.5,name:'时代脉搏 · 推理',eyebrow:'01  /  REASONING',title:'推理与编程',sub:'REASONING & CODE'},
- {id:'vision',start:9.5,end:12,name:'时代脉搏 · 多模态',eyebrow:'02  /  MULTIMODAL',title:'多模态',sub:'BEYOND WORDS'},
- {id:'agents',start:13,end:15.5,name:'时代脉搏 · 智能体',eyebrow:'03  /  AGENTS & OPENNESS',title:'智能体与开源',sub:'AGENTS & OPENNESS'},
- {id:'craft',start:16.5,end:21.5,name:'荣耀铸造 · 金属特写',eyebrow:'AI MONOLITH',title:'以探索，致敬突破',sub:'THE SYMBOL OF EXCELLENCE'},
+ {id:'reveal',start:0,end:6,name:'奖杯首次亮相',eyebrow:'',title:'',sub:''},
+ {id:'signal',start:6,end:9,name:'序章 · 智能初现',eyebrow:'0xAI  /  PRESENTS',title:'每一次突破',sub:'都在重塑可能'},
+ {id:'reason',start:10,end:12,name:'时代脉搏 · 推理',eyebrow:'01  /  REASONING',title:'推理与编程',sub:'REASONING & CODE'},
+ {id:'vision',start:13,end:15,name:'时代脉搏 · 多模态',eyebrow:'02  /  MULTIMODAL',title:'多模态',sub:'BEYOND WORDS'},
+ {id:'agents',start:16,end:18,name:'时代脉搏 · 智能体',eyebrow:'03  /  AGENTS & OPENNESS',title:'智能体与开源',sub:'AGENTS & OPENNESS'},
+ {id:'craft',start:19,end:21.5,name:'荣耀铸造 · 金属特写',eyebrow:'AI MONOLITH',title:'以探索，致敬突破',sub:'THE SYMBOL OF EXCELLENCE'},
  {id:'hero',start:22.5,end:24.5,name:'荣耀登场 · 方尖碑',eyebrow:'',title:'',sub:''},
  {id:'honors',start:25.5,end:28.5,name:'十五项年度荣誉',eyebrow:'2026 / THE YEAR IN AI',title:'15 项年度荣誉',sub:'15 ANNUAL AWARDS'},
  {id:'title',start:29.5,end:37,name:'盛典主标题',eyebrow:'0xAI  /  PRESENTS',title:'AI 大模型年度颁奖盛典',sub:'AI MODEL AWARDS'}
@@ -26,11 +27,11 @@ export function openingState(value){
  const chapter=OPENING_CHAPTERS.find(c=>t>=c.start&&t<c.end);
  const next=OPENING_CHAPTERS.find(c=>c.start>t);
  const active=chapter||next||OPENING_CHAPTERS.at(-1);
- const alpha=chapter?cardAlpha(t,active.start,active.end,0,.7,.8):0;
+ const alpha=chapter&&active.id!=='reveal'?cardAlpha(t,active.start,active.end,0,.9,.8):0;
  const u=chapter?clamp((t-active.start)/(active.end-active.start)):0;
  return {chapter:active,u,alpha,graphicTime:(active.start+active.end)/2,
-  sweep:[6,9.5,13,16.5,22.5,25.5,29.5].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
-  light:smooth((t-12)/9),dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-1.5))/1.5))};
+  sweep:[3.4,6,10,13,16,19,22.5,25.5,29.5].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
+  light:smooth((t-.8)/3.2),reveal:smooth((t-.9)/2.9),dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-1.5))/1.5))};
 }
 export const CLOSING_CHAPTERS=[
  {id:'winners-1',start:0,end:10,name:'年度获奖名单 · 上篇'},

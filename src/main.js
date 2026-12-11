@@ -217,7 +217,7 @@ function render(t,controlsUpdated=false){
  gold.roughness=photo?.22:.30;trim.roughness=photo?.19:.25;brushed.roughness=photo?.32:.38;
  if(photo)cinemaVenue.update(local,kind,theme);
  stars.position.y=.25*Math.sin(local*.35);stars.rotation.z=.015*Math.sin(local*.2);
- trophy.position.y=kind==='asset'||photo?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
+ trophy.position.y=(kind==='asset'||photo?0:PODIUM_TOP)-(opening?1.55*(1-openingState(local).reveal):0);trophy.rotation.y=kind==='asset'?local*.35:local*.095;
  controls.enabled=!cinematic&&!recording;venue.setTheme(theme==='red'?'gold':theme);venue.update(local,opening||award);
  rim.color.set(theme==='blue'?0x286aff:theme==='white'?0xffffff:theme==='red'?0xa84454:0xffb54a);
  if(cinematic){
@@ -240,7 +240,7 @@ function render(t,controlsUpdated=false){
  overlayPlane.position.y=-.018*(1-currentAlpha);
  overlayPlane.scale.setScalar(.992+.008*currentAlpha);
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
- if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
+ if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible&&(!opening||local>=6)){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
  if(photo&&award){const center=new T.Vector3(0,1.4,0).project(camera);$('stage').dataset.trophyScreenX=String((center.x+1)/2);$('stage').dataset.plaqueFacingError=String(Math.abs(trophy.rotation.y-Math.atan2(camera.position.x,camera.position.z)));}else{delete $('stage').dataset.trophyScreenX;delete $('stage').dataset.plaqueFacingError;}$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
@@ -253,8 +253,9 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.reasonVisible=String(Boolean(presentation?.reasonVisible));
  const logoStatus=award?('当前播放：'+item.winner+' | 品牌：'+(brand||'不使用 Logo')+' | '+(logo?(presentation.phase==='winner'?'Logo 揭晓展示':'Logo 已加载'):(logoBusy?'Logo 正在加载':brand?'未上传或未解码 Logo':'仅文字'))):'';
  if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
- $('stage').dataset.caption=cinematic&&narration.settings.subtitles?lastCaption:'';
+ $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=6)?lastCaption:'';
  $('stage').dataset.openingChapter=introState?.chapter.id||'';
+ $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.closingChapter=outroState?.chapter.id||'';
  $('stage').dataset.closingDark=String(outroState?.dark??0);
  $('stage').dataset.sceneDark=String(darkness);

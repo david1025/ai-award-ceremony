@@ -29,17 +29,17 @@ export function createOpeningFX(){
   }
   // Distinct abstract motifs for the three technology beats.
   float motif=0.;
-  if(chapter>=6. && chapter<9.5){
+  if(chapter>=10. && chapter<13.){
    vec2 q=p*vec2(1.,1.4);q.x+=.16*time;
    vec2 cell=fract(q*7.)-.5;
    motif=(exp(-min(abs(cell.x),abs(cell.y))*95.)*.35+exp(-length(cell)*24.))*smoothstep(.15,.60,abs(p.x));
-  }else if(chapter>=9.5 && chapter<13.){
+  }else if(chapter>=13. && chapter<16.){
    for(int i=0;i<4;i++){
     float f=float(i);vec2 q=p-vec2(.14*cos(time*.6+f),.13*sin(time*.6+f));
     motif+=exp(-abs(length(q*vec2(1.,1.55))-(.22+.12*f))*180.)*.22;
    }
    motif*=smoothstep(.15,.45,abs(p.x));
-  }else if(chapter>=13. && chapter<16.5){
+  }else if(chapter>=16. && chapter<19.){
    for(int i=0;i<6;i++){
     float f=float(i),angle=f*1.0472+time*.22;
     vec2 q=vec2(cos(angle),sin(angle))*.52;

@@ -111,6 +111,7 @@ function reasonBlock(c,value,x,y,width,maxRows=4,maxSize=22){
 }
 // Engraved two-line nameplate at original texture resolution.
 export function plaqueContent(mode,award,t){
+ if(mode==='opening'&&t<6)return {title:'',subtitle:''};
  if(mode!=='award'||!award)return {title:'AI MODEL AWARDS',subtitle:'2026'};
  return {title:award.title,subtitle:t>=AWARD_TIMING.revealEnd?award.winner:'2026 AI AWARDS'};
 }
@@ -137,7 +138,7 @@ export function drawLED(c,t,mode,theme,award,logo){
  for(let i=0;i<90;i++){const x=(i*173.137+motion*(6+i%7))%W,y=(i*93.173+motion*(3+i%5))%H;
  c.globalAlpha=.12+.22*(.5+.5*Math.sin(i+motion));c.fillStyle=accent;c.fillRect(x,y,1+i%3,1+i%2);}
  c.restore();c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(42,42,W-84,H-84);
- if(mode==='award'){
+ if(mode==='award'||(mode==='opening'&&t<6)){
   // Ambient LED only. All three content cards use crisp foreground typography.
  }else if(['intro','recap','rules'].includes(mode)){
   const headings={intro:'十五个奖项 · 一场年度盛典',recap:'2026 年度 AI 回顾',rules:'年度观察 · 娱乐向评选',closing:'感谢每一份探索'};
@@ -149,7 +150,7 @@ export function drawLED(c,t,mode,theme,award,logo){
   if(!logoFit(c,logo,540,278,520,110))text(c,'AI 大模型年度颁奖盛典',800,365,1330,91,'#fff2d8','700');
   text(c,'AI MODEL AWARDS',800,463,1300,43,'#d6b781','500');c.globalAlpha=1;
  }
- if(mode!=='award'){c.fillStyle=accent;c.fillRect(740,535,120,2);
+ if(mode!=='award'&&!(mode==='opening'&&t<6)){c.fillStyle=accent;c.fillRect(740,535,120,2);
  text(c,'THE YEAR IN ARTIFICIAL INTELLIGENCE',800,582,1400,23,'#af9b7c','500');}
 }
 
@@ -182,8 +183,10 @@ export function cinemaAwardShot(t){
 }
 // Dedicated opening path: concealed wide view -> macro detail -> hero -> title.
 const INTRO_KEYS=[
- {t:0,p:[2.7,2.9,9.4],q:[-.8,1.48,0]},
- {t:5,p:[2.2,2.7,8.1],q:[-.9,1.52,0]},
+ {t:0,p:[2.7,3.1,10.5],q:[0,1.48,0]},
+ {t:3.2,p:[.85,2.2,7.3],q:[0,1.48,0]},
+ {t:4.8,p:[.35,2.0,7.0],q:[0,1.48,0]},
+ {t:6,p:[.65,2.4,7.5],q:[-.65,1.52,0]},
  {t:8,p:[1.8,2.6,6.4],q:[-.75,1.75,0]},
  {t:11,p:[1.4,2.5,3.65],q:[.12,2.12,.08]},
  {t:14,p:[.55,2.25,2.25],q:[.12,1.94,.2]},
@@ -253,6 +256,7 @@ function openingCard(c,t){
  const {chapter:k}=openingState(t),W=960,H=540;
  const shade=(a,b,stop=.58)=>{const gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,a);gr.addColorStop(stop,a);gr.addColorStop(1,b);c.fillStyle=gr;c.fillRect(0,0,W,H);};
  const line=(x,y,w)=>{c.fillStyle='#c79b5b';c.fillRect(x,y,w,1.4);};
+ if(k.id==='reveal'){return;}
  if(k.id==='signal'||['reason','vision','agents'].includes(k.id)){
   c.fillStyle=k.id==='signal'?'rgba(9,6,4,.66)':'rgba(9,6,4,.49)';c.fillRect(0,0,W,H);
   // Oversize year / chapter numbers provide editorial depth.

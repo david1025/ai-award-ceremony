@@ -223,13 +223,13 @@ try {
     await saveStage('review/cinema-'+name+'.png');
   }
   await page.selectOption('#mode','opening');
-  for(const [t,expected] of [[5.5,0],[6,0],[6.3,0.3],[8.5,0],[9,0],[9.8,0.3],[12.5,0],[13,0],[16,0],[22,0],[25,0],[29,0]]){
+  for(const [t,expected] of [[0,0],[2,0],[4,0],[5.5,0],[6,0],[6.3,0.3],[9,0],[9.5,0],[10.3,0.3],[12.5,0],[13,0],[16,0],[22,0],[25,0],[29,0]]){
     await page.evaluate(t=>window.renderFrame(t),t);
     const opacity=Number(await page.locator('#stage').getAttribute('data-card-opacity'));
     if(expected===0)assert.ok(opacity<.001,'opening gap must contain no text at '+t);
     else assert.ok(opacity>0&&opacity<1,'opening card fades in after gap at '+t);
   }
-  for(const [t,id] of [[2.5,'signal'],[7.25,'reason'],[10.75,'vision'],[14.25,'agents'],[19,'craft'],[23.5,'hero'],[27,'honors'],[33.25,'title']]){
+  for(const [t,id] of [[2.5,'reveal'],[5,'reveal'],[7.5,'signal'],[11,'reason'],[14,'vision'],[17,'agents'],[20.25,'craft'],[23.5,'hero'],[27,'honors'],[33.25,'title']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
     const center=Number(await page.locator('#stage').getAttribute('data-opening-trophy-x'));
