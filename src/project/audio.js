@@ -81,9 +81,9 @@ export class CeremonyAudio{
     const buffer=this.buffers[e.id];if(!buffer||e.end<=start)continue;
     const at=Math.max(start,e.start),delay=at-start,sourceOffset=at-e.start;
     if(!e.loop&&sourceOffset>=buffer.duration)continue;
-    const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;
+    const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;const skip=e.sourceStart||0;if(e.loop&&skip)src.loopStart=skip;
     src.connect(this[e.track]);this.sources.push(src);
-    src.start(when+delay,e.loop?sourceOffset%buffer.duration:sourceOffset);
+    src.start(when+delay,e.loop?skip+sourceOffset%(buffer.duration-skip):sourceOffset);
     src.stop(when+Math.max(0,e.end-start));
     if(e.track==='voice')duckIntervals.push([when+delay,when+e.end-start]);
    }
@@ -110,7 +110,7 @@ export class CeremonyAudio{
   for(const e of plan.events){
    const buffer=this.buffers[e.id];if(!buffer)throw Error('音频未解码：'+e.id);
    const end=Math.min(seconds,e.end);if(end<=e.start)continue;
-   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;src.connect(tracks[e.track]);src.start(e.start);src.stop(end);
+   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;const skip=e.sourceStart||0;if(e.loop&&skip)src.loopStart=skip;src.connect(tracks[e.track]);src.start(e.start,skip);src.stop(end);
    if(e.track==='voice')intervals.push([e.start,end]);
   }
   intervals.sort((a,b)=>a[0]-b[0]);const merged=[];

@@ -382,6 +382,7 @@ function refreshCeremonyPreview(){
  $('ceremony-preview').src=presetUrl(ceremonyBase,$('ceremony-preset').value);
 }
 $('ceremony-credits').href=ceremonyBase+'audio/ceremony/index.html';
+$('ceremony-preview').onloadedmetadata=()=>{const p=$('ceremony-preview');if($('ceremony-preset').value==='five-armies.ogg'&&p.duration>25)p.currentTime=20;};
 $('ceremony-preset').onchange=refreshCeremonyPreview;
 refreshCeremonyPreview();
 async function applyCeremonyPresets(files){

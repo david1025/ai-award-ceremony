@@ -37,5 +37,17 @@
     "sha": "77858bd9f3da91c077f7aa6faee095c0bb26cf08",
     "bytes": 1569978,
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "file": "ceremony-reveal.wav",
+    "title": "荣耀揭晓",
+    "author": "AI Awards project",
+    "license": "CC0-1.0",
+    "source": "Original procedural synthesis; no external samples",
+    "notes": "2.4s original synthetic chord and impact",
+    "use": "获奖揭晓",
+    "sha": "18e8ec2d1f040f791dcb5e96fbe28bd24baab7bd",
+    "bytes": 105884,
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
   }
 ]

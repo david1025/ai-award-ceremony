@@ -2,9 +2,10 @@
 export const PRESETS=Object.freeze({
  'five-armies.ogg':{slot:'music',title:'Five Armies'},
  'space-ambient.ogg':{slot:'music',title:'Observing the Star'},
+ 'ceremony-reveal.wav':{slot:'winner',title:'荣耀揭晓'},
  'award-fanfare.ogg':{slot:'winner',title:'Award Fanfare'}
 });
-export const DEFAULT_PRESETS=Object.freeze(['five-armies.ogg','award-fanfare.ogg']);
+export const DEFAULT_PRESETS=Object.freeze(['five-armies.ogg','ceremony-reveal.wav']);
 export function presetUrl(base,file){
  if(!Object.hasOwn(PRESETS,file))throw Error('未知典礼音频');
  return base+'audio/ceremony/'+file;

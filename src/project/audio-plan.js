@@ -20,7 +20,7 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
  const list=mode==='full'?segments:mode==='opening'?[{id:'opening',kind:'opening',start:0,duration:sampleDuration}]:[{id:awardId,kind:'award',start:0,duration:sampleDuration}];
  const duration=mode==='full'?segments.at(-1).end:sampleDuration,events=[],warnings=[];
  const length=id=>Number(assets[id]?.duration)||0;
- if(length('music')>0)events.push({id:'music',track:'music',start:0,end:duration,loop:true});
+ if(length('music')>0){const skip=assets.music?.name==='five-armies.ogg'&&length('music')>25?20:0;events.push({id:'music',track:'music',start:0,end:duration,loop:true,...(skip?{sourceStart:skip}:{})});}
  function event(id,track,start,limit){
   const len=length(id);if(len<=0)return;
   const end=Math.min(start+len,limit);
