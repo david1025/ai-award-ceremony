@@ -1,3 +1,4 @@
+import {VERIFIED_SOURCES} from './verified-sources.js';
 // Source: docs/2026-ai-awards-production-brief.md. Do not claim real recordings.
 export const PRODUCTION_BRIEF = [
   {
@@ -381,4 +382,4 @@ export const PRODUCTION_BRIEF = [
 ];
 export const briefEntry=id=>PRODUCTION_BRIEF.find(x=>x.id===id);
 export function awardEvidence(award){const e=briefEntry(award?.id);return e&&award.title===e.title&&award.winner===e.winner&&award.reason===e.claim?e:null;}
-export function evidenceRegister(awards){return awards.map(a=>{const e=briefEntry(a.id);return {...e,active:!!awardEvidence(a),currentTitle:a.title,currentWinner:a.winner};});}
+export function evidenceRegister(awards,media={}){return awards.map(a=>{const e=briefEntry(a.id),m=media[a.id]?.record;return {...e,verified:VERIFIED_SOURCES[a.id],...(m?{mediaFile:m.name,mediaSource:m.source,mediaDate:m.date,mediaBasis:m.basis,mode:'用户提供截图（未独立核验）'}:{}),active:!!awardEvidence(a),currentTitle:a.title,currentWinner:a.winner};});}

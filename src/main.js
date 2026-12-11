@@ -1,3 +1,5 @@
+import {readEvidence,saveEvidence,deleteEvidence,decodeEvidence} from './project/evidence-media.js';
+import {VERIFIED_SOURCES} from './project/verified-sources.js';
 import {awardEvidence,evidenceRegister} from './project/production-brief.js';
 import {applyProductionBrief} from './project/project.js';
 import {transitionAt,chapterShot,blendShots,studioLighting,blendLighting,legacyKey,lerp,easeTransition} from './scene/chapter-transition.js';
@@ -111,6 +113,7 @@ overlayScene.add(overlayPlane);
 const openingFX=createOpeningFX();
 const blackoutScene=new T.Scene(),blackoutMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 blackoutScene.add(new T.Mesh(new T.PlaneGeometry(2,2),blackoutMaterial));
+const evidenceMedia={};let evidenceRevision=0,evidenceBusy=false;
 function getAward(){return currentAward();}
 function screen(t,mode,award,theme,logo,look='stage',citationEnd=30,options={}){
  // High-resolution textures are uploaded only when their content changes.
@@ -124,9 +127,11 @@ function screen(t,mode,award,theme,logo,look='stage',citationEnd=30,options={}){
   ?Math.floor(t*15)/15
   :opening?.graphicTime??(mode==='award'?q:mode==='intro'?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q);
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
- const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,citationEnd,options,mode==='closing'?awards:null]);
+ const evidenceId=mode==='opening'?({table:'a05',test:'a04',sound:'a03'}[chapter?.id]):mode==='award'&&awardEvidence(award)?award.id:null;
+ const media=evidenceMedia[evidenceId];
+ const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,citationEnd,options,evidenceRevision,evidenceId,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
- if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);const layout=drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look,citationEnd,options);$('stage').dataset.winnerLayout=layout?JSON.stringify(layout):'';overlayTex.needsUpdate=true;}
+ if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);const layout=drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look,citationEnd,{...options,evidenceMedia:media});$('stage').dataset.winnerLayout=layout?JSON.stringify(layout):'';overlayTex.needsUpdate=true;}
 }
 screen(0,'stage',getAward(),'gold',null);
 const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);venue.setTheme($('theme').value);
@@ -403,7 +408,7 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=10)?lastCaption:'';
  $('stage').dataset.interludeMotion=String(motionTime);$('stage').dataset.trophyYaw=String(trophy.rotation.y);
  $('stage').dataset.cameraPosition=JSON.stringify(camera.position.toArray());$('stage').dataset.chapterBlend=transition?String(u):'';$('stage').dataset.chapterTextLight=String(transition?.textLight??1);$('stage').dataset.keyLight=String(photo?light.key:key.intensity);
- $('stage').dataset.openingChapter=introState?.chapter.id||'';$('stage').dataset.evidence=award&&local>=13&&local<citationEnd&&awardEvidence(item)?item.id:'';
+ $('stage').dataset.openingChapter=introState?.chapter.id||'';$('stage').dataset.evidence=award&&local>=13&&local<citationEnd&&awardEvidence(item)?item.id:'';$('stage').dataset.evidenceImage=String(Boolean(award&&local>=13&&local<citationEnd&&awardEvidence(item)&&evidenceMedia[item.id]&&item.id!=='a15'&&(item.id!=='a09'||(local-13)/Math.max(.1,citationEnd-13)<.5)));
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';
  $('stage').dataset.hatchVisible=String(hatch.root.visible);$('stage').dataset.trophyReflection=String(reflection);
@@ -517,7 +522,14 @@ $('refresh-reasons').onclick=()=>{
  // Retain all explicitly saved scripts, including opening and closing.
  awards=next;saveProject();saveNarration();refreshAwardList();refreshEditor();refreshTimeline();render(time);notify('新版台本已应用，请重新生成对应旁白音频。');
 };
-$('export-evidence-register').onclick=()=>downloadText('2026-ai-awards-evidence-register.json',JSON.stringify(evidenceRegister(awards),null,2));
+$('export-evidence-register').onclick=()=>downloadText('2026-ai-awards-evidence-register.json',JSON.stringify(evidenceRegister(awards,evidenceMedia),null,2));
+const evidenceSelect=$('evidence-award');for(const a of defaultAwards())evidenceSelect.add(new Option(a.id+' · '+a.winner,a.id));
+function evidenceStatus(){const id=evidenceSelect.value,r=evidenceMedia[id]?.record,info=VERIFIED_SOURCES[id];$('evidence-status').textContent=(r?'已导入 '+r.name+' · '+r.date:'未导入截图，使用内置图解')+' | '+(info?.status||'')+' | '+(info?.missing||'');$('evidence-source-link').href=info?.urls[0]||'#';$('evidence-source-link').textContent='打开原始资料';$('evidence-source').value=r?.source||info?.urls[0]||'';$('evidence-date').value=r?.date||'2026-12-11';$('evidence-basis').value=r?.basis||'';}
+evidenceSelect.onchange=evidenceStatus;
+$('evidence-file').onchange=async e=>{const file=e.target.files[0],id=evidenceSelect.value;if(!file||evidenceBusy||exportBusy||backupBusy||recording){e.target.value='';return;}evidenceBusy=true;try{const record={id,name:file.name,source:$('evidence-source').value.trim(),date:$('evidence-date').value,basis:$('evidence-basis').value};const prepared=await decodeEvidence({...record,blob:file});await saveEvidence(record,file);evidenceMedia[id]=prepared;evidenceRevision++;evidenceStatus();render(time);refreshProductionOverview();}catch(err){$('evidence-status').textContent='导入失败：'+err.message;}finally{evidenceBusy=false;e.target.value='';}};
+$('evidence-remove').onclick=async()=>{if(evidenceBusy||exportBusy||backupBusy||recording)return;const id=evidenceSelect.value;evidenceBusy=true;try{await deleteEvidence(id);delete evidenceMedia[id];evidenceRevision++;evidenceStatus();render(time);refreshProductionOverview();}catch(err){$('evidence-status').textContent='删除失败：'+err.message;}finally{evidenceBusy=false;}};
+async function loadEvidence(){evidenceBusy=true;try{for(const r of await readEvidence()){try{evidenceMedia[r.id]=await decodeEvidence(r);}catch{}}evidenceRevision++;evidenceStatus();render(time);refreshProductionOverview();}catch(err){$('evidence-status').textContent='本地素材读取失败：'+err.message;}finally{evidenceBusy=false;}}
+evidenceStatus();
 $('reset-awards').onclick=()=>{if(recording||!confirm('恢复15个默认奖项？已上传的 Logo 将保留。'))return;awards=defaultAwards();selectedId='a15';refreshAwardList();refreshEditor();refreshTimeline();saveProject();render(time);};
 function refreshAudioChoices(){
  const sel=$('audio-slot'),old=sel.value;sel.replaceChildren();
@@ -767,7 +779,7 @@ async function loadAudio(){
  catch(e){audioStatus('本地音频读取失败：'+e.message);}
  finally{audioBusy=false;audioControls();refreshTimeline();render(time);$('audio-panel').dataset.ready='true';refreshProductionOverview();}
 }
-loadAudio();
+loadAudio();loadEvidence();
 async function loadLogos(){
  if(logoBusy)return;
  logoBusy=true;syncAssetControls();refreshLibrary();
@@ -832,7 +844,7 @@ function exportLock(value){
 function cancelExport(){if(exportAbort){exportAbort.abort();exportStatus('正在取消，释放编码资源…');}}
 $('cancel-export').onclick=cancelExport;$('quick-export-cancel').onclick=cancelExport;
 async function startExport(scopeOverride=null){
- if(exportBusy||recording||backupBusy||audioBusy||logoBusy)return;
+ if(exportBusy||recording||backupBusy||audioBusy||logoBusy||evidenceBusy){exportStatus('素材仍在读取，请稍后导出。');return;}
  const s=exportSettings(scopeOverride),name='ai-awards-'+s.mode+'-'+s.fps+'fps.'+s.format;
  if(s.jobs.length)return exportChapters(s);
  const oldMode=$('mode').value,oldTime=time;

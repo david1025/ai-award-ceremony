@@ -1,0 +1,2 @@
+model,period_start_utc,period_end_utc,captured_date,requests,tokens,scope,source,license,snapshot_version
+deepseek/deepseek-v4.1-flash-20260910,2026-10-16,2026-10-22,2026-10-23,609700570,23475740355117,public weekly top20,https://statvero.tech/models/usage/,CC BY 4.0 (OpenRouter source),f4bc9bc364105eabda3145e40069c2038b28a7c2bf660894c8728d07961630be

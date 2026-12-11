@@ -1,0 +1,5 @@
+condition,iteration_or_budget,qps,recall_constraint,source
+prior best 50-turn session (Claude Opus 4.6),50 turns,3547,>=95%,https://z.ai/blog/glm-5.1
+GLM-5.1 optimization,~90,6400,>=95%,https://z.ai/blog/glm-5.1
+GLM-5.1 optimization,~240,13400,>=95%,https://z.ai/blog/glm-5.1
+GLM-5.1 final,600+ iterations,21500,>=95%,https://z.ai/blog/glm-5.1

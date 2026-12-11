@@ -1,6 +1,6 @@
 // All choreography is pure time, shared by preview, seek and offline render.
 const clamp=x=>Math.max(0,Math.min(1,x));
-const smooth=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
+const smooth=x=>{x=clamp(x);return clamp(x*x*x*(x*(x*6-15)+10));};
 export const HATCH_TIMING=Object.freeze({unlock:.55,openStart:.8,openEnd:2.15,liftStart:2.25,liftEnd:4.7,holdEnd:6});
 export function hatchState(t){
  const aperture=smooth((t-HATCH_TIMING.openStart)/(HATCH_TIMING.openEnd-HATCH_TIMING.openStart));

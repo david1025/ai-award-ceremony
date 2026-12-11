@@ -29,7 +29,7 @@ export function openingState(value){
  const u=chapter?clamp((t-active.start)/(active.end-active.start)):0;
  return {chapter:active,u,alpha,graphicTime:(active.start+active.end)/2,
   sweep:[4,7,10,16].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
-  light:smooth((t-10)/5),reveal:t>=14.7?1:hatchState(Math.max(0,t-10)).lift,dark:1-smooth(t/.25)};
+  light:smooth((t-10)/5),reveal:t>=14.7-1e-9?1:hatchState(Math.max(0,t-10)).lift,dark:1-smooth(t/.25)};
 }
 export const CLOSING_CHAPTERS=[
  {id:'winners-1',start:0,end:10,name:'年度获奖名单 · 上篇'},

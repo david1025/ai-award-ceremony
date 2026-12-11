@@ -98,7 +98,7 @@ try {
   }
   await page.selectOption('#award-select','a15');
   await page.selectOption('#mode','full');
-  for(const [local,name] of [[14.6,'Opus 4.6 · Claude’s Cycles'],[18.7,'Opus 4.6 · Claude’s Cycles'],[22,'Opus 5.5 · 财报核对'],[28.6,'压轴奖杯']]){
+  for(const [local,name] of [[14.6,'Opus 4.6 · Claude’s Cycles'],[18,'Opus 4.6 · Claude’s Cycles'],[22,'Opus 5.5 · 财报核对'],[28.6,'压轴奖杯']]){
    await page.evaluate(t=>window.renderFrame(t),start('a15')+baseOffset(48,local));
    assert.ok((await page.locator('#shot').innerText()).endsWith(name));
    if(local<24.5)assert.equal(await page.locator('#stage').getAttribute('data-evidence'),'a15');
@@ -178,6 +178,13 @@ try {
     await saveStage('review/evidence-'+look+'-'+s.id+'.png');
    }
   }
+  await page.selectOption('#evidence-award','a01');
+  await page.fill('#evidence-source','https://example.com/source');await page.selectOption('#evidence-basis','self');
+  await page.locator('#evidence-file').setInputFiles({name:'test-evidence.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await page.waitForFunction(()=>document.querySelector('#evidence-status').textContent.includes('已导入 test-evidence.png'));
+  await page.evaluate(t=>window.renderFrame(t),start('a01')+baseOffset(22,18));
+  assert.equal(await page.locator('#stage').getAttribute('data-evidence-image'),'true');
+  await page.click('#evidence-remove');await page.waitForFunction(()=>document.querySelector('#evidence-status').textContent.includes('未导入截图'));
   await page.selectOption('#look','stage');
   // Verify a real uploaded image in final composited pixels, not only storage state.
   await page.selectOption('#award-select','a15');

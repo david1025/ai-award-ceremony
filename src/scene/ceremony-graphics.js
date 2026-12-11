@@ -513,12 +513,12 @@ function geometryCard(c,t,chapter){
  text(c,'单位距离概念示意',713,468,300,15,'#b29b7b','500');
 }
 
-function openingCard(c,t){
+function openingCard(c,t,media=null){
  const {chapter:k}=openingState(t),W=960,H=540;
  const shade=(a,b,stop=.58)=>{const gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,a);gr.addColorStop(stop,a);gr.addColorStop(1,b);c.fillStyle=gr;c.fillRect(0,0,W,H);};
  const line=(x,y,w)=>{c.fillStyle='#c79b5b';c.fillRect(x,y,w,1.4);};
  if(!k.title)return;
- if(['table','test','sound','exhibits'].includes(k.id)){drawOpeningExhibit(c,k.id,t);return;}
+ if(['table','test','sound','exhibits'].includes(k.id)){drawOpeningExhibit(c,k.id,t,media);return;}
  if(k.id==='honors'){
   const x=278;
   const gr=c.createLinearGradient(0,0,575,0);
@@ -596,7 +596,7 @@ function closingCard(c,t,awards,look){
 
 export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationEnd=30,options={}){
  const W=960,H=540;c.clearRect(0,0,W,H);
- if(mode==='opening'){openingCard(c,t);return;}
+ if(mode==='opening'){openingCard(c,t,options.evidenceMedia);return;}
  if(mode==='closing'){closingCard(c,t,awards,look);return;}
  if(mode==='opening'&&t>=21){
   c.save();c.globalAlpha=ease((t-21)/1.2);const grad=c.createLinearGradient(0,320,0,H);
@@ -605,7 +605,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationE
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
- if(mode==='award'&&awardPhase(t)==='reason'&&awardEvidence(award)){drawEvidence(c,awardEvidence(award),t,citationEnd);return;}
+ if(mode==='award'&&awardPhase(t)==='reason'&&awardEvidence(award)){drawEvidence(c,awardEvidence(award),t,citationEnd,options.evidenceMedia);return;}
  if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo,citationEnd,options);}
  else if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;

@@ -432,3 +432,8 @@ test('production brief preserves canonical ids and brands, migrates only untouch
  assert.equal(migrated[0].reason,'自定义保留');assert.equal(migrated[1].title,awards[1].title);assert.equal(migrated[8].brand,'Qwen');assert.equal(migrated[14].winner,'Claude Opus 系列');assert.equal(evidenceRegister(awards).filter(e=>e.mode==='示意'&&!e.mediaFile).length,15);
  assert.match(awards[10].reason,/6.10 亿次请求/);assert.match(awards[8].winner,/Qwen3.5-35B-A3B/);
 });
+
+import {VERIFIED_SOURCES} from '../src/project/verified-sources.js';
+import {claudeCycles,validateCycles} from '../src/project/claude-cycles.js';
+import {validateEvidenceRecord} from '../src/project/evidence-media.js';
+test('source snapshots preserve exact claims and the math construction is checked',()=>{assert.equal(Object.keys(VERIFIED_SOURCES).length,15);assert.ok(VERIFIED_SOURCES.a11.facts.includes('609700570 requests'));assert.ok(VERIFIED_SOURCES.a04.facts.some(x=>x.includes('21.5k QPS')));for(const m of [3,5,7,9])assert.ok(validateCycles(claudeCycles(m),m));assert.throws(()=>claudeCycles(4));assert.equal(claudeCycles(3).flatMap(c=>c.slice(0,-1)).length,81);assert.throws(()=>validateEvidenceRecord({id:'a01',source:'javascript:alert(1)'}));assert.equal(validateEvidenceRecord({id:'a01',name:'sample.png',source:'https://example.com',date:'2026-12-11',basis:'self'}).basis,'self');});
