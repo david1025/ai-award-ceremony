@@ -64,11 +64,15 @@ export function awardShot(t){
  return {name:({title:'奖项登场',winner:'获奖者揭晓',reason:'获奖理由'})[awardPhase(t)],
  position:interpolatePath(t,'p'),target:interpolatePath(t,'q'),rotation:.28*Math.sin(t/30*Math.PI)-.10*Math.sin(t/15*Math.PI)};
 }
-function text(c,value,x,y,max,size,color,weight='600'){
- c.textAlign='center';c.fillStyle=color;
+export function fitTextSize(c,value,maxWidth,size,minSize=18,weight='600'){
  const font=()=>weight+' '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';
- c.font=font();while(c.measureText(value).width>max&&size>18){size-=2;c.font=font();}
- c.fillText(value,x,y,max);
+ c.font=font();while(c.measureText(value||'').width>maxWidth&&size>minSize){size=Math.max(minSize,size-2);c.font=font();}
+ return size;
+}
+function text(c,value,x,y,max,size,color,weight='600',minSize=18){
+ c.textAlign='center';c.fillStyle=color;
+ size=fitTextSize(c,value,max,size,minSize,weight);
+ c.fillText(value,x,y,max);return size;
 }
 function logoFit(c,im,x,y,w,h){
  const iw=im?.naturalWidth||im?.width,ih=im?.naturalHeight||im?.height;
@@ -203,7 +207,7 @@ function cinematicCard(c,t,award,logo){
   const gr=c.createLinearGradient(0,0,960,0);gr.addColorStop(0,'rgba(10,7,5,.84)');gr.addColorStop(.58,'rgba(10,7,5,.60)');gr.addColorStop(1,'rgba(10,7,5,.06)');c.fillStyle=gr;c.fillRect(0,0,960,540);
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,144,780,21,'#e8c58a','500');
   laurel(c,84,271,1,.90);laurel(c,876,271,-1,.90);
-  text(c,award.title,480,289,720,64,'#fff1da','700');
+  text(c,award.title,480,289,640,64,'#fff1da','700',30);
   c.fillStyle='#cba36b';c.fillRect(410,326,140,2);
   text(c,'年度荣誉',480,367,720,26,'#e5c495','500');
  }else if(phase==='winner'){
@@ -214,7 +218,7 @@ function cinematicCard(c,t,award,logo){
   // A restrained neutral medallion guarantees dark logos remain legible.
   if(logo){c.fillStyle='#eee5d6';c.beginPath();c.roundRect(168,150,184,124,14);c.fill();}
   const hasLogo=logoFit(c,logo,180,160,160,104);
-  text(c,award.winner,x,hasLogo?353:291,440,78,'#fff1da','700');
+  text(c,award.winner,x,hasLogo?353:291,300,78,'#fff1da','700',28);
   laurel(c,55,320,1,.42);laurel(c,465,320,-1,.42);
   c.fillStyle='#d0a568';c.fillRect(195,393,130,2);
  }else{
@@ -345,7 +349,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
    c.fillStyle=grad;c.fillRect(0,0,W,H);
    text(c,'2026  /  AI MODEL AWARDS',480,165,850,22,'#d7b681','500');
    c.fillStyle='#d7b681';c.fillRect(420,188,120,1);
-   text(c,award.title,480,281,850,65,'#fff0d4','700');
+   text(c,award.title,480,281,760,65,'#fff0d4','700',30);
    text(c,'年度荣誉',480,345,850,24,'#d7b681','500');
   }else if(phase==='winner'){
    const grad=c.createLinearGradient(370,0,960,0);grad.addColorStop(0,'rgba(3,5,9,0)');grad.addColorStop(.32,'rgba(3,5,9,.86)');grad.addColorStop(1,'rgba(3,5,9,.97)');
@@ -355,7 +359,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
    // Neutral backing preserves dark and light official logo artwork.
    if(logo){c.fillStyle='#e9e4d9';c.beginPath();c.roundRect(555,139,306,112,12);c.fill();}
    const hasLogo=logoFit(c,logo,567,147,282,96);
-   text(c,award.winner,x,hasLogo?346:290,420,72,'#fff0d4','700');
+   text(c,award.winner,x,hasLogo?346:290,360,72,'#fff0d4','700',28);
    c.fillStyle='#d7b681';c.fillRect(510,408,396,1);
   }else{
    const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length);

@@ -57,6 +57,19 @@ try {
   await page.click('#play-award');
   assert.equal(await page.locator('#mode').inputValue(),'award');
   await page.click('#play');
+  // Uploaded brand logos are normalized, retained, and rendered on the winner card.
+  await page.selectOption('#logo-brand','Claude');
+  await page.locator('#logo').setInputFiles({name:'claude-logo.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" rx="12" fill="#fff"/><circle cx="40" cy="40" r="22" fill="#c9a063"/><text x="72" y="48" font-size="20" fill="#111">CLAUDE</text></svg>')});
+  await page.waitForFunction(()=>document.querySelector('#stage').dataset.logoReady==='true');
+  await page.evaluate(()=>window.renderFrame(10));
+  assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'true');
+  await page.locator('#stage').screenshot({path:'review/winner-logo.png',timeout:30000});
+  // Quick export now routes through the same deterministic 60 FPS exporter.
+  await page.selectOption('#export-format','webm');
+  await page.click('#record');
+  await page.waitForFunction(()=>document.querySelector('#stage').dataset.quickExportScope==='award'&&!document.querySelector('#cancel-export').disabled);
+  await page.click('#cancel-export');
+  await page.waitForFunction(()=>document.querySelector('#export-status').textContent==='已取消导出'&&document.querySelector('#cancel-export').disabled);
   await page.fill('#award-title','测试奖项');
   await page.fill('#award-winner','测试模型');
   await page.locator('#award-winner').blur();

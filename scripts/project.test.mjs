@@ -16,7 +16,7 @@ test('template time mapping and editable data validation',()=>{
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
 
-import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot} from '../src/scene/ceremony-graphics.js';
+import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot,fitTextSize} from '../src/scene/ceremony-graphics.js';
 test('continuous camera position, look target and trophy rotation through award phases',()=>{
  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
  for(const t of [5,7,13,17,22]){
@@ -25,6 +25,15 @@ test('continuous camera position, look target and trophy rotation through award 
   assert.ok(Math.abs(a.rotation-b.rotation)<.001);
   for(const field of ['position','target'])assert.ok(distance(a[field].map((x,i)=>(m[field][i]-x)/.001),b[field].map((x,i)=>(x-m[field][i])/.001))<.02);
  }
+});
+test('winner names shrink to stay inside the laurel safe area',()=>{
+ const c={font:'',measureText(value){const size=Number(this.font.match(/(\d+)px/)?.[1]||18);return {width:Array.from(value).length*size*.62};}};
+ const claude=fitTextSize(c,'Claude',300,78,28,'700');
+ const minimax=fitTextSize(c,'MiniMax',300,78,28,'700');
+ const deepseek=fitTextSize(c,'DeepSeek',300,78,28,'700');
+ const long=fitTextSize(c,'VeryLongModelName2026',300,78,28,'700');
+ assert.equal(claude,78);assert.ok(minimax<78);assert.ok(deepseek<78);assert.ok(long>=28);
+ assert.ok(Array.from('DeepSeek').length*deepseek*.62<=300);
 });
 test('wrap reason without losing characters',()=>{
  const c={measureText:s=>({width:Array.from(s).length*22})};
