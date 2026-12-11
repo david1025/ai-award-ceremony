@@ -15,7 +15,7 @@ export function openingState(t){
  t=30*clamp(t/30);
  const chapter=OPENING_CHAPTERS.find(c=>t<c.end)||OPENING_CHAPTERS.at(-1),u=clamp((t-chapter.start)/(chapter.end-chapter.start));
  const fade=chapter.end-chapter.start===2?.32:chapter.id==='title'?.85:.75;
- const alpha=smooth((t-chapter.start)/fade)*smooth((chapter.end-t)/(chapter.id==='title'?.65:fade));
+ const alpha=smooth((t-chapter.start)/fade)*(chapter.id==='title'?smooth((chapter.end-t)/.65):1);
  return {chapter,u,alpha,graphicTime:(chapter.start+chapter.end)/2,
   // Brief luminous sweeps are not black-frame cuts.
   sweep:[5,7,9,11,17,23].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
@@ -31,7 +31,7 @@ export const CLOSING_CHAPTERS=[
 export function closingState(t){
  t=35*clamp(t/35);
  const chapter=CLOSING_CHAPTERS.find(c=>t<c.end)||CLOSING_CHAPTERS.at(-1);
- const alpha=smooth((t-chapter.start)/.85)*smooth((chapter.end-t)/.85);
+ const alpha=smooth((t-chapter.start)/.85)*(chapter.id==='farewell'?smooth((chapter.end-t)/.85):1);
  return {chapter,alpha,graphicTime:(chapter.start+chapter.end)/2,dark:smooth((t-33.5)/1.5)};
 }
 // Program interludes share the same smooth title envelope. Only foreground
@@ -40,5 +40,5 @@ export function interludeState(kind,t){
  const span=kind==='intro'?25:kind==='rules'?10:5;
  const start=kind==='recap'?Math.min(3,Math.floor(Math.max(0,t)/5))*5:0;
  const end=start+span;
- return {alpha:smooth((t-start)/.65)*smooth((end-t)/.65),graphicTime:start+span/2};
+ return {alpha:smooth((t-start)/.65),graphicTime:start+span/2};
 }

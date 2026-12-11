@@ -9,13 +9,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
 import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
-import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
+import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, awardTransition, openingTransition, closingTransition, interludeTransition, reasonPages, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
 import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwardBrand } from './project/project.js';
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
 import { CeremonyAudio } from './project/audio.js';
 import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
-import { readNarration, writeNarration, scriptFor, makeCues, cueAt, toSrt } from './project/narration.js';
+import { readNarration, writeNarration, scriptFor, makeCues, captionPresentation, toSrt } from './project/narration.js';
 import { createBackup, validateBackup } from './project/backup.js';
 import { exportSpec, slicePlan } from './project/export-plan.js';
 import {openingState,closingState,interludeState} from './scene/opening-sequence.js';
@@ -48,7 +48,7 @@ const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:
 
 const screenCanvas=document.createElement('canvas');screenCanvas.width=3200;screenCanvas.height=1280;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const project=readProject();
-let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',selectedId='a15',activeSegment='',logoBusy=false;
+let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',lastTransitionKey='',selectedId='a15',activeSegment='',logoBusy=false;
 let cachedReason='',cachedReasonCount=1;
 function reasonCount(award){if(award.reason!==cachedReason){cachedReason=award.reason;cachedReasonCount=reasonPages(overlayCtx,award.reason).length;}return cachedReasonCount;}
 const currentAward=()=>awards.find(a=>a.id===selectedId)||awards[0];
@@ -57,14 +57,19 @@ if(project.warning)notify(project.warning);
 
 const overlayCanvas=document.createElement('canvas');overlayCanvas.width=1920;overlayCanvas.height=1080;
 const overlayCtx=overlayCanvas.getContext('2d');const overlayTex=new T.CanvasTexture(overlayCanvas);overlayTex.colorSpace=T.SRGBColorSpace;overlayTex.generateMipmaps=false;overlayTex.minFilter=T.LinearFilter;overlayTex.magFilter=T.LinearFilter;
+const transitionCanvas=document.createElement('canvas');transitionCanvas.width=1920;transitionCanvas.height=1080;
+const transitionCtx=transitionCanvas.getContext('2d');const transitionTex=new T.CanvasTexture(transitionCanvas);transitionTex.colorSpace=T.SRGBColorSpace;transitionTex.generateMipmaps=false;transitionTex.minFilter=T.LinearFilter;transitionTex.magFilter=T.LinearFilter;
 const overlayScene=new T.Scene(),overlayCamera=new T.OrthographicCamera(-1,1,1,-1,0,2);overlayCamera.position.z=1;
 const overlayMaterial=new T.MeshBasicMaterial({map:overlayTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
-overlayScene.add(new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial));
+const transitionMaterial=new T.MeshBasicMaterial({map:transitionTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+const transitionPlane=new T.Mesh(new T.PlaneGeometry(2,2),transitionMaterial);transitionPlane.renderOrder=0;
+const overlayPlane=new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial);overlayPlane.renderOrder=1;
+overlayScene.add(transitionPlane,overlayPlane);
 const openingFX=createOpeningFX();
 const blackoutScene=new T.Scene(),blackoutMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 blackoutScene.add(new T.Mesh(new T.PlaneGeometry(2,2),blackoutMaterial));
 function getAward(){return currentAward();}
-function screen(t,mode,award,theme,logo,look='stage'){
+function screen(t,mode,award,theme,logo,look='stage',transition=null){
  // High-resolution textures are uploaded only when their content changes.
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
@@ -74,6 +79,10 @@ function screen(t,mode,award,theme,logo,look='stage'){
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
  if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look);overlayTex.needsUpdate=true;}
+ const previous=transition?.previous;
+ const transitionKey=previous?JSON.stringify([previous.mode,previous.time,previous.award?.id,previous.award?.title,previous.award?.winner,previous.award?.reason,previous.logo?logoRevision:0,look,mode==='closing'?awards:null]):'';
+ if(transitionKey&&transitionKey!==lastTransitionKey){lastTransitionKey=transitionKey;transitionCtx.setTransform(2,0,0,2,0,0);drawOverlay(transitionCtx,previous.time,previous.mode,previous.award,previous.logo,awards,look);transitionTex.needsUpdate=true;}
+ if(!transitionKey)lastTransitionKey='';
 }
 screen(0,'stage',getAward(),'gold',null);
 const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);venue.setTheme($('theme').value);
@@ -174,7 +183,7 @@ const legacyHemi=scene.children.find(o=>o.isHemisphereLight);
 let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const pos=new Float32Array(3600);for(let i=0;i<pos.length;i+=3){pos[i]=(rand()-.5)*24;pos[i+1]=rand()*8;pos[i+2]=-6+rand()*3;}const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pos,3));const stars=new T.Points(pg,new T.PointsMaterial({color:0xd6ad68,size:.027,transparent:true,opacity:.45,depthWrite:false}));scene.add(stars);
 let time=0,playing=false,recording=false,rec=null,last=performance.now();
 const audio=new CeremonyAudio();let audioBusy=false,backupBusy=false,exportBusy=false,exportAbort=null;
-let narration=readNarration(segments),captionCues=[],sampleCues=[],lastCaption='';
+let narration=readNarration(segments),captionCues=[],sampleCues=[],lastCaption='',lastCaptionKey='',captionVisible=false;
 function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=$('look').value==='cinema'?CINEMA_VIEWS.wide:STAGE_VIEWS.wide;camera.position.set(...v.position);controls.target.set(...v.target);controls.update();return;}const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
 resetCamera();
 const sampleDuration=(mode=$('mode').value)=>narration.settings.auto&&['opening','award'].includes(mode)?Math.max(30,Math.ceil((audio.assets['voice:'+(mode==='opening'?'opening':selectedId)]?.duration||0)+1)):30;
@@ -183,6 +192,29 @@ function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardI
 function pauseTransport(){playing=false;audio.stop();}
 function playTransport(){playing=true;last=performance.now();try{audio.start(audioPlan(),time,()=>time).catch(e=>audioStatus('音频播放失败：'+e.message));}catch(e){audioStatus('音频播放失败：'+e.message);}}
 function audioStatus(message){$('audio-status').textContent=message;}
+function graphicTimeFor(kind,t,award){
+ if(kind==='opening')return openingState(t).graphicTime;
+ if(kind==='award')return awardGraphicTime(t,reasonCount(award));
+ if(kind==='closing')return closingState(t).graphicTime;
+ if(['intro','recap','rules'].includes(kind))return interludeState(kind,t).graphicTime;
+ return t;
+}
+function cardTransition(kind,local,segment,full,item,logo){
+ if(full&&segment&&segment.elapsed<.95){
+  const index=segments.findIndex(s=>s.id===segment.id);
+  if(index>0){
+   const previousSegment=segments[index-1],previousLocal=resolveFrame(segments,Math.max(0,previousSegment.end-.001)).local;
+   const progress=Math.max(0,Math.min(1,segment.elapsed/.95));const eased=progress*progress*(3-2*progress);
+   const previousAward=previousSegment.award||item,previousBrand=previousSegment.kind==='award'?resolveAwardBrand(previousAward):'';
+   const previousLogo=previousBrand?logoImages[previousBrand]||null:null;
+   const previous={mode:previousSegment.kind,time:graphicTimeFor(previousSegment.kind,previousLocal,previousAward),award:previousAward,logo:previousLogo};
+   return {previous,currentAlpha:eased,previousAlpha:1-eased,progress:eased};
+  }
+ }
+ const state=kind==='award'?awardTransition(local,reasonCount(item)):kind==='opening'?openingTransition(local):kind==='closing'?closingTransition(local):interludeTransition(kind,local);
+ if(!state)return null;
+ return {...state,previous:{mode:kind,time:state.previousTime,award:item,logo}};
+}
 function render(t,controlsUpdated=false){
  const mode=$('mode').value,full=mode==='full';
  const segment=full?resolveFrame(segments,t):null;
@@ -212,15 +244,21 @@ function render(t,controlsUpdated=false){
  const introState=opening&&photo?openingState(local):null;
  const outroState=kind==='closing'?closingState(local):null;
  const interlude=['intro','recap','rules'].includes(kind)?interludeState(kind,local):null;
- overlayMaterial.opacity=presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
- updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
- if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&lastCaption){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}const darkness=introState?.dark??outroState?.dark??0;if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
+ const baseOverlayAlpha=presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
+ const transition=cardTransition(kind,local,segment,full,item,logo);
+ const currentAlpha=transition?.currentAlpha??baseOverlayAlpha,previousAlpha=transition?.previousAlpha??0;
+ overlayMaterial.opacity=currentAlpha;transitionMaterial.opacity=previousAlpha;
+ overlayPlane.position.y=-.018*(1-currentAlpha);overlayPlane.scale.setScalar(.992+.008*currentAlpha);
+ transitionPlane.position.y=.012*(transition?.progress??0);transitionPlane.scale.setScalar(1+.004*(transition?.progress??0));
+ updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage',transition);composer.render();
+ if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}const darkness=introState?.dark??outroState?.dark??0;if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
  if(photo&&award){const center=new T.Vector3(0,1.4,0).project(camera);$('stage').dataset.trophyScreenX=String((center.x+1)/2);$('stage').dataset.plaqueFacingError=String(Math.abs(trophy.rotation.y-Math.atan2(camera.position.x,camera.position.z)));}else{delete $('stage').dataset.trophyScreenX;delete $('stage').dataset.plaqueFacingError;}$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
  $('stage').dataset.awardId=award?item.id:'';$('stage').dataset.logoReady=String(Boolean(logo));
  $('stage').dataset.awardPhase=presentation?.phase||'';
  $('stage').dataset.awardOpacity=String(presentation?.alpha??0);
+ $('stage').dataset.cardTransition=String(Boolean(transition));$('stage').dataset.cardCurrentAlpha=String(currentAlpha);$('stage').dataset.cardPreviousAlpha=String(previousAlpha);
  $('stage').dataset.logoBrand=brand;
  $('stage').dataset.logoVisible=String(Boolean(presentation?.winnerVisible&&logo));
  $('stage').dataset.reasonVisible=String(Boolean(presentation?.reasonVisible));
@@ -365,18 +403,27 @@ $('audio-mute').onchange=e=>audio.setMix({...audio.mix,muted:e.target.checked});
 const captionCanvas=document.createElement('canvas');captionCanvas.width=1920;captionCanvas.height=1080;
 const captionCtx=captionCanvas.getContext('2d'),captionTex=new T.CanvasTexture(captionCanvas);
 captionTex.colorSpace=T.SRGBColorSpace;captionTex.generateMipmaps=false;captionTex.minFilter=T.LinearFilter;
-const captionScene=new T.Scene();captionScene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:captionTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false})));
+const captionScene=new T.Scene(),captionMaterial=new T.MeshBasicMaterial({map:captionTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+captionScene.add(new T.Mesh(new T.PlaneGeometry(2,2),captionMaterial));
 function renderCaption(cues,t){
- const value=narration.settings.subtitles?cueAt(cues,t):'';
- if(value===lastCaption)return;lastCaption=value;
+ const state=captionPresentation(narration.settings.subtitles?cues:[],t);
+ const current=state.current?.text||'',previous=state.previous?.text||'';
+ const signature=[current,previous,state.currentAlpha.toFixed(3),state.previousAlpha.toFixed(3)].join('|');
+ lastCaption=current;captionVisible=state.currentAlpha>.001||state.previousAlpha>.001;
+ if(signature===lastCaptionKey)return;lastCaptionKey=signature;
  captionCtx.clearRect(0,0,1920,1080);
- if(value){
-  let size=42;const c=captionCtx;c.textAlign='center';c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';
+ const draw=(value,alpha,offset)=>{
+  if(!value||alpha<=.001)return;
+  const c=captionCtx;c.save();c.globalAlpha=alpha;
+  let size=42;c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';c.textAlign='center';
   while(c.measureText(value).width>1670&&size>28){size-=2;c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';}
-  const w=Math.min(1770,c.measureText(value).width+70);
-  c.fillStyle='rgba(0,0,0,.74)';c.beginPath();c.roundRect((1920-w)/2,978,w,70,12);c.fill();
-  c.fillStyle='#fff6e6';c.fillText(value,960,1027,1670);
- }
+  const w=Math.min(1770,c.measureText(value).width+70),scale=.985+.015*alpha;
+  c.translate(960,1013+offset);c.scale(scale,scale);
+  c.fillStyle='rgba(0,0,0,.74)';c.beginPath();c.roundRect(-w/2,-35,w,70,12);c.fill();
+  c.fillStyle='#fff6e6';c.fillText(value,0,14,1670);c.restore();
+ };
+ draw(previous,state.previousAlpha,-8*(1-state.previousAlpha));
+ draw(current,state.currentAlpha,8*(1-state.currentAlpha));
  captionTex.needsUpdate=true;
 }
 function refreshCues(){

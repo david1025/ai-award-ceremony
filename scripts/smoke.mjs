@@ -141,12 +141,21 @@ try {
   assert.ok(await logoPixels()>3000,'Claude logo remains correct when another award is selected in editor');
   await page.selectOption('#award-select','a15');
   await page.selectOption('#mode','award');
-  for(const [t,kind] of [[7,'zero'],[7.6,'partial'],[10,'full'],[12.5,'partial'],[13,'zero'],[20,'full'],[29.4,'partial'],[30,'zero']]){
+  for(const [t,kind] of [[7,'zero'],[7.6,'partial'],[10,'full'],[12.5,'full'],[13,'zero'],[20,'full'],[29.4,'partial'],[30,'zero']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     const opacity=Number(await page.locator('#stage').getAttribute('data-award-opacity'));
     if(kind==='zero')assert.ok(opacity<.001);
     else if(kind==='full')assert.ok(opacity>.99);
     else assert.ok(opacity>0&&opacity<1);
+  }
+  // Award cards cross-fade with the outgoing card still visible underneath.
+  for(const [t,expected] of [[7,[0,1]],[7.475,[.5,.5]],[8,[1,0]],[13,[0,1]],[13.475,[.5,.5]],[14,[1,0]]]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    const current=Number(await page.locator('#stage').getAttribute('data-card-current-alpha'));
+    const previous=Number(await page.locator('#stage').getAttribute('data-card-previous-alpha'));
+    assert.ok(Math.abs(current-expected[0])<.08,'current card opacity at '+t+': '+current);
+    assert.ok(Math.abs(previous-expected[1])<.08,'previous card opacity at '+t+': '+previous);
+    assert.ok(Math.abs(current+previous-1)<.01,'no empty flash at '+t);
   }
   // New photographic composition and actual uploaded logo pixels on the LEFT.
   await page.selectOption('#look','cinema');
@@ -165,6 +174,12 @@ try {
     await page.locator('#stage').screenshot({path:'review/cinema-'+name+'.png',timeout:30000});
   }
   await page.selectOption('#mode','opening');
+  for(const [t,expected] of [[5,[0,1]],[5.42,[.5,.5]],[6,[1,0]]]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    const current=Number(await page.locator('#stage').getAttribute('data-card-current-alpha'));
+    const previous=Number(await page.locator('#stage').getAttribute('data-card-previous-alpha'));
+    assert.ok(Math.abs(current-expected[0])<.12&&Math.abs(previous-expected[1])<.12,'opening chapter crossfade at '+t);
+  }
   for(const [t,id] of [[2.5,'signal'],[6,'reason'],[8,'vision'],[10,'agents'],[14,'craft'],[18.5,'hero'],[21.5,'honors'],[26,'title']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
@@ -254,6 +269,11 @@ try {
     assert.equal(await page.locator('#stage').getAttribute('data-closing-chapter'),id);
     await page.locator('#stage').screenshot({path:'review/cinema-closing-'+id+'.png',timeout:30000});
   }
+  await page.evaluate(()=>window.renderFrame(455));
+  assert.equal(await page.locator('#stage').getAttribute('data-closing-chapter'),'winners-2');
+  assert.equal(await page.locator('#stage').getAttribute('data-card-transition'),'true');
+  assert.ok(Math.abs(Number(await page.locator('#stage').getAttribute('data-card-current-alpha')))<.001);
+  assert.ok(Math.abs(Number(await page.locator('#stage').getAttribute('data-card-previous-alpha'))-1)<.001);
   await page.evaluate(()=>window.renderFrame(480));
   assert.equal(await page.locator('#stage').getAttribute('data-closing-dark'),'1');
   assert.deepEqual(errors,[]);

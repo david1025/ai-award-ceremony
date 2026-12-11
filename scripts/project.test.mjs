@@ -64,14 +64,15 @@ test('canonical brand repairs persisted mismatch without overriding explicit tex
 test('smooth opacity envelope for all cards and pagination, including final fade',()=>{
  for(const count of [1,2,3,4]){
   for(const boundary of [0,7,13,30,...Array.from({length:count-1},(_,i)=>13+17*(i+1)/count)]){
-   assert.ok(awardPresentation(boundary,count).alpha<1e-8);
-   assert.ok(awardPresentation(Math.max(0,boundary-.001),count).alpha<.0001);
-   assert.ok(awardPresentation(Math.min(30,boundary+.001),count).alpha<.0001);
+   if(boundary===0){assert.ok(awardPresentation(0,count).alpha<1e-8);assert.ok(awardPresentation(.001,count).alpha<.0001);}
+   else if(boundary===30)assert.ok(awardPresentation(boundary,count).alpha<1e-8);
+   else {assert.ok(awardPresentation(boundary,count).alpha<1e-8);assert.ok(awardPresentation(boundary-.001,count).alpha>.99);assert.ok(awardPresentation(boundary+.001,count).alpha<.0001);}
   }
  }
  assert.equal(awardPresentation(10).alpha,1);
  assert.equal(awardPresentation(2).alpha,1);
  assert.ok(awardPresentation(7.6).alpha>0&&awardPresentation(7.6).alpha<1);
+ assert.equal(awardPresentation(12.5).alpha,1);
 });
 
 test('cinema camera is continuous and places trophy on the right during reveal',()=>{
@@ -96,7 +97,15 @@ test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  assert.equal(validateMix({music:9,fx:-2}).music,1);assert.equal(validateMix({music:9,fx:-2}).fx,0);
 });
 
-import {scriptFor,makeCues,cueAt,toSrt,validateNarration} from '../src/project/narration.js';
+import {scriptFor,makeCues,cueAt,toSrt,validateNarration,captionPresentation} from '../src/project/narration.js';
+test('subtitle cue text fades and cross-fades without a blank frame',()=>{
+ const cues=[{start:0,end:1,text:'上一句'},{start:1,end:2,text:'下一句'}];
+ const start=captionPresentation(cues,0),middle=captionPresentation(cues,1.11),end=captionPresentation(cues,2.22);
+ assert.equal(start.current.text,'上一句');assert.equal(start.currentAlpha,0);
+ assert.ok(Math.abs(middle.currentAlpha-.5)<.02);assert.ok(Math.abs(middle.previousAlpha-.5)<.02);
+ assert.ok(Math.abs(middle.currentAlpha+middle.previousAlpha-1)<.001);
+ assert.equal(end.current,null);assert.ok(end.previousAlpha<.01);
+});
 test('optional extended timing preserves phase order and avoids truncating narration',()=>{
  const a=defaultAwards(),assets={'voice:a15':{duration:65},'voice:opening':{duration:37}};
  const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,506);
@@ -120,6 +129,7 @@ test('1080p60 export schedules every frame at fixed time, independent of realtim
 });
 
 import {openingState,OPENING_CHAPTERS,closingState,CLOSING_CHAPTERS,interludeState} from '../src/scene/opening-sequence.js';
+import {awardTransition,openingTransition,closingTransition,interludeTransition} from '../src/scene/ceremony-graphics.js';
 test('opening chapters span 30 seconds, cache plates, and preserve continuous camera',()=>{
  assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,30);
  for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
@@ -127,6 +137,15 @@ test('opening chapters span 30 seconds, cache plates, and preserve continuous ca
  assert.equal(openingState(30).dark,1);assert.equal(openingState(0).dark,1);
 });
 
+test('award, opening, recap and closing cards cross-fade with no blank gap',()=>{
+ for(const [fn,t] of [[awardTransition,7],[awardTransition,13],[openingTransition,5],[closingTransition,10]]){
+  const state=fn(t);assert.ok(state);assert.equal(state.currentAlpha,0);assert.equal(state.previousAlpha,1);
+  const mid=fn(t+state.duration/2);assert.ok(mid);assert.ok(Math.abs(mid.currentAlpha-.5)<.02);assert.ok(Math.abs(mid.currentAlpha+mid.previousAlpha-1)<.001);
+  assert.equal(fn(t+state.duration),null);
+ }
+ const recap=interludeTransition('recap',5);assert.ok(recap);assert.equal(recap.previousTime,2.5);
+ assert.equal(interludeTransition('intro',5),null);
+});
 test('clean hero reveal and single honor title with camera-facing engraving',()=>{
  assert.equal(openingState(18.5).chapter.title,'');
  assert.equal(openingState(20.3).chapter.id,'honors');
