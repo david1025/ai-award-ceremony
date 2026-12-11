@@ -208,14 +208,14 @@ try {
   assert.ok(await logoPixels()>3000,'Claude logo remains correct when another award is selected in editor');
   await page.selectOption('#award-select','a15');
   await page.selectOption('#mode','award');
-  for(const [t,kind] of [[6.2,'partial'],[7,'zero'],[7.6,'zero'],[8.1,'zero'],[8.5,'partial'],[9,'full'],[12.5,'partial'],[13,'zero'],[14.1,'zero'],[14.5,'partial'],[15,'full'],[29.5,'partial'],[30,'zero']]){
+  for(const [t,kind] of [[6.2,'partial'],[7,'zero'],[7.6,'zero'],[8.1,'zero'],[8.2,'partial'],[8.5,'full'],[9,'full'],[12.8,'partial'],[13,'zero'],[13.2,'partial'],[13.6,'full'],[15,'full'],[29.5,'partial'],[30,'zero']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     const opacity=Number(await page.locator('#stage').getAttribute('data-award-opacity'));
     if(kind==='zero')assert.ok(opacity<.001,'expected a blank gap at '+t+': '+opacity);
     else if(kind==='full')assert.ok(opacity>.99,'expected readable hold at '+t+': '+opacity);
     else assert.ok(opacity>0&&opacity<1,'expected a slow fade at '+t+': '+opacity);
   }
-  // The overlay now draws one text card only; the intervening gap is empty.
+  // The overlay now draws one text card only; the winner-to-citation handoff has no second dead-air gap.
   // New photographic composition and actual uploaded logo pixels on the LEFT.
   await page.selectOption('#look','cinema');
   await page.selectOption('#mode','award');
