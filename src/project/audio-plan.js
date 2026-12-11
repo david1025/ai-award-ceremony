@@ -61,7 +61,7 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30,o
   if(s.kind==='award'){
    event('fx:suspense','fx',s.start+offset(5.7),s.start+offset(8.1));
    event('fx:applause','fx',s.start+offset(10.6),Math.min(end,s.start+offset(14.1)));
-   for(const [id,local] of [['title',0],['winner',8.1],['reason',14.1]]){
+   for(const [id,local] of [['title',0],['winner',8.32],['reason',13.05]]){
     const offset=(mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30)+(id==='title'?leadIn:0);
     event(id,'fx',s.start+offset,end);
    }
