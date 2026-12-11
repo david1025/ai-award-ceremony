@@ -17,8 +17,8 @@ try {
     await fsWriteFile(path,Buffer.from(data.slice(data.indexOf(',')+1),'base64'));
   };
   assert.equal(await page.locator('#look').inputValue(),'cinema');
-  assert.equal(await page.locator('#app-version').innerText(),'V0.2.15');
-  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.15');
+  assert.equal(await page.locator('#app-version').innerText(),'V0.2.16');
+  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.16');
   await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
@@ -117,6 +117,25 @@ try {
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-segment'),id);
   }
+  // Verify opening -> formal ceremony is continuous even when seeking directly.
+  for(const look of ['stage','cinema']){
+   await page.selectOption('#look',look);
+   for(const [t,phase] of [[36,'out'],[37,'black'],[37.7,'background'],[38.6,'text'],[39.5,'text'],[40.5,'hold']]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    const stage=page.locator('#stage'),dark=Number(await stage.getAttribute('data-scene-dark')),alpha=Number(await stage.getAttribute('data-card-opacity'));
+    if(phase==='out')assert.ok(dark>0&&dark<1);
+    if(phase==='black'){
+     assert.equal(dark,1);assert.equal(alpha,0);
+     const max=await stage.locator('canvas').evaluate(canvas=>{const sample=document.createElement('canvas');sample.width=16;sample.height=9;const ctx=sample.getContext('2d');ctx.drawImage(canvas,0,0,16,9);const pixels=ctx.getImageData(0,0,16,9).data;let max=0;for(let i=0;i<pixels.length;i++)if(i%4!==3)max=Math.max(max,pixels[i]);return max;});
+     assert.ok(max<5,'handoff must be black in the actual rendered canvas: '+max);
+    }
+    if(phase==='background'){assert.ok(dark>0&&dark<1);assert.equal(alpha,0);}
+    if(phase==='text')assert.ok(alpha>0&&alpha<1);
+    if(phase==='hold'){assert.equal(dark,0);assert.ok(alpha>.99);}
+    if(look==='cinema')await saveStage('review/ceremony-handoff-'+t+'.png');
+   }
+  }
+  await page.selectOption('#look','stage');
   // Verify a real uploaded image in final composited pixels, not only storage state.
   await page.selectOption('#award-select','a15');
   await page.selectOption('#award-brand','Claude');

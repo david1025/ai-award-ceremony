@@ -30,7 +30,7 @@ export function openingState(value){
  const u=chapter?clamp((t-active.start)/(active.end-active.start)):0;
  return {chapter:active,u,alpha,graphicTime:(active.start+active.end)/2,
   sweep:[6,9.5,13,16.5,22.5,25.5,29.5].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
-  light:smooth((t-12)/9),dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-.8))/.8))};
+  light:smooth((t-12)/9),dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-1.5))/1.5))};
 }
 export const CLOSING_CHAPTERS=[
  {id:'winners-1',start:0,end:10,name:'年度获奖名单 · 上篇'},
@@ -46,8 +46,17 @@ export function closingState(value){
  const alpha=chapter?cardAlpha(t,active.start,active.end,0,.8,.85):0;
  return {chapter:active,alpha,graphicTime:(active.start+active.end)/2,dark:smooth((t-(CLOSING_DURATION-1.5))/1.5)};
 }
+// Fade through black at the ceremony handoff. Background appears first,
+ // then the opening card fades in independently, with no overlapping title.
+export function ceremonyEntrance(t){
+ return {dark:1-smooth(t/2.4),alpha:smooth((t-1.2)/2.2)};
+}
 export function interludeState(kind,t){
  const span=kind==='intro'?25:kind==='rules'?10:20;
+ if(kind==='intro'){
+  const entrance=ceremonyEntrance(t);
+  return {alpha:entrance.alpha*smooth((span-t)/1.1),dark:entrance.dark,graphicTime:span/2};
+ }
  if(kind==='recap'){
   const index=Math.min(3,Math.floor(Math.max(0,t)/5)),start=index*5,end=start+5;
   const active=t>=start&&t<end;

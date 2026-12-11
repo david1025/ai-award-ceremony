@@ -411,7 +411,8 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
  const boundaries=mode==='opening'&&look!=='cinema'?[7,14,21]:[];
  let fade=0;
  if(mode==='opening'){
-  fade=Math.max(1-ease(t/.7),ease((t-29.4)/.6));
+  // Beginning and ending blackouts are applied to the whole scene by main.js.
+  // Only retain the legacy stage's internal cut accents here.
   for(const cut of boundaries){const d=Math.abs(t-cut);if(d<.18)fade=Math.max(fade,.66*(1-d/.18));}
  }
  if(fade>0){c.fillStyle='rgba(0,0,0,'+fade+')';c.fillRect(0,0,W,H);}

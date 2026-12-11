@@ -190,7 +190,7 @@ function cardOpacity(kind,local,segment,full,baseAlpha){
  let alpha=baseAlpha;
  if(full&&segment){
   const index=segments.findIndex(s=>s.id===segment.id),gap=index===0?0:1.0,fadeIn=.75,fadeOut=.8;
-  const incoming=segment.elapsed<gap?0:segment.elapsed<gap+fadeIn?smoothAlpha((segment.elapsed-gap)/fadeIn):1;
+  const incoming=kind==='intro'?1:segment.elapsed<gap?0:segment.elapsed<gap+fadeIn?smoothAlpha((segment.elapsed-gap)/fadeIn):1;
   const remaining=segment.duration-segment.elapsed,outgoing=remaining<fadeOut?smoothAlpha(remaining/fadeOut):1;
   alpha*=incoming*outgoing;
  }
@@ -222,17 +222,20 @@ function render(t,controlsUpdated=false){
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
  const presentation=award?awardPresentation(local,reasonCount(item)):null;
- const introState=opening&&photo?openingState(local):null;
+ const openingFade=opening?openingState(local):null;
+ const introState=photo?openingFade:null;
  const outroState=kind==='closing'?closingState(local):null;
  const interlude=['intro','recap','rules'].includes(kind)?interludeState(kind,local):null;
  const baseOverlayAlpha=presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
  const currentAlpha=cardOpacity(kind,local,segment,full,baseOverlayAlpha);
+ // Keep a continuous full-frame fade across the opening/intro boundary.
+ const darkness=openingFade?.dark??outroState?.dark??interlude?.dark??0;
  // One texture and one opacity envelope: two text cards can never overlap.
  overlayMaterial.opacity=currentAlpha;
  overlayPlane.position.y=-.018*(1-currentAlpha);
  overlayPlane.scale.setScalar(.992+.008*currentAlpha);
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
- if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}const darkness=introState?.dark??outroState?.dark??0;if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
+ if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
  if(photo&&award){const center=new T.Vector3(0,1.4,0).project(camera);$('stage').dataset.trophyScreenX=String((center.x+1)/2);$('stage').dataset.plaqueFacingError=String(Math.abs(trophy.rotation.y-Math.atan2(camera.position.x,camera.position.z)));}else{delete $('stage').dataset.trophyScreenX;delete $('stage').dataset.plaqueFacingError;}$('stage').dataset.mode=mode;$('stage').dataset.frame=t.toFixed(3);$('stage').dataset.segment=segment?.id||kind;
@@ -249,6 +252,7 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.openingChapter=introState?.chapter.id||'';
  $('stage').dataset.closingChapter=outroState?.chapter.id||'';
  $('stage').dataset.closingDark=String(outroState?.dark??0);
+ $('stage').dataset.sceneDark=String(darkness);
  if(introState){const center=new T.Vector3(0,1.45,0).project(camera);$('stage').dataset.openingTrophyX=String((center.x+1)/2);}else delete $('stage').dataset.openingTrophyX;
  const id=segment?.id||'';if(id!==activeSegment){activeSegment=id;document.querySelectorAll('[data-segment]').forEach(b=>b.classList.toggle('active',b.dataset.segment===id));}
  inspectionDirty=false;$('stage').dataset.renderCount=String(++renderCount);

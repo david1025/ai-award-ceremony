@@ -155,8 +155,22 @@ test('1080p60 export schedules every frame at fixed time, independent of realtim
  const p=slicePlan({duration:30,events:[{start:0,end:30},{start:7,end:8}]},3);assert.deepEqual(p.events,[{start:0,end:3}]);
 });
 
-import {openingState,OPENING_CHAPTERS,closingState,CLOSING_CHAPTERS,interludeState} from '../src/scene/opening-sequence.js';
+import {openingState,OPENING_CHAPTERS,closingState,CLOSING_CHAPTERS,interludeState,ceremonyEntrance} from '../src/scene/opening-sequence.js';
 
+test('opening and ceremony handoff fades through black, then reveals text slowly',()=>{
+ assert.equal(openingState(37).dark,1);
+ assert.ok(openingState(36).dark>0&&openingState(36).dark<1);
+ assert.equal(ceremonyEntrance(0).dark,1);assert.equal(ceremonyEntrance(0).alpha,0);
+ assert.equal(ceremonyEntrance(1.2).alpha,0);
+ assert.ok(ceremonyEntrance(2).alpha>0&&ceremonyEntrance(2).alpha<1);
+ assert.equal(ceremonyEntrance(2.4).dark,0);
+ assert.ok(ceremonyEntrance(3).alpha<1);
+ assert.equal(ceremonyEntrance(3.4).alpha,1);
+ let previous=ceremonyEntrance(0);
+ for(let i=1;i<=240;i++){const state=ceremonyEntrance(i/60);assert.ok(state.dark<=previous.dark+1e-9);assert.ok(state.alpha>=previous.alpha-1e-9);previous=state;}
+ assert.equal(interludeState('intro',0).dark,1);assert.equal(interludeState('intro',1).alpha,0);
+ assert.ok(interludeState('intro',2.5).alpha<1);assert.equal(interludeState('intro',4).alpha,1);
+});
 test('opening chapters use sequential cards with one-second blank gaps',()=>{
  assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,37);
  for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
