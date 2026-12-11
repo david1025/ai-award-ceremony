@@ -65,7 +65,7 @@ export async function encodeMovie({canvas,renderFrame,seconds,fps=60,bitrate=160
     sound.close();
    };
    // Concurrent producers permit muxer backpressure between the two tracks.
-   await Promise.all([videoTask(),audioTask()]);check(signal);
+   const tasks=[videoTask(),audioTask()];try{await Promise.all(tasks);}catch(error){cancel();await Promise.allSettled(tasks);throw error;}check(signal);
    onProgress(spec.frames,spec.frames,'finalizing');await output.finalize();check(signal);
    if(file){await file.close();file=null;}
    finalized=true;

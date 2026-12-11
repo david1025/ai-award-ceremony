@@ -27,7 +27,7 @@ import {encodeWav,creditsText,gitBlobHash} from './project/audio-delivery.js';
 import { TRACKS, buildAudioPlan, stageOffset, musicStart } from './project/audio-plan.js';
 import { readNarration, writeNarration, scriptFor, makeCues, captionPresentation, toSrt } from './project/narration.js';
 import { createBackup, validateBackup } from './project/backup.js';
-import { exportSpec, slicePlan } from './project/export-plan.js';
+import { exportSpec, slicePlan, rangePlan, chapterJobs, safeFilename, remainingSeconds } from './project/export-plan.js';
 import {openingState,closingState,interludeState,OPENING_DURATION} from './scene/opening-sequence.js';
 import {createOpeningFX} from './scene/opening-fx.js';
 import './style.css';
@@ -666,13 +666,14 @@ $('record').onclick=()=>{
 };
 function exportSettings(scopeOverride=null){
  const mode=scopeOverride||$('export-scope').value,fps=Number($('export-fps').value),bitrate=Number($('export-bitrate').value)*1e6;
- const length=mode==='full'?segments.at(-1).end:mode==='sample'?Math.min(3,sampleDuration('award')):sampleDuration(mode);
- return {mode,fps,bitrate,length,format:$('export-format').value,spec:exportSpec(length,fps,bitrate)};
+ const jobs=chapterJobs(segments,mode,$('export-chapter').value||selectedId);const length=jobs.length?jobs.reduce((sum,j)=>sum+j.length,0):mode==='full'?segments.at(-1).end:mode==='sample'?Math.min(3,sampleDuration('award')):sampleDuration(mode);
+ return {mode,fps,bitrate,length,jobs,format:$('export-format').value,spec:exportSpec(length,fps,bitrate)};
 }
 function refreshExportInfo(){
- const s=exportSettings();$('export-info').textContent='1920×1080 · '+s.fps+' FPS · '+s.spec.frames.toLocaleString()+' 帧 · 预计 '+(s.spec.estimatedBytes/1e6).toFixed(0)+' MB（码率估算）';
+ const select=$('export-chapter'),old=select.value;select.replaceChildren(...segments.map(s=>new Option(s.label,s.id)));select.value=segments.some(s=>s.id===old)?old:selectedId;$('export-chapter-label').hidden=$('export-scope').value!=='chapter';
+ const s=exportSettings();$('export-info').textContent=(s.jobs.length?s.jobs.length+' 个文件 · ':'')+'1920×1080 · '+s.fps+' FPS · '+s.spec.frames.toLocaleString()+' 帧 · 预计 '+(s.spec.estimatedBytes/1e6).toFixed(0)+' MB（码率估算）';
 }
-for(const id of ['export-scope','export-fps','export-bitrate','export-format'])$(id).onchange=refreshExportInfo;
+for(const id of ['export-scope','export-chapter','export-fps','export-bitrate','export-format'])$(id).onchange=refreshExportInfo;
 function exportLock(value){
  exportBusy=value;backupLock(value);
  document.querySelectorAll('#export-panel input,#export-panel select,#export-panel button').forEach(e=>e.disabled=value);
@@ -683,6 +684,7 @@ $('cancel-export').onclick=cancelExport;$('quick-export-cancel').onclick=cancelE
 async function startExport(scopeOverride=null){
  if(exportBusy||recording||backupBusy||audioBusy||logoBusy)return;
  const s=exportSettings(scopeOverride),name='ai-awards-'+s.mode+'-'+s.fps+'fps.'+s.format;
+ if(s.jobs.length)return exportChapters(s);
  const oldMode=$('mode').value,oldTime=time;
  let handle=null;exportAbort=new AbortController();const signal=exportAbort.signal;
  pauseTransport();$('play').textContent='播放';exportLock(true);
@@ -702,12 +704,35 @@ async function startExport(scopeOverride=null){
   const codecs=await checkCodecs({format:s.format,width:1920,height:1080,fps:s.fps,bitrate:s.bitrate,hasAudio});
   exportStatus(hasAudio?'离线混合音轨…':'开始逐帧渲染…');
   const audioBuffer=await audio.renderOffline(plan,s.spec.duration,signal);
+  const started=performance.now();
   const result=await encodeMovie({canvas:renderer.domElement,renderFrame:t=>{time=t;render(t);},seconds:s.length,fps:s.fps,bitrate:s.bitrate,format:s.format,audioBuffer,fileHandle:handle,signal,codecs,onProgress:(done,total,phase)=>{
-   exportStatus(phase==='finalizing'?'正在封装视频…':'逐帧渲染 '+done.toLocaleString()+' / '+total.toLocaleString()+' · '+Math.floor(done/total*100)+'%',done/total);
+   exportStatus(phase==='finalizing'?'正在封装视频…':'逐帧渲染 '+done.toLocaleString()+' / '+total.toLocaleString()+' · '+Math.floor(done/total*100)+'%'+etaText(done,total,started),done/total);
   }});
   if(result.blob){const url=URL.createObjectURL(result.blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
   exportStatus('导出完成：'+result.spec.frames.toLocaleString()+' 帧 · '+s.fps+' FPS · '+name,1);
  }catch(e){exportStatus(signal.aborted||e.name==='AbortError'?'已取消导出':'导出失败：'+e.message,0);}
+ finally{exportAbort=null;$('mode').value=oldMode;refreshCues();time=Math.min(oldTime,duration());resetCamera();exportLock(false);render(time);}
+}
+function etaText(done,total,started){const n=remainingSeconds(done,total,(performance.now()-started)/1000);return n===null?'':' · 编码预计剩余 '+Math.ceil(n/60)+' 分钟';}
+async function exportChapters(s){
+ const batch=s.jobs.length>1,oldMode=$('mode').value,oldTime=time,completed=[];let directory=null,singleHandle=null;
+ exportAbort=new AbortController();const signal=exportAbort.signal;pauseTransport();$('play').textContent='播放';exportLock(true);
+ try{
+  if(batch){if(!window.showDirectoryPicker)throw Error('批量导出需要桌面 Chrome/Edge 的目录写入权限');directory=await window.showDirectoryPicker({mode:'readwrite'});}
+  else if($('export-disk').checked||s.spec.estimatedBytes>256*1024*1024){if(!window.showSaveFilePicker)throw Error('请使用支持直接写盘的浏览器');singleHandle=await window.showSaveFilePicker({suggestedName:'ai-awards-'+s.jobs[0].id+'.'+s.format});}
+  $('mode').value='full';refreshCues();const fullPlan=audioPlan();const {encodeMovie,checkCodecs}=await import('./project/movie-export.js');
+  const codecs=await checkCodecs({format:s.format,width:1920,height:1080,fps:s.fps,bitrate:s.bitrate,hasAudio:fullPlan.events.length>0&&!audio.mix.muted});
+  const total=s.jobs.reduce((n,j)=>n+exportSpec(j.length,s.fps,s.bitrate).frames,0);let doneFrames=0;const started=performance.now();
+  for(const job of s.jobs){if(signal.aborted)throw new DOMException('已取消','AbortError');const spec=exportSpec(job.length,s.fps,s.bitrate),name=safeFilename(job.id+'-'+job.label)+'.'+s.format;
+   exportStatus('混音 '+(completed.length+1)+' / '+s.jobs.length+'：'+job.label,doneFrames/total);
+   const plan=rangePlan(fullPlan,job.start,spec.duration);const buffer=await audio.renderOffline(plan,spec.duration,signal);
+   let handle=singleHandle;if(directory){let candidate=name,i=1;for(;;){try{await directory.getFileHandle(candidate);candidate=safeFilename(job.id+'-'+job.label)+'-'+(++i)+'.'+s.format;}catch(e){if(e.name!=='NotFoundError')throw e;break;}}handle=await directory.getFileHandle(candidate,{create:true});}
+   const result=await encodeMovie({canvas:renderer.domElement,renderFrame:t=>{time=job.start+Math.min(t,job.length-1e-7);render(time);},seconds:job.length,fps:s.fps,bitrate:s.bitrate,format:s.format,audioBuffer:buffer,fileHandle:handle,signal,codecs,onProgress:(n,count,phase)=>exportStatus((completed.length+1)+' / '+s.jobs.length+' · '+job.label+' · '+(phase==='finalizing'?'封装中':Math.floor(n/count*100)+'%')+etaText(doneFrames+n,total,started),(doneFrames+n)/total)});
+   if(result.blob){const url=URL.createObjectURL(result.blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+   doneFrames+=spec.frames;completed.push(handle?.name||name);
+  }
+  exportStatus('导出完成 '+completed.length+' / '+s.jobs.length+' 个文件',1);
+ }catch(e){exportStatus((signal.aborted||e.name==='AbortError'?'已取消':'导出失败：'+e.message)+'；已完成 '+completed.length+' 个文件，保留已完成文件。');}
  finally{exportAbort=null;$('mode').value=oldMode;refreshCues();time=Math.min(oldTime,duration());resetCamera();exportLock(false);render(time);}
 }
 const checkProduction=()=>productionCheck({segments,awards,scripts:narration.scripts,assets:audio.assets,logos:logoImages,mix:audio.mix});

@@ -1,9 +1,9 @@
 import {validateMix,DEFAULT_MIX} from './audio-plan.js';
 // Identical event gain envelope for realtime playback and offline rendering.
 function connectEvent(ctx,src,target,e,at,when,end){
- const node=ctx.createGain(),g=node.gain,span=e.end-e.start,fi=Math.min(e.fadeIn||0,span/2),fo=Math.min(e.fadeOut||0,span/2);
- const value=t=>(e.gain??1)*Math.min(1,fi?Math.max(0,(t-e.start)/fi):1,fo?Math.max(0,(e.end-t)/fo):1);
- g.setValueAtTime(value(at),when);for(const t of [e.start+fi,e.end-fo,e.end].sort((a,b)=>a-b))if(t>at&&t<end)g.linearRampToValueAtTime(value(t),when+t-at);g.linearRampToValueAtTime(value(end),when+end-at);src.connect(node).connect(target);
+ const node=ctx.createGain(),g=node.gain,a=e.envelopeStart??e.start,b=e.envelopeEnd??e.end,span=b-a,fi=Math.min(e.fadeIn||0,span/2),fo=Math.min(e.fadeOut||0,span/2);
+ const value=t=>(e.gain??1)*Math.min(1,fi?Math.max(0,(t-a)/fi):1,fo?Math.max(0,(b-t)/fo):1);
+ g.setValueAtTime(value(at),when);for(const t of [a+fi,b-fo,b].sort((a,b)=>a-b))if(t>at&&t<end)g.linearRampToValueAtTime(value(t),when+t-at);g.linearRampToValueAtTime(value(end),when+end-at);src.connect(node).connect(target);
  return node;
 }
 const DB='ai-awards-audio-v1',STORE='assets',MIX='ai-awards-audio-mix-v1';
@@ -117,7 +117,7 @@ export class CeremonyAudio{
   for(const e of plan.events){
    const buffer=this.buffers[e.id];if(!buffer)throw Error('音频未解码：'+e.id);
    const end=Math.min(seconds,e.end);if(end<=e.start)continue;
-   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;const skip=e.sourceStart||0;if(e.loop&&skip)src.loopStart=skip;connectEvent(ctx,src,tracks[e.track],e,e.start,e.start,end);src.start(e.start,skip);src.stop(end);
+   const src=ctx.createBufferSource();src.buffer=buffer;src.loop=e.loop;const skip=e.sourceStart||0;if(e.loop&&skip)src.loopStart=skip;connectEvent(ctx,src,tracks[e.track],e,e.start,e.start,end);const elapsed=e.sourceElapsed||0;const offset=e.loop?skip+elapsed%(buffer.duration-skip):skip+elapsed;if(offset>=buffer.duration)continue;src.start(e.start,offset);src.stop(end);
    if(e.track==='voice')intervals.push([e.start,end]);
   }
   intervals.sort((a,b)=>a[0]-b[0]);const merged=[];
