@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'],{stdio:'inherit'});
 let browser;
@@ -12,6 +12,10 @@ try {
   await page.goto('http://127.0.0.1:4173');
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
   await mkdir('review',{recursive:true});
+  const saveStage=async path=>{
+    const data=await page.locator('#stage canvas').evaluate(c=>c.toDataURL('image/png'));
+    await writeFile(path,Buffer.from(data.slice(data.indexOf(',')+1),'base64'));
+  };
   assert.equal(await page.locator('#look').inputValue(),'cinema');
   assert.equal(await page.locator('#app-version').innerText(),'V0.2.14');
   assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.14');
@@ -22,7 +26,7 @@ try {
     assert.deepEqual(errors,[]);
     await page.click('[data-view=hero]');
     await page.waitForTimeout(400);
-    await page.locator('#stage').screenshot({path:'review/'+kind+'.png',timeout:30000});
+    await saveStage('review/'+kind+'.png');
   }
   // Multi-material cleanup regression: switch away from and back to F repeatedly.
   for(const kind of ['obelisk','classic','obelisk','genesis','obelisk']){
@@ -33,23 +37,23 @@ try {
   await page.selectOption('#design','obelisk');
   for(const view of ['front','side','detail']){
     await page.click('[data-view='+view+']');
-    await page.locator('#stage').screenshot({path:'review/obelisk-'+view+'.png',timeout:30000});
+    await saveStage('review/obelisk-'+view+'.png');
   }
   await page.click('#approve');
   assert.match(await page.locator('#approval').innerText(),/AI Monolith 智能方尖碑/);
   for(const view of ['wide','angle','low','screen']){
     await page.click('[data-stage-view='+view+']');
     assert.equal(await page.locator('#stage').getAttribute('data-mode'),'stage');
-    await page.locator('#stage').screenshot({path:'review/stage-'+view+'.png',timeout:30000});
+    await saveStage('review/stage-'+view+'.png');
   }
   await page.selectOption('#theme','gold');
-  await page.locator('#stage').screenshot({path:'review/stage-gold.png',timeout:30000});
+  await saveStage('review/stage-gold.png');
   await page.selectOption('#theme','blue');
   await page.selectOption('#mode','opening');
   for(const [t,label] of [[3,'舞台启幕'],[10,'荣耀登场'],[18,'方尖碑特写'],[26,'盛典主标题']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
-    await page.locator('#stage').screenshot({path:'review/opening-'+t+'.png',timeout:30000});
+    await saveStage('review/opening-'+t+'.png');
   }
   await page.click('#play-opening');
   assert.equal(await page.locator('#mode').inputValue(),'opening');
@@ -63,7 +67,7 @@ try {
   await page.waitForFunction(()=>document.querySelector('#stage').dataset.logoReady==='true');
   await page.evaluate(()=>window.renderFrame(10));
   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'true');
-  await page.locator('#stage').screenshot({path:'review/winner-logo.png',timeout:30000});
+  await saveStage('review/winner-logo.png');
   // Quick export now routes through the same deterministic 60 FPS exporter.
   await page.selectOption('#export-format','webm');
   await page.click('#record');
@@ -77,7 +81,7 @@ try {
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
     assert.equal(await page.locator('#stage').getAttribute('data-mode'),'award');
-    await page.locator('#stage').screenshot({path:'review/award-'+t+'.png',timeout:30000});
+    await saveStage('review/award-'+t+'.png');
   }
   await page.selectOption('#award-select','a08');
   assert.equal(await page.locator('#award-winner').inputValue(),'Qwen');
@@ -117,7 +121,7 @@ try {
     });
   }
   assert.ok(await logoPixels()>3000,'Logo must be visible in final rendered pixels');
-  await page.locator('#stage').screenshot({path:'review/full-finale-logo.png',timeout:30000});
+  await saveStage('review/full-finale-logo.png');
   await page.evaluate(()=>window.renderFrame(408));
   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'false');
   assert.equal(await page.locator('#stage').getAttribute('data-plaque-title'),'测试奖项');
@@ -132,11 +136,11 @@ try {
   await page.fill('#award-reason','这是用于验证长段获奖理由完整分页的测试文字。'.repeat(10));
   await page.locator('#award-reason').blur();
   await page.click('#jump-reason');
-  await page.locator('#stage').screenshot({path:'review/full-finale-reason.png',timeout:30000});
+  await saveStage('review/full-finale-reason.png');
   await page.click('#jump-reveal');
-  await page.locator('#stage').screenshot({path:'review/full-finale.png',timeout:30000});
+  await saveStage('review/full-finale.png');
   await page.evaluate(()=>window.renderFrame(455));
-  await page.locator('#stage').screenshot({path:'review/full-closing.png',timeout:30000});
+  await saveStage('review/full-closing.png');
   await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
   await page.selectOption('#look','stage');
   await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
@@ -178,7 +182,7 @@ try {
       const n=await page.evaluate(()=>{const src=document.querySelector('#stage canvas'),c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);const data=x.getImageData(336,300,368,248).data;let n=0;for(let i=0;i<data.length;i+=4)if(data[i]>180&&data[i+1]<100&&data[i+2]>180)n++;return n;});
       assert.ok(n>3000,'Cinema winner card must contain the uploaded logo');
     }
-    await page.locator('#stage').screenshot({path:'review/cinema-'+name+'.png',timeout:30000});
+    await saveStage('review/cinema-'+name+'.png');
   }
   await page.selectOption('#mode','opening');
   for(const [t,expected] of [[5.5,0],[6,0],[6.3,0.3],[8.5,0],[9,0],[9.8,0.3],[12.5,0],[13,0],[16,0],[22,0],[25,0],[29,0]]){
@@ -193,7 +197,7 @@ try {
     const center=Number(await page.locator('#stage').getAttribute('data-opening-trophy-x'));
     if(id==='hero')assert.ok(center>.45&&center<.55,'clean hero composition '+center);
     if(id==='honors')assert.ok(center>.64&&center<.79,'single left title / right trophy '+center);
-    await page.locator('#stage').screenshot({path:'review/cinema-opening-'+id+'.png',timeout:30000});
+    await saveStage('review/cinema-opening-'+id+'.png');
   }
   await page.selectOption('#look','stage');assert.equal(await page.locator('#stage').getAttribute('data-look'),'stage');
   await page.selectOption('#look','cinema');assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
@@ -274,7 +278,7 @@ try {
   for(const [t,id] of [[457,'winners-1'],[468,'winners-2'],[477,'thanks'],[486,'farewell']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-closing-chapter'),id);
-    await page.locator('#stage').screenshot({path:'review/cinema-closing-'+id+'.png',timeout:30000});
+    await saveStage('review/cinema-closing-'+id+'.png');
   }
   await page.evaluate(()=>window.renderFrame(463));
   assert.equal(await page.locator('#stage').getAttribute('data-closing-chapter'),'winners-2');
