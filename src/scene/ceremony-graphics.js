@@ -200,8 +200,8 @@ const CINEMA_KEYS=[
 // light pool stay directly under its base. The opening retains its own path.
 const REVEAL_KEYS=[
  {t:0,p:[0,2.8,9.6],q:[0,1.48,0]},
- {t:5,p:[.48,2.15,7.9],q:[-.85,1.49,0]},
- {t:7,p:[.25,1.83,6.9],q:[-1.88,1.49,0]},
+ {t:7,p:[0,2.8,9.6],q:[0,1.48,0]},
+ {t:8.1,p:[.25,1.83,6.9],q:[-1.88,1.49,0]},
  {t:13,p:[.12,1.74,6.15],q:[-1.92,1.48,0]},
  {t:17,p:[-.25,2.3,6.7],q:[-.68,1.48,0]},
  {t:22,p:[-.5,2.5,7.7],q:[-.20,1.48,0]},
@@ -215,8 +215,15 @@ export function cinemaAwardShot(t,citationEnd=24.5){
  const returnStart=Math.min(30,Math.max(13.15,citationEnd+.18));
  const returnEnd=Math.min(30,returnStart+3.6);
  let position,target;
- if(t<=13){
-  position=interpolatePath(t,'p',REVEAL_KEYS);target=interpolatePath(t,'q',REVEAL_KEYS);
+ // Keep the trophy centred for the entire title envelope, including its
+ // fade-out. Only the silent reveal gap (7..8.1) may move it right.
+ if(t<=7){
+  position=centre.p.slice();target=centre.q.slice();
+ }else if(t<=13){
+  const from=t<=8.1?REVEAL_KEYS[1]:REVEAL_KEYS[2],to=t<=8.1?REVEAL_KEYS[2]:hold;
+  const u=ease((t-from.t)/(to.t-from.t));
+  position=from.p.map((v,i)=>v+(to.p[i]-v)*u);
+  target=from.q.map((v,i)=>v+(to.q[i]-v)*u);
  }else if(t<=returnStart){
   position=hold.p;target=hold.q;
  }else if(returnEnd>returnStart){
@@ -309,23 +316,21 @@ function cinematicCard(c,t,award,logo,citationEnd=30){
   const gr=c.createLinearGradient(0,0,460,0);
   gr.addColorStop(0,'rgba(10,7,5,.91)');gr.addColorStop(.58,'rgba(10,7,5,.66)');gr.addColorStop(1,'rgba(10,7,5,0)');
   c.fillStyle=gr;c.fillRect(0,0,460,540);
-  // One editorial column: winner metadata first, section title next, body last.
-  // Every element shares the same centre line; only the body changes on pages.
-  const headerAlpha=easeOut((t-12.92)/.34),sectionAlpha=easeOut((t-13.20)/.36);
+  // The winner was already announced and remains on the trophy plaque.
+  // A single centred citation heading avoids competing titles.
+  const sectionAlpha=easeOut((t-13)/.36);
   const pageAlpha=easeOut((t-pageStart)/.24)*easeOut((pageEnd-t)/.24);
   c.save();
-  c.globalAlpha=headerAlpha;
-  text(c,'获奖者  /  '+award.winner,layout.centerX,76,layout.maxWidth,21,'#d7b681','500');
-  c.fillStyle='rgba(208,165,104,.72)';c.fillRect(layout.left,98,layout.maxWidth,1);
   c.globalAlpha=sectionAlpha;
-  text(c,'获奖理由  /  CITATION',layout.centerX,158,layout.maxWidth,25,'#e8c58a','600');
-  c.fillStyle='#cba36b';c.fillRect(layout.centerX-35,178,70,1);
+  text(c,'获奖理由  /  CITATION',layout.centerX,140,layout.maxWidth,25,'#e8c58a','600');
+  c.fillStyle='#cba36b';c.fillRect(layout.centerX-35,161,70,1);
   const lines=pages[index],reasonLayout=cinemaReasonLayout(lines.length);
   // A hard clip is the final safety net for unusually long imported scripts.
   c.save();c.globalAlpha=pageAlpha;c.beginPath();c.rect(layout.left,205,layout.maxWidth,190);c.clip();
   lines.forEach((line,i)=>text(c,line,reasonLayout.centerX,reasonLayout.y+i*reasonLayout.lineHeight,reasonLayout.maxWidth,reasonLayout.fontSize,'#fff0d9','500',20));
-  if(pages.length>1)text(c,(index+1)+' / '+pages.length,layout.centerX,470,layout.maxWidth,17,'#e8c58a','500');
-  c.restore();c.restore();
+  c.restore();
+  if(pages.length>1){c.globalAlpha=pageAlpha;text(c,(index+1)+' / '+pages.length,layout.centerX,470,layout.maxWidth,17,'#e8c58a','500');}
+  c.restore();
  }
 }
 

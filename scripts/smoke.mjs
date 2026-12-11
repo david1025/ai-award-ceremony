@@ -219,6 +219,14 @@ try {
   // New photographic composition and actual uploaded logo pixels on the LEFT.
   await page.selectOption('#look','cinema');
   await page.selectOption('#mode','award');
+  for(const t of [2,5,6.2,6.99,7,7.5,8.1]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    const stage=page.locator('#stage'),x=Number(await stage.getAttribute('data-trophy-screen-x'));
+    if(t<=7)assert.ok(Math.abs(x-.5)<.025,'title must keep trophy centred: '+t+' '+x);
+    if(t===7)assert.ok(Number(await stage.getAttribute('data-award-opacity'))<.001);
+    if(t===7.5)assert.ok(x>.57&&x<.82,'trophy moves only in the reveal gap: '+x);
+    if(t===8.1)assert.ok(x>.72,'trophy is right before winner reveal: '+x);
+  }
   for(const [t,name] of [[3,'title'],[10,'winner'],[20,'reason']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-look'),'cinema');
