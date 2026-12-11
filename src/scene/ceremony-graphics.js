@@ -1,5 +1,5 @@
 import {awardEvidence} from '../project/production-brief.js';
-import {drawEvidence,drawOpeningExhibit} from './production-visuals.js';
+import {drawEvidence} from './production-visuals.js';
 // Deterministic opening and award packaging, drawn into the recorded canvas.
 import {openingState,closingState,OPENING_DURATION,CLOSING_DURATION} from './opening-sequence.js';
 import {engineeringBeats,ENGINEERING_PLAQUE_CUT,FINALE_REPORT_START,WINNER_CUE} from '../project/timing.js';
@@ -147,7 +147,7 @@ function reasonBlock(c,value,x,y,width,maxRows=4,maxSize=22){
 }
 // Two lines of engraved type on the pedestal.
 export function plaqueContent(mode,award,t){
- if(mode==='opening'&&t<6)return {title:'',subtitle:''};
+ if(mode==='opening')return {title:'',subtitle:''};
  if(mode!=='award'||!award)return {title:'AI MODEL AWARDS',subtitle:'2026'};
  return {title:award.title,subtitle:t>=AWARD_TIMING.revealEnd?award.winner:'2026 AI AWARDS'};
 }
@@ -174,7 +174,7 @@ export function drawLED(c,t,mode,theme,award,logo){
  for(let i=0;i<90;i++){const x=(i*173.137+motion*(6+i%7))%W,y=(i*93.173+motion*(3+i%5))%H;
  c.globalAlpha=.12+.22*(.5+.5*Math.sin(i+motion));c.fillStyle=accent;c.fillRect(x,y,1+i%3,1+i%2);}
  c.restore();c.strokeStyle=accent;c.lineWidth=2;c.strokeRect(42,42,W-84,H-84);
- if(mode==='award'||(mode==='opening'&&t<6)){
+ if(mode==='award'||mode==='opening'){
   // Ambient LED only. All three content cards use crisp foreground typography.
  }else if(['intro','recap','rules'].includes(mode)){
   const headings={intro:'十五个奖项 · 一场年度盛典',recap:'2026 年度 AI 回顾',rules:'年度观察 · 娱乐向评选',closing:'感谢每一份探索'};
@@ -186,7 +186,7 @@ export function drawLED(c,t,mode,theme,award,logo){
   if(!logoFit(c,logo,540,278,520,110))text(c,'AI 大模型年度颁奖盛典',800,365,1330,91,'#fff2d8','700');
   text(c,'AI MODEL AWARDS',800,463,1300,43,'#d6b781','500');c.globalAlpha=1;
  }
- if(mode!=='award'&&!(mode==='opening'&&t<6)){c.fillStyle=accent;c.fillRect(740,535,120,2);
+ if(mode!=='award'&&mode!=='opening'){c.fillStyle=accent;c.fillRect(740,535,120,2);
  text(c,'THE YEAR IN ARTIFICIAL INTELLIGENCE',800,582,1400,23,'#af9b7c','500');}
 }
 
@@ -267,30 +267,23 @@ export function cinemaAwardShot(t,citationEnd=24.5,{previousSameBrand=false,next
  }
  return {...shot,position,target,rotation:Math.atan2(position[0],position[2])};
 }
-// Dedicated opening path: concealed wide view -> macro detail -> hero -> title.
+// All opening shots share the same film set, no technology cards or brands.
 const INTRO_KEYS=[
- {t:0,p:[.15,7.3,2.9],q:[0,0,0]},
- {t:1.7,p:[.35,6.5,3.7],q:[0,0,0]},
- {t:3.0,p:[1.6,3.7,6.3],q:[0,.65,0]},
- {t:3.82,p:[.85,2.2,7.3],q:[0,1.45,0]},
- {t:4.8,p:[.35,2.0,7.0],q:[0,1.48,0]},
- {t:6,p:[.65,2.4,7.5],q:[-.65,1.52,0]},
- {t:8,p:[1.8,2.6,6.4],q:[-.75,1.75,0]},
- {t:11,p:[1.4,2.5,3.65],q:[.12,2.12,.08]},
- {t:14,p:[.55,2.25,2.25],q:[.12,1.94,.2]},
- {t:17,p:[-.52,1.86,5.85],q:[0,1.48,0]},
- {t:18.5,p:[-.34,1.77,5.75],q:[0,1.48,0]},
- {t:20,p:[-.13,1.75,5.78],q:[-.94,1.48,0]},
- {t:21.5,p:[.02,1.75,5.93],q:[-1.48,1.48,0]},
- {t:23,p:[.08,1.82,6.2],q:[-1.65,1.45,0]},
- {t:27,p:[.12,1.9,6.25],q:[-1.85,1.45,0]},
- {t:30,p:[.14,1.9,6.25],q:[-1.85,1.45,0]}
+ {t:0,p:[0,4.8,13],q:[0,.65,0]},
+ {t:3,p:[0,4.1,11],q:[0,.55,0]},
+ {t:7,p:[.7,3.3,6.1],q:[0,.35,0]},
+ {t:9.25,p:[.4,2.4,6.5],q:[0,.35,0]},
+ {t:12,p:[.7,2.4,7.3],q:[0,1.48,0]},
+ {t:14,p:[1.15,2.3,5.5],q:[0,1.95,0]},
+ {t:16,p:[.14,1.9,6.25],q:[-1.85,1.45,0]},
+ {t:21,p:[.14,1.9,6.25],q:[-1.85,1.45,0]},
+ {t:22,p:[0,2.8,9.6],q:[0,1.48,0]}
 ];
 export function cinemaOpeningShot(t){
- const state=openingState(t),u=ease((t-10)/6),v=ease((t-16)/5);
- const a=[.45,2.25,3.4],b=[.14,1.9,6.25],end=[0,2.8,9.6];
- const position=a.map((n,i)=>n+(b[i]-n)*u+(end[i]-b[i])*v);
- const target=[-1.75*u*(1-v),1.48,0];
+ const state=openingState(t),value=Math.max(0,Math.min(22,t));
+ const index=Math.min(INTRO_KEYS.length-2,Math.max(0,INTRO_KEYS.findIndex(k=>k.t>value)-1));
+ const a=INTRO_KEYS[value>=22?INTRO_KEYS.length-2:index],b=INTRO_KEYS[value>=22?INTRO_KEYS.length-1:index+1],u=ease((value-a.t)/(b.t-a.t));
+ const position=a.p.map((v,i)=>v+(b.p[i]-v)*u),target=a.q.map((v,i)=>v+(b.q[i]-v)*u);
  return {name:state.chapter.name,position,target,rotation:Math.atan2(position[0],position[2]),rise:state.light};
 }
 // Stylized original laurel branches: gradient leaves, slender stems, no brand marks.
@@ -513,12 +506,11 @@ function geometryCard(c,t,chapter){
  text(c,'单位距离概念示意',713,468,300,15,'#b29b7b','500');
 }
 
-function openingCard(c,t,media=null){
+function openingCard(c,t){
  const {chapter:k}=openingState(t),W=960,H=540;
  const shade=(a,b,stop=.58)=>{const gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,a);gr.addColorStop(stop,a);gr.addColorStop(1,b);c.fillStyle=gr;c.fillRect(0,0,W,H);};
  const line=(x,y,w)=>{c.fillStyle='#c79b5b';c.fillRect(x,y,w,1.4);};
- if(!k.title)return;
- if(['table','test','sound','exhibits'].includes(k.id)){drawOpeningExhibit(c,k.id,t,media);return;}
+ if(k.id!=='title'||t<16||t>=21)return;
  if(k.id==='honors'){
   const x=278;
   const gr=c.createLinearGradient(0,0,575,0);
@@ -596,7 +588,7 @@ function closingCard(c,t,awards,look){
 
 export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationEnd=30,options={}){
  const W=960,H=540;c.clearRect(0,0,W,H);
- if(mode==='opening'){openingCard(c,t,options.evidenceMedia);return;}
+ if(mode==='opening'){openingCard(c,t);return;}
  if(mode==='closing'){closingCard(c,t,awards,look);return;}
  if(mode==='opening'&&t>=21){
   c.save();c.globalAlpha=ease((t-21)/1.2);const grad=c.createLinearGradient(0,320,0,H);

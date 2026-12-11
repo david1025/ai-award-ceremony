@@ -72,7 +72,7 @@ export function awardStory(award){
  return {a14:'tribute',a15:'finale'}[award.id]||null;
 }
 export const SEGMENT_NARRATION={
- opening:'开放权重的新高度、循环计算的技术探索，还有一段原生带着声音的画面。',
+ opening:'',
  intro:'从今年的公开记录里，我们选了十五个值得记住的时刻。',
  closing:'今年，值得记住的有开放权重的进步、架构上的探索，也有智能能力的新高度。谢谢每一位把这些想法做出来的人。二〇二七年再见。'
 };

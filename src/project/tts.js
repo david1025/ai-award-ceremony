@@ -3,7 +3,7 @@ import {scriptFor} from './narration.js';
 export const PARTS={title:'奖项名称',winner:'获奖者',reason:'获奖理由',text:'片段旁白'};
 export const voiceSlots=s=>s.kind==='award'?['title','winner','reason'].map(part=>'voice:'+s.id+':'+part):[];
 export function ttsTasks(segments,scripts){
- return segments.flatMap(s=>Object.entries(scriptFor(s,scripts)).map(([part,text])=>({
+ return segments.filter(s=>s.kind!=='opening').flatMap(s=>Object.entries(scriptFor(s,scripts)).map(([part,text])=>({
   id:s.kind==='award'?'voice:'+s.id+':'+part:'voice:'+s.id,segment:s.id,part,label:s.label+' / '+PARTS[part],text:text.trim()
  })).filter(t=>t.text));
 }

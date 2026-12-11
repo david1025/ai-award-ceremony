@@ -1,6 +1,7 @@
 import {H3_ID,H3_SECONDS} from './h3-sample.js';
 // Shared timing contract for audio, subtitles and visual retiming.
-export const OPENING_VOICE_START=10;
+// Retained export for compatibility: opening has no spoken track.
+export const OPENING_VOICE_START=22;
 export const WINNER_CUE=8.1;
 export const REASON_VOICE_CUE=14.1;
 export const ENGINEERING_PLAQUE_CUT=11.5;
@@ -20,7 +21,8 @@ export function requiredAwardDuration(id,base,assets,leadIn=1){
 // The local official sample plays before the split citation voice; legacy one-file narration is never interrupted.
 export function h3VoiceStart(id,assets,offset){return id==='a03'&&clipLength(assets,H3_ID)>0?Math.max(offset(REASON_VOICE_CUE),offset(13)+H3_SECONDS):offset(REASON_VOICE_CUE);}
 export function fitDuration(base,kind,id,assets,offset,leadIn=1){
- if(kind!=='award')return Math.max(base,Math.ceil(kind==='opening'?clipLength(assets,'voice:'+id)*base/(base-OPENING_VOICE_START):clipLength(assets,'voice:'+id)+leadIn));
+ if(kind==='opening')return base;
+ if(kind!=='award')return Math.max(base,Math.ceil(clipLength(assets,'voice:'+id)+leadIn));
  const lengths=['title','winner','reason'].map(p=>clipLength(assets,'voice:'+id+':'+p));
  if(!lengths.some(Boolean)){
   const legacyLength=clipLength(assets,'voice:'+id);
@@ -38,7 +40,8 @@ export function fitDuration(base,kind,id,assets,offset,leadIn=1){
  return Math.max(base,sampleFit,Math.ceil((lengths[0]+leadIn+.25)*base/a),Math.ceil((lengths[1]+.25)*base/(b-a)),Math.ceil(lengths[2]*base/reasonWindow));
 }
 export function voiceWindows(segment,offset,assets={}){
- const lead=segment.kind==='opening'?offset(OPENING_VOICE_START):segment.start>0?1:0;
+ if(segment.kind==='opening')return [];
+ const lead=segment.start>0?1:0;
  const end=segment.duration;
  const windows=segment.kind==='award'?[
  {part:'title',id:'voice:'+segment.id+':title',start:lead,end:offset(WINNER_CUE)},

@@ -56,9 +56,10 @@ try {
   await saveStage('review/stage-gold.png');
   await page.selectOption('#theme','blue');
   await page.selectOption('#mode','opening');
-  for(const [t,label] of [[3,'开放权重的新高度'],[5,'循环计算的探索'],[8.5,'原生声画生成'],[13,'三件展品'],[19,'盛典主标题']]){
+  for(const [t,label] of [[2,'黑场渐亮'],[5,'舞台灯光亮起'],[10,'奖杯升起'],[13,'奖杯电影特写'],[19,'盛典主标题']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
+    if(t<16)assert.equal(await page.locator('#stage').getAttribute('data-card-opacity'),'0');
     await saveStage('review/opening-'+t+'.png');
   }
   await page.click('#play-opening');
@@ -279,12 +280,16 @@ try {
     await saveStage('review/cinema-'+name+'.png');
   }
   await page.selectOption('#mode','opening');
-  for(const [t,id] of [[2,'table'],[5,'test'],[8.5,'sound'],[13,'exhibits'],[19,'title']]){
+  for(const [t,id] of [[2,'dark'],[5,'lights'],[10,'lift'],[13,'detail'],[19,'title']]){
    await page.evaluate(t=>window.renderFrame(t),t);
    assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
+   assert.equal(await page.locator('#stage').getAttribute('data-opening-title-visible'),String(t>=16));
+   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'false');
+   assert.equal(await page.locator('#stage').getAttribute('data-plaque-title'),'');
+   if(t<16)assert.equal(await page.locator('#stage').getAttribute('data-card-opacity'),'0');
    await saveStage('review/cinema-opening-'+id+'.png');
   }
-  for(const [t,visible] of [[2,false],[10.5,false],[12.2,false],[13.3,true],[15.5,true],[19,true]]){
+  for(const [t,visible] of [[2,false],[7.5,false],[9.2,false],[10,true],[12,true],[15.5,true],[19,true]]){
    await page.evaluate(t=>window.renderFrame(t),t);
    assert.equal(await page.locator('#stage').getAttribute('data-trophy-visible'),String(visible));
   }
