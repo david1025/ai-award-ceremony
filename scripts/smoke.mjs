@@ -12,6 +12,8 @@ try {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:4173');
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
+  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.ready==='true'&&document.querySelector('#logo-count').textContent.startsWith('13 /'));
+  assert.equal(await page.locator('#logo-count').getAttribute('data-custom-count'),'0');
   await mkdir('review',{recursive:true});
   const saveStage=async path=>{
     const data=await page.locator('#stage canvas').evaluate(c=>c.toDataURL('image/png'));
@@ -65,7 +67,7 @@ try {
   // Uploaded brand logos are normalized, retained, and rendered on the winner card.
   await page.selectOption('#logo-brand','Claude');
   await page.locator('#logo').setInputFiles({name:'claude-logo.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"><rect width="160" height="80" rx="12" fill="#fff"/><circle cx="40" cy="40" r="22" fill="#c9a063"/><text x="72" y="48" font-size="20" fill="#111">CLAUDE</text></svg>')});
-  await page.waitForFunction(()=>document.querySelector('#stage').dataset.logoReady==='true');
+  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.customCount==='1'&&document.querySelector('#logo-count').dataset.ready==='true');
   await page.evaluate(()=>window.renderFrame(10));
   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'true');
   await saveStage('review/winner-logo.png');
@@ -88,7 +90,7 @@ try {
    const layout=JSON.parse(await page.locator('#stage').getAttribute('data-winner-layout'));
    assert.ok(layout.size>=18&&layout.size<=78,id+' font size');
    assert.ok(layout.left>=layout.safeLeft-.001&&layout.right<=layout.safeRight+.001,id+' winner exceeds safe box');
-   assert.equal(layout.hasLogo,id==='a15',id+' logo presence');
+   assert.equal(layout.hasLogo,true,id+' logo presence');
    if(['a03','a11','a12','a15'].includes(id))await saveStage('review/winner-fit-'+id+'.png');
   }
   await page.selectOption('#award-select','a15');
@@ -107,7 +109,7 @@ try {
   // Small locally generated PNG; no external logo is fetched.
   const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=32;c.height=32;const x=c.getContext('2d');x.fillStyle='#6349ac';x.fillRect(0,0,32,32);return c.toDataURL().split(',')[1];});
   await page.locator('#logo').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
-  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('1 /'));
+  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.customCount==='2'&&document.querySelector('#logo-count').dataset.ready==='true');
   await page.click('#jump-award');
   assert.equal(await page.locator('#stage').getAttribute('data-segment'),'a08');
   assert.equal(await page.locator('#stage').getAttribute('data-logo-ready'),'true');
@@ -143,7 +145,7 @@ try {
   await page.selectOption('#logo-brand','Claude');
   const fixture=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');x.fillStyle='#ff00ff';x.fillRect(0,0,64,64);return c.toDataURL().split(',')[1];});
   await page.locator('#logo').setInputFiles({name:'claude-test.png',mimeType:'image/png',buffer:Buffer.from(fixture,'base64')});
-  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
+  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.customCount==='2'&&document.querySelector('#logo-count').dataset.ready==='true');
   await page.click('#jump-reveal');
   assert.equal(await page.locator('#stage').getAttribute('data-award-id'),'a15');
   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'true');
@@ -181,7 +183,7 @@ try {
   await saveStage('review/full-closing.png');
   await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
   await page.selectOption('#look','stage');
-  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
+  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.customCount==='2'&&document.querySelector('#logo-count').dataset.ready==='true');
   await page.click('#preview-logo');
   assert.ok(await logoPixels()>3000,'Logo remains visible after reload');
   assert.equal(await page.locator('#award-winner').inputValue(),'测试模型');
@@ -189,7 +191,7 @@ try {
   await page.evaluate(()=>{const key='ai-awards-project-v1',a=JSON.parse(localStorage.getItem(key));a.find(x=>x.id==='a15').winner='Claude';a.find(x=>x.id==='a15').brand='DeepSeek';localStorage.setItem(key,JSON.stringify(a));});
   await page.reload();await page.waitForFunction(()=>window.__awardStudioReady===true);
   await page.selectOption('#look','stage');
-  await page.waitForFunction(()=>document.querySelector('#logo-count').textContent.startsWith('2 /'));
+  await page.waitForFunction(()=>document.querySelector('#logo-count').dataset.customCount==='2'&&document.querySelector('#logo-count').dataset.ready==='true');
   assert.equal(await page.locator('#award-brand').inputValue(),'Claude');
   await page.click('#jump-reveal');
   await page.selectOption('#award-select','a08');
