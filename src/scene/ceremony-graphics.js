@@ -3,7 +3,7 @@ import {openingState,closingState,OPENING_DURATION,CLOSING_DURATION} from './ope
 export const SAMPLE={title:'年度最佳综合性能奖',winner:'Claude',reason:'综合能力、复杂任务与稳定表现'};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
-export const AWARD_TIMING=Object.freeze({reveal:7,revealEnd:7.8,reason:13,end:30});
+export const AWARD_TIMING=Object.freeze({reveal:7,revealEnd:8.9,reason:13,end:30});
 export function awardPhase(t){return t<7?'title':t<13?'winner':'reason';}
 const fadeEase=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 // One continuous visual envelope per content card, including every citation page.

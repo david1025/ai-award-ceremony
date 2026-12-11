@@ -36,6 +36,8 @@ test('wrap reason without losing characters',()=>{
 test('plaque follows current award and does not leak winner before reveal',()=>{
  const awards=defaultAwards();const a=awards[14];
  assert.deepEqual(plaqueContent('award',a,6),{title:a.title,subtitle:'2026 AI AWARDS'});
+ assert.deepEqual(plaqueContent('award',a,8.5),{title:a.title,subtitle:'2026 AI AWARDS'});
+ assert.deepEqual(plaqueContent('award',a,8.9),{title:a.title,subtitle:a.winner});
  assert.deepEqual(plaqueContent('award',a,20),{title:a.title,subtitle:a.winner});
  assert.equal(plaqueContent('award',awards[0],20).title,awards[0].title);
  assert.deepEqual(plaqueContent('stage',a,20),{title:'AI MODEL AWARDS',subtitle:'2026'});
