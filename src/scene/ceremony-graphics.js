@@ -17,15 +17,17 @@ function cardAlpha(t,start,end,delay=0,fadeIn=.8,fadeOut=.9){
  if(t>=end-fo)return fadeEase((end-t)/fo);
  return 1;
 }
-export function awardPresentation(t,count=1){
- const phase=awardPhase(t),index=phase==='reason'?reasonPageIndex(t,count):0;
- const span=phase==='reason'?17/count:phase==='title'?7:6;
- const start=phase==='title'?0:phase==='winner'?7:13+span*index;
- const end=start+span;
- // Keep the intentional reveal pause, but make the name land quickly and
- // let the citation take over without a second empty beat.
+export function awardPresentation(t,count=1,citationEnd=30){
+ const phase=awardPhase(t),endOfCitation=Math.max(13.25,Math.min(30,citationEnd));
+ const index=phase==='reason'?reasonPageIndex(t,count,endOfCitation):0;
+ const span=phase==='reason'?(endOfCitation-13)/count:phase==='title'?7:6;
+ const start=phase==='title'?0:phase==='winner'?7:13;
+ const end=phase==='reason'?endOfCitation:start+span;
+ // The citation remains one continuous card while its body paginates. The
+ // final fade is driven by the actual end of the spoken reason, not a fixed
+ // 30-second deadline.
  const gap=phase==='title'?0:phase==='winner'?Math.min(1.1,span*.22):0;
- const fadeIn=phase==='winner'?.22:phase==='reason'?.42:.65;
+ const fadeIn=phase==='winner'?.22:phase==='reason'?.45:.65;
  const fadeOut=phase==='winner'?.24:phase==='title'?.9:.72;
  const alpha=cardAlpha(t,start,end,gap,fadeIn,fadeOut);
  return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
@@ -42,15 +44,16 @@ export function reasonPages(c,value,maxWidth=780,size=29,maxRows=6){
  const pages=[];for(let i=0;i<lines.length;i+=maxRows)pages.push(lines.slice(i,i+maxRows));
  return pages.length?pages:[['']];
 }
-export function reasonPageIndex(t,count){
- return Math.max(0,Math.min(count-1,Math.floor((t-13)/17*count)));
+export function reasonPageIndex(t,count,citationEnd=30){
+ const span=Math.max(.01,(citationEnd-13)/Math.max(1,count));
+ return Math.max(0,Math.min(count-1,Math.floor((t-13)/span)));
 }
 // Stable representative frame for each card; its opacity is animated separately.
-export function awardGraphicTime(t,count=1){
- const phase=awardPhase(t),index=phase==='reason'?reasonPageIndex(t,count):0;
- const span=phase==='reason'?17/count:phase==='title'?7:6;
+export function awardGraphicTime(t,count=1,citationEnd=30){
+ const phase=awardPhase(t),index=phase==='reason'?reasonPageIndex(t,count,citationEnd):0;
+ const span=phase==='reason'?(citationEnd-13)/count:phase==='title'?7:6;
  const start=phase==='title'?0:phase==='winner'?7:13+span*index;
- const gap=phase==='title'?0:Math.min(1.1,span*.22);
+ const gap=phase==='title'?0:Math.min(.25,span*.12);
  return start+gap+(span-gap)/2;
 }
 
@@ -205,9 +208,23 @@ const REVEAL_KEYS=[
  {t:30,p:[0,2.8,9.6],q:[0,1.48,0]}
 ];
 // The plaque is centered on the model's local +Z face.
-export function cinemaAwardShot(t){
+export function cinemaAwardShot(t,citationEnd=24.5){
  t=30*clamp(t/30);
- const shot=awardShot(t),position=interpolatePath(t,'p',REVEAL_KEYS),target=interpolatePath(t,'q',REVEAL_KEYS);
+ const shot=awardShot(t),hold=REVEAL_KEYS[3],centre=REVEAL_KEYS.at(-1);
+ const returnStart=Math.min(30,Math.max(13.15,citationEnd+.18));
+ const returnEnd=Math.min(30,returnStart+3.6);
+ let position,target;
+ if(t<=13){
+  position=interpolatePath(t,'p',REVEAL_KEYS);target=interpolatePath(t,'q',REVEAL_KEYS);
+ }else if(t<=returnStart){
+  position=hold.p;target=hold.q;
+ }else if(returnEnd>returnStart){
+  const u=ease((t-returnStart)/(returnEnd-returnStart));
+  position=hold.p.map((v,i)=>v+(centre.p[i]-v)*u);
+  target=hold.q.map((v,i)=>v+(centre.q[i]-v)*u);
+ }else{
+  position=centre.p;target=centre.q;
+ }
  return {...shot,position,target,rotation:Math.atan2(position[0],position[2])};
 }
 // Dedicated opening path: concealed wide view -> macro detail -> hero -> title.
@@ -249,7 +266,7 @@ function laurel(c,x,y,side,scale=1){
  }
  c.restore();
 }
-function cinematicCard(c,t,award,logo){
+function cinematicCard(c,t,award,logo,citationEnd=30){
  const phase=awardPhase(t);
  const clamp01=x=>Math.max(0,Math.min(1,x));
  const easeOut=x=>{x=clamp01(x);return 1-Math.pow(1-x,3);};
@@ -284,26 +301,30 @@ function cinematicCard(c,t,award,logo){
   return layout;
  }else{
   const layout=CINEMA_REASON_LAYOUT;
-  const pages=reasonPages(c,award.reason,layout.maxWidth,layout.fontSize,layout.maxRows),index=reasonPageIndex(t,pages.length);
+  const pages=reasonPages(c,award.reason,layout.maxWidth,layout.fontSize,layout.maxRows),index=reasonPageIndex(t,pages.length,citationEnd);
+  const pageSpan=(citationEnd-13)/pages.length,pageStart=13+pageSpan*index,pageEnd=pageStart+pageSpan;
   // Keep the citation inside the left editorial column. The vignette fades
   // to transparent before the trophy's safe area, so it cannot dim the award.
   const gr=c.createLinearGradient(0,0,460,0);
   gr.addColorStop(0,'rgba(10,7,5,.91)');gr.addColorStop(.58,'rgba(10,7,5,.66)');gr.addColorStop(1,'rgba(10,7,5,0)');
   c.fillStyle=gr;c.fillRect(0,0,460,540);
-  const incoming=easeOut((t-12.55)/.58);
-  c.save();c.globalAlpha=incoming;
+  // One editorial column: winner metadata first, section title next, body last.
+  // Every element shares the same centre line; only the body changes on pages.
+  const headerAlpha=easeOut((t-12.92)/.34),sectionAlpha=easeOut((t-13.20)/.36);
+  const pageAlpha=easeOut((t-pageStart)/.24)*easeOut((pageEnd-t)/.24);
+  c.save();
+  c.globalAlpha=headerAlpha;
   text(c,'获奖者  /  '+award.winner,layout.centerX,76,layout.maxWidth,21,'#d7b681','500');
   c.fillStyle='rgba(208,165,104,.72)';c.fillRect(layout.left,98,layout.maxWidth,1);
+  c.globalAlpha=sectionAlpha;
   text(c,'获奖理由  /  CITATION',layout.centerX,158,layout.maxWidth,25,'#e8c58a','600');
   c.fillStyle='#cba36b';c.fillRect(layout.centerX-35,178,70,1);
   const lines=pages[index],reasonLayout=cinemaReasonLayout(lines.length);
-  // A hard clip is the final safety net for unusually long model names or
-  // future imported scripts; wrapping already keeps normal text inside it.
-  c.save();c.beginPath();c.rect(layout.left,205,layout.maxWidth,190);c.clip();
+  // A hard clip is the final safety net for unusually long imported scripts.
+  c.save();c.globalAlpha=pageAlpha;c.beginPath();c.rect(layout.left,205,layout.maxWidth,190);c.clip();
   lines.forEach((line,i)=>text(c,line,reasonLayout.centerX,reasonLayout.y+i*reasonLayout.lineHeight,reasonLayout.maxWidth,reasonLayout.fontSize,'#fff0d9','500',20));
-  c.restore();
   if(pages.length>1)text(c,(index+1)+' / '+pages.length,layout.centerX,470,layout.maxWidth,17,'#e8c58a','500');
-  c.restore();
+  c.restore();c.restore();
  }
 }
 
@@ -405,7 +426,7 @@ function closingCard(c,t,awards,look){
  }
 }
 
-export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
+export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationEnd=30){
  const W=960,H=540;c.clearRect(0,0,W,H);
  if(mode==='opening'&&look==='cinema'){openingCard(c,t);return;}
  if(mode==='closing'){closingCard(c,t,awards,look);return;}
@@ -416,7 +437,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
- if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo);}
+ if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo,citationEnd);}
  else if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;
   c.save();c.globalAlpha=1;
