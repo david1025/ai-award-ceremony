@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createGenesis } from './scene/genesis.js';
 import { createObelisk } from './scene/obelisk.js';
 import { createCeremonyStage, openingShot, STAGE_VIEWS, PODIUM_TOP } from './scene/ceremony-stage.js';
-import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, awardTransition, openingTransition, closingTransition, interludeTransition, reasonPages, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
+import { SAMPLE, awardShot, drawLED, drawOverlay, drawPlaque, plaqueContent, awardPresentation, awardGraphicTime, reasonPages, cinemaAwardShot, cinemaOpeningShot, cinemaClosingShot } from './scene/ceremony-graphics.js';
 import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwardBrand } from './project/project.js';
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
@@ -18,10 +18,11 @@ import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
 import { readNarration, writeNarration, scriptFor, makeCues, captionPresentation, toSrt } from './project/narration.js';
 import { createBackup, validateBackup } from './project/backup.js';
 import { exportSpec, slicePlan } from './project/export-plan.js';
-import {openingState,closingState,interludeState} from './scene/opening-sequence.js';
+import {openingState,closingState,interludeState,OPENING_DURATION} from './scene/opening-sequence.js';
 import {createOpeningFX} from './scene/opening-fx.js';
 import './style.css';
 const $=id=>document.getElementById(id);
+$('app-version').textContent='V'+__APP_VERSION__;document.documentElement.dataset.appVersion=__APP_VERSION__;
 try { init(); } catch(e){$('error').textContent='3D 初始化失败：'+e.message;console.error(e);}
 function init(){
 const scene=new T.Scene(); scene.background=new T.Color(0x030711);scene.fog=new T.FogExp2(0x030711,.025);
@@ -48,7 +49,7 @@ const floor=mesh(new T.PlaneGeometry(120,120),new T.MeshStandardMaterial({color:
 
 const screenCanvas=document.createElement('canvas');screenCanvas.width=3200;screenCanvas.height=1280;const ctx=screenCanvas.getContext('2d');const screenTex=new T.CanvasTexture(screenCanvas);screenTex.colorSpace=T.SRGBColorSpace;screenTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const project=readProject();
-let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',lastTransitionKey='',selectedId='a15',activeSegment='',logoBusy=false;
+let awards=project.awards,segments=timeline(awards),logoData=project.logos,logoImages={},logoRevision=0,lastLedKey='',lastOverlayKey='',selectedId='a15',activeSegment='',logoBusy=false;
 let cachedReason='',cachedReasonCount=1;
 function reasonCount(award){if(award.reason!==cachedReason){cachedReason=award.reason;cachedReasonCount=reasonPages(overlayCtx,award.reason).length;}return cachedReasonCount;}
 const currentAward=()=>awards.find(a=>a.id===selectedId)||awards[0];
@@ -57,22 +58,15 @@ if(project.warning)notify(project.warning);
 
 const overlayCanvas=document.createElement('canvas');overlayCanvas.width=1920;overlayCanvas.height=1080;
 const overlayCtx=overlayCanvas.getContext('2d');const overlayTex=new T.CanvasTexture(overlayCanvas);overlayTex.colorSpace=T.SRGBColorSpace;overlayTex.generateMipmaps=false;overlayTex.minFilter=T.LinearFilter;overlayTex.magFilter=T.LinearFilter;
-const transitionCanvas=document.createElement('canvas');transitionCanvas.width=1920;transitionCanvas.height=1080;
-const transitionCtx=transitionCanvas.getContext('2d');const transitionTex=new T.CanvasTexture(transitionCanvas);transitionTex.colorSpace=T.SRGBColorSpace;transitionTex.generateMipmaps=false;transitionTex.minFilter=T.LinearFilter;transitionTex.magFilter=T.LinearFilter;
 const overlayScene=new T.Scene(),overlayCamera=new T.OrthographicCamera(-1,1,1,-1,0,2);overlayCamera.position.z=1;
-const overlayMaterial=new T.ShaderMaterial({
- uniforms:{currentMap:{value:overlayTex},previousMap:{value:transitionTex},mixProgress:{value:1},opacity:{value:1}},
- vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:'uniform sampler2D currentMap;uniform sampler2D previousMap;uniform float mixProgress;uniform float opacity;varying vec2 vUv;void main(){vec4 oldCard=texture2D(previousMap,vUv);vec4 newCard=texture2D(currentMap,vUv);vec4 card=mix(oldCard,newCard,mixProgress);gl_FragColor=vec4(card.rgb,card.a*opacity);\n#include <colorspace_fragment>}',
- transparent:true,depthTest:false,depthWrite:false,toneMapped:false
-});
+const overlayMaterial=new T.MeshBasicMaterial({map:overlayTex,transparent:true,opacity:1,depthTest:false,depthWrite:false,toneMapped:false});
 const overlayPlane=new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial);
 overlayScene.add(overlayPlane);
 const openingFX=createOpeningFX();
 const blackoutScene=new T.Scene(),blackoutMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 blackoutScene.add(new T.Mesh(new T.PlaneGeometry(2,2),blackoutMaterial));
 function getAward(){return currentAward();}
-function screen(t,mode,award,theme,logo,look='stage',transition=null){
+function screen(t,mode,award,theme,logo,look='stage'){
  // High-resolution textures are uploaded only when their content changes.
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
@@ -82,10 +76,6 @@ function screen(t,mode,award,theme,logo,look='stage',transition=null){
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
  if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look);overlayTex.needsUpdate=true;}
- const previous=transition?.previous;
- const transitionKey=previous?JSON.stringify([previous.mode,previous.time,previous.award?.id,previous.award?.title,previous.award?.winner,previous.award?.reason,previous.logo?logoRevision:0,look,mode==='closing'?awards:null]):'';
- if(transitionKey&&transitionKey!==lastTransitionKey){lastTransitionKey=transitionKey;transitionCtx.setTransform(2,0,0,2,0,0);drawOverlay(transitionCtx,previous.time,previous.mode,previous.award,previous.logo,awards,look);transitionTex.needsUpdate=true;}
- if(!transitionKey)lastTransitionKey='';
 }
 screen(0,'stage',getAward(),'gold',null);
 const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);venue.setTheme($('theme').value);
@@ -189,39 +179,27 @@ const audio=new CeremonyAudio();let audioBusy=false,backupBusy=false,exportBusy=
 let narration=readNarration(segments),captionCues=[],sampleCues=[],lastCaption='',lastCaptionKey='',captionVisible=false;
 function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=$('look').value==='cinema'?CINEMA_VIEWS.wide:STAGE_VIEWS.wide;camera.position.set(...v.position);controls.target.set(...v.target);controls.update();return;}const genesis=['genesis','obelisk'].includes($('design').value);camera.position.set(mode==='asset'?3.1:8,mode==='asset'?2.6:5.2,mode==='asset'?(genesis?6.0:5.1):14);controls.target.set(0,mode==='asset'?(genesis?1.56:1.45):2.2,0);controls.update();}
 resetCamera();
-const sampleDuration=(mode=$('mode').value)=>narration.settings.auto&&['opening','award'].includes(mode)?Math.max(30,Math.ceil((audio.assets['voice:'+(mode==='opening'?'opening':selectedId)]?.duration||0)+1)):30;
+const sampleDuration=(mode=$('mode').value)=>mode==='opening'?(narration.settings.auto?Math.max(OPENING_DURATION,Math.ceil((audio.assets['voice:opening']?.duration||0)+1)):OPENING_DURATION):narration.settings.auto&&mode==='award'?Math.max(30,Math.ceil((audio.assets['voice:'+selectedId]?.duration||0)+1)):30;
 const duration=()=> $('mode').value==='full'?segments.at(-1).end:sampleDuration();
 function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardId:selectedId,assets:audio.assets,sampleDuration:sampleDuration()});}
 function pauseTransport(){playing=false;audio.stop();}
 function playTransport(){playing=true;last=performance.now();try{audio.start(audioPlan(),time,()=>time).catch(e=>audioStatus('音频播放失败：'+e.message));}catch(e){audioStatus('音频播放失败：'+e.message);}}
 function audioStatus(message){$('audio-status').textContent=message;}
-function graphicTimeFor(kind,t,award){
- if(kind==='opening')return openingState(t).graphicTime;
- if(kind==='award')return awardGraphicTime(t,reasonCount(award));
- if(kind==='closing')return closingState(t).graphicTime;
- if(['intro','recap','rules'].includes(kind))return interludeState(kind,t).graphicTime;
- return t;
-}
-function cardTransition(kind,local,segment,full,item,logo){
- if(full&&segment&&segment.elapsed<.95){
-  const index=segments.findIndex(s=>s.id===segment.id);
-  if(index>0){
-   const previousSegment=segments[index-1],previousLocal=resolveFrame(segments,Math.max(0,previousSegment.end-.001)).local;
-   const progress=Math.max(0,Math.min(1,segment.elapsed/.95));const eased=progress*progress*(3-2*progress);
-   const previousAward=previousSegment.award||item,previousBrand=previousSegment.kind==='award'?resolveAwardBrand(previousAward):'';
-   const previousLogo=previousBrand?logoImages[previousBrand]||null:null;
-   const previous={mode:previousSegment.kind,time:graphicTimeFor(previousSegment.kind,previousLocal,previousAward),award:previousAward,logo:previousLogo};
-   return {previous,currentAlpha:eased,previousAlpha:1-eased,progress:eased};
-  }
+function smoothAlpha(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
+function cardOpacity(kind,local,segment,full,baseAlpha){
+ let alpha=baseAlpha;
+ if(full&&segment){
+  const index=segments.findIndex(s=>s.id===segment.id),gap=index===0?0:1.0,fadeIn=.75,fadeOut=.8;
+  const incoming=segment.elapsed<gap?0:segment.elapsed<gap+fadeIn?smoothAlpha((segment.elapsed-gap)/fadeIn):1;
+  const remaining=segment.duration-segment.elapsed,outgoing=remaining<fadeOut?smoothAlpha(remaining/fadeOut):1;
+  alpha*=incoming*outgoing;
  }
- const state=kind==='award'?awardTransition(local,reasonCount(item)):kind==='opening'?openingTransition(local):kind==='closing'?closingTransition(local):interludeTransition(kind,local);
- if(!state)return null;
- return {...state,previous:{mode:kind,time:state.previousTime,award:item,logo}};
+ return alpha;
 }
 function render(t,controlsUpdated=false){
  const mode=$('mode').value,full=mode==='full';
  const segment=full?resolveFrame(segments,t):null;
- const kind=segment?.kind||mode,local=segment?.local??t*30/sampleDuration(mode);
+ const kind=segment?.kind||mode,local=segment?.local??t*(mode==='opening'?OPENING_DURATION:30)/sampleDuration(mode);
  const item=segment?.award||getAward(),theme=full?(segment?.award?.theme||'gold'):$('theme').value;
  const brand=kind==='award'?resolveAwardBrand(item):'';
  const logo=brand?logoImages[brand]||null:null;
@@ -248,16 +226,12 @@ function render(t,controlsUpdated=false){
  const outroState=kind==='closing'?closingState(local):null;
  const interlude=['intro','recap','rules'].includes(kind)?interludeState(kind,local):null;
  const baseOverlayAlpha=presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
- const transition=cardTransition(kind,local,segment,full,item,logo);
- const currentAlpha=transition?.currentAlpha??baseOverlayAlpha,previousAlpha=transition?.previousAlpha??0;
- // Mix both complete cards in one shader. This is a true cross-fade rather
- // than two source-over transparent planes, which would dim the background.
- const mixProgress=transition?.progress??1;
- overlayMaterial.uniforms.mixProgress.value=mixProgress;
- overlayMaterial.uniforms.opacity.value=transition?1:baseOverlayAlpha;
- overlayPlane.position.y=-.018*(1-(transition?mixProgress:baseOverlayAlpha));
- overlayPlane.scale.setScalar(.992+.008*(transition?mixProgress:baseOverlayAlpha));
- updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage',transition);composer.render();
+ const currentAlpha=cardOpacity(kind,local,segment,full,baseOverlayAlpha);
+ // One texture and one opacity envelope: two text cards can never overlap.
+ overlayMaterial.opacity=currentAlpha;
+ overlayPlane.position.y=-.018*(1-currentAlpha);
+ overlayPlane.scale.setScalar(.992+.008*currentAlpha);
+ updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage');composer.render();
  if(cinematic){const auto=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();if(introState){openingFX.update(local,'motion');renderer.render(openingFX.scene,overlayCamera);renderer.clearDepth();}renderer.render(overlayScene,overlayCamera);renderCaption(full?captionCues:sampleCues,t);if(narration.settings.subtitles&&captionVisible){renderer.clearDepth();renderer.render(captionScene,overlayCamera);}const darkness=introState?.dark??outroState?.dark??0;if(darkness>0){blackoutMaterial.opacity=darkness;renderer.clearDepth();renderer.render(blackoutScene,overlayCamera);}renderer.autoClear=auto;}
  $('time').max=duration();$('time').value=t;$('clock').textContent=full?clock(t)+' / '+clock(duration()):t.toFixed(1)+' / '+duration()+'s';
  $('stage').dataset.look=photo?'cinema':kind==='asset'?'asset':'stage';
@@ -265,7 +239,7 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.awardId=award?item.id:'';$('stage').dataset.logoReady=String(Boolean(logo));
  $('stage').dataset.awardPhase=presentation?.phase||'';
  $('stage').dataset.awardOpacity=String(presentation?.alpha??0);
- $('stage').dataset.cardTransition=String(Boolean(transition));$('stage').dataset.cardCurrentAlpha=String(currentAlpha);$('stage').dataset.cardPreviousAlpha=String(previousAlpha);
+ $('stage').dataset.cardOpacity=String(currentAlpha);
  $('stage').dataset.logoBrand=brand;
  $('stage').dataset.logoVisible=String(Boolean(presentation?.winnerVisible&&logo));
  $('stage').dataset.reasonVisible=String(Boolean(presentation?.reasonVisible));
@@ -414,23 +388,20 @@ const captionScene=new T.Scene(),captionMaterial=new T.MeshBasicMaterial({map:ca
 captionScene.add(new T.Mesh(new T.PlaneGeometry(2,2),captionMaterial));
 function renderCaption(cues,t){
  const state=captionPresentation(narration.settings.subtitles?cues:[],t);
- const current=state.current?.text||'',previous=state.previous?.text||'';
- const signature=[current,previous,state.currentAlpha.toFixed(3),state.previousAlpha.toFixed(3)].join('|');
- lastCaption=current;captionVisible=state.currentAlpha>.001||state.previousAlpha>.001;
+ const current=state.current?.text||'';
+ const signature=[current,state.currentAlpha.toFixed(3)].join('|');
+ lastCaption=current;captionVisible=state.currentAlpha>.001;
  if(signature===lastCaptionKey)return;lastCaptionKey=signature;
  captionCtx.clearRect(0,0,1920,1080);
- const draw=(value,alpha,offset)=>{
-  if(!value||alpha<=.001)return;
-  const c=captionCtx;c.save();c.globalAlpha=alpha;
+ if(current&&state.currentAlpha>.001){
+  const c=captionCtx;c.save();c.globalAlpha=state.currentAlpha;
   let size=42;c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';c.textAlign='center';
-  while(c.measureText(value).width>1670&&size>28){size-=2;c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';}
-  const w=Math.min(1770,c.measureText(value).width+70),scale=.985+.015*alpha;
-  c.translate(960,1013+offset);c.scale(scale,scale);
+  while(c.measureText(current).width>1670&&size>28){size-=2;c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';}
+  const w=Math.min(1770,c.measureText(current).width+70),scale=.985+.015*state.currentAlpha;
+  c.translate(960,1013+8*(1-state.currentAlpha));c.scale(scale,scale);
   c.fillStyle='rgba(0,0,0,.74)';c.beginPath();c.roundRect(-w/2,-35,w,70,12);c.fill();
-  c.fillStyle='#fff6e6';c.fillText(value,0,14,1670);c.restore();
- };
- draw(previous,state.previousAlpha,-8*(1-state.previousAlpha));
- draw(current,state.currentAlpha,8*(1-state.currentAlpha));
+  c.fillStyle='#fff6e6';c.fillText(current,0,14,1670);c.restore();
+ }
  captionTex.needsUpdate=true;
 }
 function refreshCues(){

@@ -1,5 +1,5 @@
 // Deterministic opening and award packaging, drawn into the recorded canvas.
-import {openingState,closingState,OPENING_CHAPTERS,CLOSING_CHAPTERS} from './opening-sequence.js';
+import {openingState,closingState,OPENING_DURATION,CLOSING_DURATION} from './opening-sequence.js';
 export const SAMPLE={title:'年度最佳综合性能奖',winner:'Claude',reason:'综合能力、复杂任务与稳定表现'};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -9,15 +9,21 @@ const fadeEase=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 // One continuous visual envelope per content card, including every citation page.
 // Opacity is applied to the completed texture in WebGL, not to its individual
 // shapes. This keeps text sharp and avoids expensive texture uploads on fades.
+function cardAlpha(t,start,end,delay=0,fadeIn=.8,fadeOut=.9){
+ const visibleStart=start+delay,available=Math.max(.12,end-visibleStart);
+ const fi=Math.min(fadeIn,available*.22),fo=Math.min(fadeOut,available*.22);
+ if(t<visibleStart||t>=end)return 0;
+ if(t<visibleStart+fi)return fadeEase((t-visibleStart)/fi);
+ if(t>=end-fo)return fadeEase((end-t)/fo);
+ return 1;
+}
 export function awardPresentation(t,count=1){
  const phase=awardPhase(t),index=phase==='reason'?reasonPageIndex(t,count):0;
- const span=17/count;
+ const span=phase==='reason'?17/count:phase==='title'?7:6;
  const start=phase==='title'?0:phase==='winner'?7:13+span*index;
- const end=phase==='title'?7:phase==='winner'?13:13+span*(index+1);
- const fade=Math.min(.95,(end-start)*.28);
- // Keep each card readable until the next card begins; the outgoing card
- // is cross-faded by a separate GPU layer at the exact phase boundary.
- const alpha=fadeEase((t-start)/fade)*(phase==='reason'&&index===count-1?fadeEase((end-t)/fade):1);
+ const end=start+span;
+ const gap=phase==='title'?0:Math.min(1.1,span*.22);
+ const alpha=cardAlpha(t,start,end,gap,.8,.9);
  return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
 }
 export function reasonPages(c,value){
@@ -30,47 +36,13 @@ export function reasonPageIndex(t,count){
 }
 // Stable representative frame for each card; its opacity is animated separately.
 export function awardGraphicTime(t,count=1){
- const phase=awardPhase(t);
- if(phase==='title')return 3.5;
- if(phase==='winner')return 10;
- return 13+(reasonPageIndex(t,count)+.5)*17/count;
+ const phase=awardPhase(t),index=phase==='reason'?reasonPageIndex(t,count):0;
+ const span=phase==='reason'?17/count:phase==='title'?7:6;
+ const start=phase==='title'?0:phase==='winner'?7:13+span*index;
+ const gap=phase==='title'?0:Math.min(1.1,span*.22);
+ return start+gap+(span-gap)/2;
 }
 
-// Deterministic outgoing-card timing. The previous card remains visible while
-// the next card fades in, so phase changes never produce an empty flash.
-function transitionAt(t,boundary,previousTime,duration=.95){
- if(t<boundary||t>=boundary+duration)return null;
- const progress=ease((t-boundary)/duration);
- return {previousTime,currentAlpha:progress,previousAlpha:1-progress,progress,duration};
-}
-export function awardTransition(t,count=1){
- const boundaries=[7,13,...Array.from({length:Math.max(0,count-1)},(_,i)=>13+17*(i+1)/count)];
- for(let i=boundaries.length-1;i>=0;i--){
-  const boundary=boundaries[i],next=boundaries[i+1]??30;
-  const duration=Math.min(.95,(next-boundary)*.35);
-  const state=transitionAt(t,boundary,awardGraphicTime(Math.max(0,boundary-.001),count),duration);
-  if(state)return state;
- }
- return null;
-}
-export function openingTransition(t){
- const state=openingState(t),index=OPENING_CHAPTERS.findIndex(c=>c.id===state.chapter.id);
- if(index<=0)return null;
- const current=state.chapter,previous=OPENING_CHAPTERS[index-1];
- return transitionAt(t,current.start,(previous.start+previous.end)/2,Math.min(.95,(current.end-current.start)*.42));
-}
-export function closingTransition(t){
- const state=closingState(t),index=CLOSING_CHAPTERS.findIndex(c=>c.id===state.chapter.id);
- if(index<=0)return null;
- const current=state.chapter,previous=CLOSING_CHAPTERS[index-1];
- return transitionAt(t,current.start,(previous.start+previous.end)/2,Math.min(1.05,(current.end-current.start)*.30));
-}
-export function interludeTransition(kind,t){
- if(kind!=='recap')return null;
- const boundary=Math.floor(t/5)*5;
- if(boundary<=0)return null;
- return transitionAt(t,boundary,boundary-2.5,.82);
-}
 // Single uninterrupted C1-continuous camera move per award.
 const CAMERA_KEYS=[
  {t:0,p:[0,5.6,21],q:[0,3.4,-2]},
@@ -206,7 +178,7 @@ const INTRO_KEYS=[
  {t:30,p:[.14,1.9,6.25],q:[-1.85,1.45,0]}
 ];
 export function cinemaOpeningShot(t){
- t=30*clamp(t/30);const state=openingState(t);
+ const state=openingState(t);t=30*clamp(t/OPENING_DURATION);
  const position=interpolatePath(t,'p',INTRO_KEYS),target=interpolatePath(t,'q',INTRO_KEYS);
  const rotation=Math.atan2(position[0],position[2])+.52*Math.sin(Math.PI*t/30)*(1-ease((t-14)/3));
  return {name:state.chapter.name,position,target,rotation,rise:state.light};
@@ -310,7 +282,7 @@ const OUTRO_KEYS=[
  {t:30,p:[.12,1.9,6.35],q:[-1.85,1.48,0]}
 ];
 export function cinemaClosingShot(t){
- const normalized=30*clamp(t/35),position=interpolatePath(normalized,'p',OUTRO_KEYS),target=interpolatePath(normalized,'q',OUTRO_KEYS);
+ const normalized=30*clamp(t/CLOSING_DURATION),position=interpolatePath(normalized,'p',OUTRO_KEYS),target=interpolatePath(normalized,'q',OUTRO_KEYS);
  return {name:closingState(t).chapter.name,position,target,rotation:Math.atan2(position[0],position[2])};
 }
 function closingCard(c,t,awards,look){

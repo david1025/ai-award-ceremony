@@ -1,4 +1,5 @@
 // Editable editorial draft, not an authoritative ranking.
+import {OPENING_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
 export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude'];
 const seeds=[
  ['年度开源新面孔奖','Amazon Ergo','开源世界的新面孔与技术探索'],
@@ -17,7 +18,7 @@ const seeds=[
  ['年度时代的眼泪奖','Llama','曾经推动开源模型发展的代表'],
  ['年度最佳综合性能奖','Claude','综合能力、复杂任务与稳定表现']
 ];
-export const TOTAL=480;
+export const TOTAL=490;
 // Known winner names have a canonical brand. Explicit no-logo selection is
 // respected; a custom winner name can still use a manually associated brand.
 export function resolveAwardBrand(award){
@@ -47,12 +48,12 @@ export function timeline(awards,{auto=false,assets={}}={}){
   const duration=auto?Math.max(baseDuration,Math.ceil(voice+1)):baseDuration;
   segments.push({id,kind,label,start:time,end:time+duration,duration,baseDuration,award});time+=duration;
  };
- add('opening','opening','电影开场',30);
+ add('opening','opening','电影开场',OPENING_DURATION);
  add('intro','intro','盛典正式开幕',25);
  add('recap','recap','年度回顾',20);
  add('rules','rules','评选说明',10);
  for(const a of awards)add(a.id,'award',a.title+' · '+a.winner,a.duration,a);
- add('closing','closing','盛典闭幕',35);
+ add('closing','closing','盛典闭幕',CLOSING_DURATION);
  if(!auto&&time!==TOTAL)throw Error('时间轴总长度不正确');
  return segments;
 }

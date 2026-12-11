@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {OPENING_DURATION} from './opening-sequence.js';
 
 // Single permanent venue: all award segments reuse this architecture.
 export const PODIUM_TOP=.66;
@@ -130,6 +131,7 @@ const shots=[
   {start:21,end:30,name:'盛典主标题',from:[-4,4.4,17.5],to:[0,5.6,21],lookFrom:[0,3.35,-2],lookTo:[0,3.5,-2]}
 ];
 export function openingShot(t){
+  t=30*Math.max(0,Math.min(1,t/OPENING_DURATION));
   const shot=shots.find(s=>t<s.end)||shots.at(-1),u=smooth((t-shot.start)/(shot.end-shot.start));
   return {name:shot.name,position:blend(shot.from,shot.to,u),target:blend(shot.lookFrom,shot.lookTo,u),rise:smooth(t/6),rotation: t*.095};
 }

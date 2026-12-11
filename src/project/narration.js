@@ -31,34 +31,34 @@ export function splitCaption(text,max=32){
  if(line)out.push(line);return out;
 }
 export function makeCues(segment,script,offsetFor){
+ const leadIn=segment.start>0?1:0;
  const sections=segment.kind==='award'?[
-  [0,offsetFor(7),script.title],[offsetFor(7),offsetFor(13),script.winner],[offsetFor(13),segment.duration,script.reason]
+  [0,offsetFor(6.1),script.title],
+  [offsetFor(8.1),offsetFor(12.1),script.winner],
+  [offsetFor(14.1),offsetFor(29.2),script.reason]
  ]:[[0,segment.duration,script.text]];
  const cues=[];
  for(const [a,b,text] of sections){
   const chunks=splitCaption(text||''),weight=chunks.reduce((s,x)=>s+x.length,0);let t=a;
-  for(const chunk of chunks){const end=t+(b-a)*chunk.length/weight;cues.push({start:segment.start+t,end:segment.start+end,text:chunk});t=end;}
+  for(const chunk of chunks){const end=t+(b-a)*chunk.length/weight;cues.push({start:segment.start+leadIn+t,end:segment.start+leadIn+end,text:chunk});t=end;}
  }
  return cues;
 }
 export function cueAt(cues,t){return cues.find(c=>t>=c.start&&t<c.end)?.text||'';}
 const clamp01=x=>Math.max(0,Math.min(1,x));
 const smooth01=x=>{x=clamp01(x);return x*x*(3-2*x);};
-// Adjacent subtitle cues cross-fade instead of replacing one another abruptly.
-export function captionPresentation(cues,t,fade=.22){
- const index=cues.findIndex(c=>t>=c.start&&t<c.end);
- if(index>=0){
-  const current=cues[index],duration=Math.min(fade,Math.max(.08,(current.end-current.start)*.45));
-  const progress=smooth01((t-current.start)/duration);
-  const previous=index>0&&t-current.start<duration?cues[index-1]:null;
-  const currentAlpha=progress*(index===cues.length-1?smooth01((current.end-t)/duration):1);
-  return {current,previous,currentAlpha,previousAlpha:previous?1-progress:0};
+// One subtitle at a time: fade out, leave a short clean gap, then fade in.
+export function captionPresentation(cues,t,fade=.22,gap=.35){
+ for(let i=0;i<cues.length;i++){
+  const cue=cues[i],duration=Math.max(.08,cue.end-cue.start);
+  const delay=i===0?0:Math.min(gap,duration*.18);
+  const start=cue.start+delay,end=cue.end;
+  if(t<start||t>=end)continue;
+  const available=Math.max(.08,end-start),fi=Math.min(fade,available*.22),fo=Math.min(fade,available*.22);
+  const alpha=t<start+fi?smooth01((t-start)/fi):t>=end-fo?smooth01((end-t)/fo):1;
+  return {current:cue,previous:null,currentAlpha:alpha,previousAlpha:0};
  }
- let previous=null;
- for(let i=cues.length-1;i>=0;i--)if(cues[i].end<=t){previous=cues[i];break;}
- const duration=previous?Math.min(fade,Math.max(.08,(previous.end-previous.start)*.45)):fade;
- const previousAlpha=previous?1-smooth01((t-previous.end)/duration):0;
- return {current:null,previous:previousAlpha>.001?previous:null,currentAlpha:0,previousAlpha};
+ return {current:null,previous:null,currentAlpha:0,previousAlpha:0};
 }
 function stamp(t){const n=Math.max(0,Math.round(t*1000)),pad=(x,l=2)=>String(x).padStart(l,'0');return pad(Math.floor(n/3600000))+':'+pad(Math.floor(n/60000)%60)+':'+pad(Math.floor(n/1000)%60)+','+pad(n%1000,3);}
 export function toSrt(cues){return cues.map((c,i)=>(i+1)+'\n'+stamp(c.start)+' --> '+stamp(c.end)+'\n'+c.text+'\n').join('\n');}

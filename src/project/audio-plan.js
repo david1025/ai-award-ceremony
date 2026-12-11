@@ -30,7 +30,7 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
   const end=s.start+s.duration;
   event('voice:'+s.id,'voice',s.start,end);
   if(s.kind==='award'){
-   for(const [id,local] of [['title',0],['winner',7],['reason',13]]){
+   for(const [id,local] of [['title',0],['winner',8.1],['reason',14.1]]){
     const offset=mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30;
     event(id,'fx',s.start+offset,end);
    }

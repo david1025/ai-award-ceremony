@@ -29,17 +29,17 @@ export function createOpeningFX(){
   }
   // Distinct abstract motifs for the three technology beats.
   float motif=0.;
-  if(chapter>=5. && chapter<7.){
+  if(chapter>=6. && chapter<9.5){
    vec2 q=p*vec2(1.,1.4);q.x+=.16*time;
    vec2 cell=fract(q*7.)-.5;
    motif=(exp(-min(abs(cell.x),abs(cell.y))*95.)*.35+exp(-length(cell)*24.))*smoothstep(.15,.60,abs(p.x));
-  }else if(chapter>=7. && chapter<9.){
+  }else if(chapter>=9.5 && chapter<13.){
    for(int i=0;i<4;i++){
     float f=float(i);vec2 q=p-vec2(.14*cos(time*.6+f),.13*sin(time*.6+f));
     motif+=exp(-abs(length(q*vec2(1.,1.55))-(.22+.12*f))*180.)*.22;
    }
    motif*=smoothstep(.15,.45,abs(p.x));
-  }else if(chapter>=9. && chapter<11.){
+  }else if(chapter>=13. && chapter<16.5){
    for(int i=0;i<6;i++){
     float f=float(i),angle=f*1.0472+time*.22;
     vec2 q=vec2(cos(angle),sin(angle))*.52;
@@ -60,8 +60,8 @@ export function createOpeningFX(){
  scene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
  return {scene,update(t,layer){
   const s=openingState(t);
-  uniforms.time.value=t;uniforms.chapter.value=s.chapter.start;
-  uniforms.energy.value=t<11?.72:t<17?.10:t<23?.10:.08;
+  uniforms.time.value=t;uniforms.chapter.value=s.alpha>.001?s.chapter.start:-1;
+  uniforms.energy.value=t<16.5?.72:t<24?.10:t<29.5?.10:.08;
   uniforms.sweep.value=s.sweep;
   // Darkness is rendered only AFTER foreground title plates.
   uniforms.dark.value=layer==='end'?s.dark:0;

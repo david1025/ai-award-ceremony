@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultAwards,validateAwards,timeline,resolveFrame,TOTAL,BRANDS,resolveAwardBrand} from '../src/project/project.js';
-test('15 awards, 13 brands, 480 seconds and contiguous segments',()=>{
+test('15 awards, 13 brands, 490 seconds and contiguous segments',()=>{
  const awards=defaultAwards(),s=timeline(awards);
  assert.equal(awards.length,15);assert.equal(BRANDS.length,13);assert.equal(new Set(awards.map(a=>a.brand)).size,13);
  assert.equal(s[0].start,0);assert.equal(s.at(-1).end,TOTAL);
  s.forEach((x,i)=>{assert.equal(x.end-x.start,x.duration);if(i)assert.equal(x.start,s[i-1].end);assert.equal(resolveFrame(s,x.start).id,x.id);});
- assert.equal(resolveFrame(s,480).id,'closing');assert.equal(resolveFrame(s,397).id,'a15');
- assert.equal(resolveFrame(s,265).id,'a09');assert.equal(resolveFrame(s,-1).id,'opening');
+ assert.equal(resolveFrame(s,490).id,'closing');assert.equal(resolveFrame(s,404).id,'a15');
+ assert.equal(resolveFrame(s,270).id,'a09');assert.equal(resolveFrame(s,-1).id,'opening');
 });
 test('template time mapping and editable data validation',()=>{
- const a=defaultAwards(),s=timeline(a);assert.equal(resolveFrame(s,85).local,0);
- assert.equal(resolveFrame(s,417).local,17);
+ const a=defaultAwards(),s=timeline(a);assert.equal(resolveFrame(s,92).local,0);
+ assert.equal(resolveFrame(s,424).local,17);
  a[0].title='测试奖项';assert.equal(validateAwards(a)[0].title,'测试奖项');
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
@@ -61,18 +61,24 @@ test('canonical brand repairs persisted mismatch without overriding explicit tex
  assert.equal(resolveAwardBrand({...a[14],brand:''}),'');
  assert.equal(resolveAwardBrand({winner:'Custom model',brand:'Qwen'}),'Qwen');
 });
-test('smooth opacity envelope for all cards and pagination, including final fade',()=>{
+test('award cards fade out, leave a clean gap, then fade in one at a time',()=>{
  for(const count of [1,2,3,4]){
-  for(const boundary of [0,7,13,30,...Array.from({length:count-1},(_,i)=>13+17*(i+1)/count)]){
-   if(boundary===0){assert.ok(awardPresentation(0,count).alpha<1e-8);assert.ok(awardPresentation(.001,count).alpha<.0001);}
-   else if(boundary===30)assert.ok(awardPresentation(boundary,count).alpha<1e-8);
-   else {assert.ok(awardPresentation(boundary,count).alpha<1e-8);assert.ok(awardPresentation(boundary-.001,count).alpha>.99);assert.ok(awardPresentation(boundary+.001,count).alpha<.0001);}
+  const boundaries=[7,13,...Array.from({length:count-1},(_,i)=>13+17*(i+1)/count)];
+  for(let i=0;i<boundaries.length;i++){
+   const boundary=boundaries[i],span=i===0?6:17/count;
+   const gap=i===0?1.1:Math.min(1.1,span*.22);
+   assert.ok(awardPresentation(boundary-.2,count).alpha>0,'outgoing card fades near boundary');
+   assert.equal(awardPresentation(boundary,count).alpha,0,'no card at boundary');
+   assert.equal(awardPresentation(boundary+gap*.5,count).alpha,0,'blank gap between cards');
+   assert.equal(awardPresentation(boundary+gap,count).alpha,0,'incoming card starts from zero opacity');
+   assert.ok(awardPresentation(boundary+gap+.2,count).alpha>0,'incoming card fades in after the gap');
   }
  }
- assert.equal(awardPresentation(10).alpha,1);
  assert.equal(awardPresentation(2).alpha,1);
- assert.ok(awardPresentation(7.6).alpha>0&&awardPresentation(7.6).alpha<1);
- assert.equal(awardPresentation(12.5).alpha,1);
+ assert.equal(awardPresentation(10).alpha,1);
+ assert.equal(awardPresentation(7.6).alpha,0);
+ assert.ok(awardPresentation(12.5).alpha>0&&awardPresentation(12.5).alpha<1);
+ assert.equal(awardPresentation(30).alpha,0);
 });
 
 test('cinema camera is continuous and places trophy on the right during reveal',()=>{
@@ -86,77 +92,79 @@ import {buildAudioPlan,stageOffset,validateMix} from '../src/project/audio-plan.
 test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  const segments=timeline(defaultAwards()),assets={music:{duration:5},title:{duration:1},winner:{duration:1},reason:{duration:1},'voice:a15':{duration:60}};
  const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
- assert.equal(p.duration,480);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
+ assert.equal(p.duration,490);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
  const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
  assert.ok(Math.abs(resolveFrame(segments,cue.start).local-7)<.0001);
  assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
  const sample=buildAudioPlan({mode:'award',segments,awardId:'a15',assets});
- assert.equal(sample.events.find(e=>e.id==='winner').start,7);assert.equal(sample.events.find(e=>e.id==='reason').start,13);
+ assert.equal(sample.events.find(e=>e.id==='winner').start,8.1);assert.equal(sample.events.find(e=>e.id==='reason').start,14.1);
  assert.equal(sample.warnings[0].available,30);
  assert.deepEqual(buildAudioPlan({mode:'asset',segments,assets}).events,[]);
  assert.equal(validateMix({music:9,fx:-2}).music,1);assert.equal(validateMix({music:9,fx:-2}).fx,0);
 });
 
 import {scriptFor,makeCues,cueAt,toSrt,validateNarration,captionPresentation} from '../src/project/narration.js';
-test('subtitle cue text fades and cross-fades without a blank frame',()=>{
- const cues=[{start:0,end:1,text:'上一句'},{start:1,end:2,text:'下一句'}];
- const start=captionPresentation(cues,0),middle=captionPresentation(cues,1.11),end=captionPresentation(cues,2.22);
+test('subtitles never overlap: fade out, short blank gap, then fade in',()=>{
+ const cues=[{start:0,end:2,text:'上一句'},{start:2,end:4,text:'下一句'}];
+ const start=captionPresentation(cues,0),middle=captionPresentation(cues,2.1),next=captionPresentation(cues,2.35),end=captionPresentation(cues,4.1);
  assert.equal(start.current.text,'上一句');assert.equal(start.currentAlpha,0);
- assert.ok(Math.abs(middle.currentAlpha-.5)<.02);assert.ok(Math.abs(middle.previousAlpha-.5)<.02);
- assert.ok(Math.abs(middle.currentAlpha+middle.previousAlpha-1)<.001);
- assert.equal(end.current,null);assert.ok(end.previousAlpha<.01);
+ assert.equal(middle.current,null,'clean gap after the previous subtitle');
+ assert.equal(next.current.text,'下一句');assert.equal(next.previous,null);
+ assert.equal(next.previousAlpha,0);
+ assert.ok(next.currentAlpha>0&&next.currentAlpha<1);
+ assert.equal(end.current,null);
 });
 test('optional extended timing preserves phase order and avoids truncating narration',()=>{
  const a=defaultAwards(),assets={'voice:a15':{duration:65},'voice:opening':{duration:37}};
- const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,506);
+ const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,509);
  const finale=s.find(x=>x.id==='a15');assert.equal(finale.duration,66);
  const cues=makeCues(finale,scriptFor(finale,{}),t=>stageOffset(s,finale,t));
  assert.ok(!cueAt(cues,finale.start+1).includes('Claude'));
- assert.ok(cueAt(cues,finale.start+stageOffset(s,finale,10)).includes('Claude'));
+ assert.ok(cueAt(cues,finale.start+stageOffset(s,finale,9)).includes('Claude'));
  assert.equal(buildAudioPlan({mode:'full',segments:s,assets}).warnings.length,0);
  assert.equal(buildAudioPlan({mode:'award',segments:s,awardId:'a15',assets,sampleDuration:66}).warnings.length,0);
- assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,506).id,'closing');
+ assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,509).id,'closing');
  assert.throws(()=>validateNarration({bad:{text:'x'}},s));
 });
 
 import {exportSpec,frameTime,slicePlan} from '../src/project/export-plan.js';
 test('1080p60 export schedules every frame at fixed time, independent of realtime',()=>{
- const s=exportSpec(480,60);assert.equal(s.frames,28800);assert.equal(s.duration,480);
- assert.equal(exportSpec(480,30).frames,14400);assert.equal(frameTime(28799,60),28799/60);
+ const s=exportSpec(490,60);assert.equal(s.frames,29400);assert.equal(s.duration,490);
+ assert.equal(exportSpec(490,30).frames,14700);assert.equal(frameTime(29399,60),29399/60);
  assert.equal(exportSpec(.1,60).frames,6);assert.equal(exportSpec(3,60).frames,180);
  assert.throws(()=>exportSpec(30,24));
  const p=slicePlan({duration:30,events:[{start:0,end:30},{start:7,end:8}]},3);assert.deepEqual(p.events,[{start:0,end:3}]);
 });
 
 import {openingState,OPENING_CHAPTERS,closingState,CLOSING_CHAPTERS,interludeState} from '../src/scene/opening-sequence.js';
-import {awardTransition,openingTransition,closingTransition,interludeTransition} from '../src/scene/ceremony-graphics.js';
-test('opening chapters span 30 seconds, cache plates, and preserve continuous camera',()=>{
- assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,30);
+
+test('opening chapters use sequential cards with one-second blank gaps',()=>{
+ assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,37);
  for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
- for(let i=1;i<3000;i++){const t=i/100,s=openingState(t),a=cinemaOpeningShot(t-.001),b=cinemaOpeningShot(t+.001);assert.ok(s.alpha>=0&&s.alpha<=1.000001);assert.ok(Math.hypot(...a.position.map((x,j)=>x-b.position[j]))<.02);assert.ok(Math.hypot(...a.target.map((x,j)=>x-b.target[j]))<.02);}
- assert.equal(openingState(30).dark,1);assert.equal(openingState(0).dark,1);
+ for(const [t,id] of [[5.5,'reason'],[9,'vision'],[12.5,'agents'],[16,'craft'],[22,'hero'],[25,'honors'],[29,'title']]){const s=openingState(t);assert.equal(s.chapter.id,id);assert.equal(s.alpha,0,'text must be absent during the gap');}
+ for(let i=1;i<3700;i++){const t=i/100,s=openingState(t),a=cinemaOpeningShot(t-.001),b=cinemaOpeningShot(t+.001);assert.ok(s.alpha>=0&&s.alpha<=1.000001);assert.ok(Math.hypot(...a.position.map((x,j)=>x-b.position[j]))<.02);assert.ok(Math.hypot(...a.target.map((x,j)=>x-b.target[j]))<.02);}
+ assert.equal(openingState(37).dark,1);assert.equal(openingState(0).dark,1);
 });
 
-test('award, opening, recap and closing cards cross-fade with no blank gap',()=>{
- for(const [fn,t] of [[awardTransition,7],[awardTransition,13],[openingTransition,5],[closingTransition,10]]){
-  const state=fn(t);assert.ok(state);assert.equal(state.currentAlpha,0);assert.equal(state.previousAlpha,1);
-  const mid=fn(t+state.duration/2);assert.ok(mid);assert.ok(Math.abs(mid.currentAlpha-.5)<.02);assert.ok(Math.abs(mid.currentAlpha+mid.previousAlpha-1)<.001);
-  assert.equal(fn(t+state.duration),null);
- }
- const recap=interludeTransition('recap',5);assert.ok(recap);assert.equal(recap.previousTime,2.5);
- assert.equal(interludeTransition('intro',5),null);
+test('recap topics also use a blank gap between sequential cards',()=>{
+ assert.equal(interludeState('recap',5).alpha,0);
+ assert.equal(interludeState('recap',5.5).alpha,0);
+ assert.equal(interludeState('recap',6).alpha,0);
+ assert.ok(interludeState('recap',6.2).alpha>0);
+ assert.equal(interludeState('intro',12).alpha,1);
+ assert.equal(interludeState('intro',25).alpha,0);
 });
 test('clean hero reveal and single honor title with camera-facing engraving',()=>{
- assert.equal(openingState(18.5).chapter.title,'');
- assert.equal(openingState(20.3).chapter.id,'honors');
- assert.equal(openingState(21.5).chapter.title,'15 项年度荣誉');
- for(let i=1700;i<=3000;i++){const t=i/100,s=cinemaOpeningShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-8);}
+ assert.equal(openingState(23.5).chapter.title,'');
+ assert.equal(openingState(27).chapter.id,'honors');
+ assert.equal(openingState(27).chapter.title,'15 项年度荣誉');
+ for(let i=2200;i<=3700;i++){const t=i/100,s=cinemaOpeningShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-8);}
 });
 test('closing beats fade in; recap holds its final card for the next segment cross-fade',()=>{
- assert.equal(CLOSING_CHAPTERS.at(-1).end,35);
+ assert.equal(CLOSING_CHAPTERS.at(-1).end,38);
  for(const c of CLOSING_CHAPTERS){assert.equal(closingState(c.start).alpha,0);assert.equal(closingState((c.start+c.end)/2).alpha,1);}
- assert.equal(closingState(35).dark,1);assert.equal(closingState(30).dark,0);
+ assert.equal(closingState(38).dark,1);assert.equal(closingState(30).dark,0);
  assert.equal(interludeState('recap',5).alpha,0);
- assert.equal(interludeState('recap',20).alpha,1,'outgoing recap card must remain visible at the hand-off');
+ assert.equal(interludeState('recap',20).alpha,0);
  assert.equal(interludeState('intro',12).alpha,1);
 });

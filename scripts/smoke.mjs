@@ -13,6 +13,8 @@ try {
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
   await mkdir('review',{recursive:true});
   assert.equal(await page.locator('#look').inputValue(),'cinema');
+  assert.equal(await page.locator('#app-version').innerText(),'V0.2.13');
+  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.13');
   await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
@@ -141,22 +143,14 @@ try {
   assert.ok(await logoPixels()>3000,'Claude logo remains correct when another award is selected in editor');
   await page.selectOption('#award-select','a15');
   await page.selectOption('#mode','award');
-  for(const [t,kind] of [[7,'zero'],[7.6,'partial'],[10,'full'],[12.5,'full'],[13,'zero'],[20,'full'],[29.4,'partial'],[30,'zero']]){
+  for(const [t,kind] of [[6.2,'partial'],[7,'zero'],[7.6,'zero'],[8.1,'zero'],[8.5,'partial'],[9,'full'],[12.5,'partial'],[13,'zero'],[14.1,'zero'],[14.5,'partial'],[15,'full'],[29.5,'partial'],[30,'zero']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     const opacity=Number(await page.locator('#stage').getAttribute('data-award-opacity'));
-    if(kind==='zero')assert.ok(opacity<.001);
-    else if(kind==='full')assert.ok(opacity>.99);
-    else assert.ok(opacity>0&&opacity<1);
+    if(kind==='zero')assert.ok(opacity<.001,'expected a blank gap at '+t+': '+opacity);
+    else if(kind==='full')assert.ok(opacity>.99,'expected readable hold at '+t+': '+opacity);
+    else assert.ok(opacity>0&&opacity<1,'expected a slow fade at '+t+': '+opacity);
   }
-  // Award cards cross-fade with the outgoing card still visible underneath.
-  for(const [t,expected] of [[7,[0,1]],[7.475,[.5,.5]],[8,[1,0]],[13,[0,1]],[13.475,[.5,.5]],[14,[1,0]]]){
-    await page.evaluate(t=>window.renderFrame(t),t);
-    const current=Number(await page.locator('#stage').getAttribute('data-card-current-alpha'));
-    const previous=Number(await page.locator('#stage').getAttribute('data-card-previous-alpha'));
-    assert.ok(Math.abs(current-expected[0])<.08,'current card opacity at '+t+': '+current);
-    assert.ok(Math.abs(previous-expected[1])<.08,'previous card opacity at '+t+': '+previous);
-    assert.ok(Math.abs(current+previous-1)<.01,'no empty flash at '+t);
-  }
+  // The overlay now draws one text card only; the intervening gap is empty.
   // New photographic composition and actual uploaded logo pixels on the LEFT.
   await page.selectOption('#look','cinema');
   await page.selectOption('#mode','award');
@@ -174,13 +168,13 @@ try {
     await page.locator('#stage').screenshot({path:'review/cinema-'+name+'.png',timeout:30000});
   }
   await page.selectOption('#mode','opening');
-  for(const [t,expected] of [[5,[0,1]],[5.42,[.5,.5]],[6,[1,0]]]){
+  for(const [t,expected] of [[5.5,0],[6,0],[6.3,0.3],[8.5,0],[9,0],[9.8,0.3],[12.5,0],[13,0],[16,0],[22,0],[25,0],[29,0]]){
     await page.evaluate(t=>window.renderFrame(t),t);
-    const current=Number(await page.locator('#stage').getAttribute('data-card-current-alpha'));
-    const previous=Number(await page.locator('#stage').getAttribute('data-card-previous-alpha'));
-    assert.ok(Math.abs(current-expected[0])<.12&&Math.abs(previous-expected[1])<.12,'opening chapter crossfade at '+t);
+    const opacity=Number(await page.locator('#stage').getAttribute('data-card-opacity'));
+    if(expected===0)assert.ok(opacity<.001,'opening gap must contain no text at '+t);
+    else assert.ok(opacity>0&&opacity<1,'opening card fades in after gap at '+t);
   }
-  for(const [t,id] of [[2.5,'signal'],[6,'reason'],[8,'vision'],[10,'agents'],[14,'craft'],[18.5,'hero'],[21.5,'honors'],[26,'title']]){
+  for(const [t,id] of [[2.5,'signal'],[7.25,'reason'],[10.75,'vision'],[14.25,'agents'],[19,'craft'],[23.5,'hero'],[27,'honors'],[33.25,'title']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-opening-chapter'),id);
     const center=Number(await page.locator('#stage').getAttribute('data-opening-trophy-x'));
@@ -218,7 +212,7 @@ try {
   assert.match(await page.locator('#stage').getAttribute('data-caption'),/Claude 字幕测试/);
   await page.evaluate(()=>window.renderFrame(2));
   assert.ok(!(await page.locator('#stage').getAttribute('data-caption')).includes('Claude'));
-  await page.check('#auto-duration');assert.match(await page.locator('#program-title').innerText(),/08:00/);
+  await page.check('#auto-duration');assert.match(await page.locator('#program-title').innerText(),/08:10/);
   await page.locator('#backup-panel summary').click();
   const downloaded=page.waitForEvent('download');await page.click('#export-project');
   const file=await (await downloaded).path();assert.ok(file);
@@ -263,18 +257,16 @@ try {
     throw err;
   }
   assert.equal(await mode.inputValue(),'full');
-  // Tests use the fixed 480-second timeline (no long narration assets).
-  for(const [t,id] of [[450,'winners-1'],[460,'winners-2'],[468,'thanks'],[475,'farewell']]){
+  // Tests use the fixed 490-second timeline (no long narration assets).
+  for(const [t,id] of [[457,'winners-1'],[468,'winners-2'],[477,'thanks'],[486,'farewell']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-closing-chapter'),id);
     await page.locator('#stage').screenshot({path:'review/cinema-closing-'+id+'.png',timeout:30000});
   }
-  await page.evaluate(()=>window.renderFrame(455));
+  await page.evaluate(()=>window.renderFrame(463));
   assert.equal(await page.locator('#stage').getAttribute('data-closing-chapter'),'winners-2');
-  assert.equal(await page.locator('#stage').getAttribute('data-card-transition'),'true');
-  assert.ok(Math.abs(Number(await page.locator('#stage').getAttribute('data-card-current-alpha')))<.001);
-  assert.ok(Math.abs(Number(await page.locator('#stage').getAttribute('data-card-previous-alpha'))-1)<.001);
-  await page.evaluate(()=>window.renderFrame(480));
+  assert.ok(Number(await page.locator('#stage').getAttribute('data-card-opacity'))<.001,'closing chapter begins with a clean gap');
+  await page.evaluate(()=>window.renderFrame(490));
   assert.equal(await page.locator('#stage').getAttribute('data-closing-dark'),'1');
   assert.deepEqual(errors,[]);
   assert.equal(await page.locator('#error').innerText(),'');
