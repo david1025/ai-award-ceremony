@@ -105,7 +105,7 @@ try {
   }
   assert.ok(await logoPixels()>3000,'Logo must be visible in final rendered pixels');
   await page.locator('#stage').screenshot({path:'review/full-finale-logo.png',timeout:30000});
-  await page.evaluate(()=>window.renderFrame(401));
+  await page.evaluate(()=>window.renderFrame(408));
   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'false');
   assert.equal(await page.locator('#stage').getAttribute('data-plaque-title'),'测试奖项');
   assert.equal(await page.locator('#stage').getAttribute('data-plaque-subtitle'),'2026 AI AWARDS');
