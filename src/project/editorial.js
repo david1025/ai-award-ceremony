@@ -72,7 +72,7 @@ export function awardStory(award){
  return {a04:'engineering',a05:'documents',a14:'tribute',a15:'finale'}[award.id]||null;
 }
 export const SEGMENT_NARRATION={
- opening:'一张能接着改的表，一次又一次的测试，还有一段自己带着声音的画面。',
+ opening:'办公评测、持续优化，还有一段原生带着声音的画面。',
  intro:'从今年的公开记录里，我们选了十五个值得记住的时刻。',
- closing:'今年，值得记住的有一张能继续编辑的表，一段带着声音的画面，还有三条走遍所有点的路线。谢谢每一位把这些想法做出来的人。二〇二七年再见。'
+ closing:'今年，值得记住的有办公能力的进步，一段带着声音的画面，还有三条走遍所有点的路线。谢谢每一位把这些想法做出来的人。二〇二七年再见。'
 };

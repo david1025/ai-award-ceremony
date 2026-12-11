@@ -23,6 +23,10 @@ function steps(c,items,p,y=278){
   if(i<items.length-1)txt(c,'→',x+144,y+9,26,G,40);
  }
 }
+function office(c,p){
+ txt(c,'+59.3%',480,250,84,W,840,700);txt(c,'AI Office Bench · K2.5 相较 K2 Thinking',480,300,25,G,850);
+ steps(c,['文档','可编辑表格','演示文稿'],1,383);txt(c,'月之暗面内部评测 · 相对提升，非绝对得分',480,452,18,M,850);
+}
 function table(c,p){
  box(c,72,185,345,204,'#dfd0b3');txt(c,'会议纪要（自制示例）',244,220,20,'#493a25',300);
  txt(c,'周五交初稿',244,286,33,'#473620',300);
@@ -44,7 +48,7 @@ function code(c,p){steps(c,['修改','测试','找瓶颈'],p);txt(c,'数百轮',
 function dual(c,p){
  const second=p>=.5;
  txt(c,second?'Qwen3.5-35B-A3B':'Qwen3.6-27B',480,180,41,W,850);
- if(!second){box(c,110,225,320,180);box(c,530,225,320,180);txt(c,'自制界面草图',270,276,24,G,285);for(let i=0;i<3;i++)line(c,160,310+i*24,380-(i%2)*55,310+i*24);txt(c,'代码／页面输出待实测',690,318,24,W,285);txt(c,'→',480,318,32,G,70);}
+ if(!second){txt(c,'1,487 Elo',480,293,78,W,850,700);txt(c,'QwenWebBench · 官方内部网页生成评测',480,349,24,G,850);txt(c,'Qwen3.5-27B：1,068 Elo（同一评测表）',480,405,21,M,850);}
  else{for(let i=0;i<10;i++){const x=160+(i%5)*135,y=230+Math.floor(i/5)*80;box(c,x,y,100,52,i===1||i===7?'#7d5930':P);}txt(c,'总参数约 35B · 每词元激活约 3B',480,432,25,G,850);}
 }
 const cycles=claudeCycles(3);
@@ -72,7 +76,7 @@ function finance(c,p){txt(c,'Opus 5.5  /  Anthropic 内部测试',480,174,28,W,8
 export function drawEvidence(c,e,t,end=24.5,media=null){
  const p=clamp((t-13)/Math.max(.1,end-13));
  const verified=VERIFIED_SOURCES[e.id];
- const source=({a01:'Amazon / Hugging Face',a04:'Z.ai GLM-5.1 官方实验',a08:'Hugging Face 年中观察 / 社区模型卡',a11:'Statvero / OpenRouter · CC BY 4.0',a12:'DeepSeek / Hugging Face',a13:'OpenAI GPT-6.2 Astra/Sol System Card',a15:'Knuth / Anthropic'})[e.id]||e.source;
+ const source=({a01:'Amazon / Hugging Face',a05:'Kimi K2.5 官方技术博客',a07:'Tencent Hy4 模型卡',a10:'Google 发布评测',a14:'Meta LlamaCon 2025',a04:'Z.ai GLM-5.1 官方实验',a08:'Hugging Face 年中观察 / 社区模型卡',a11:'Statvero / OpenRouter · CC BY 4.0',a12:'DeepSeek / Hugging Face',a13:'OpenAI GPT-6.2 Astra/Sol System Card',a15:'Knuth / Anthropic'})[e.id]||e.source;
  base(c,e.title,e.model,source,verified?'公开资料已核对 · 自制图解，非原始录屏':'示意 · 非实录 / 原始材料待核验');
  if(media?.image&&e.id!=='a15'&&(e.id!=='a09'||p<.5)){drawImportedEvidence(c,media);finish(c);return;}
  switch(e.id){
@@ -80,16 +84,16 @@ export function drawEvidence(c,e,t,end=24.5,media=null){
  case 'a02':steps(c,['功能变更','跨文件修改','验证改动'],p);txt(c,'官方能力说明示意',480,420,22,G,830);break;
  case 'a03':sound(c,p);break;
  case 'a04':txt(c,'600+ 轮迭代  /  6,000+ 工具调用',480,175,29,G,850);txt(c,'21,500 QPS',480,280,82,W,840,700);txt(c,'SIFT-1M · Recall ≥ 95%',480,332,26,G,850);txt(c,'对照：50-turn 单次任务最好成绩 3,547 QPS',480,386,22,W,850);txt(c,'不同预算对照，非同一次运行的起始值',480,430,17,M,850);break;
- case 'a05':table(c,p);break;
- case 'a06':box(c,96,178,768,224);txt(c,'用一句话安慰刚把周一当成周五的人',480,246,27,W,700);txt(c,'真实回答与所用版本待录制',480,346,25,G,700);break;
- case 'a07':box(c,104,165,752,250);line(c,158,365,803,365);line(c,158,365,158,205);line(c,174,243,365,267,'#d7b379',4);line(c,365,267,566,346,'#d7b379',4);line(c,566,346,784,320,'#d7b379',4);txt(c,'自制折线题 · 哪一段下降最快？',480,397,19,G,690);break;
+ case 'a05':office(c,p);break;
+ case 'a06':txt(c,'幽默 · 鲜明表达 · 不拘一格',480,244,39,W,850,700);steps(c,['产品个性','对话风格','编辑选择'],1,355);txt(c,'依据 X 官方产品介绍 · 不作统一能力排名',480,450,19,M,850);break;
+ case 'a07':txt(c,'CountBenchQA · 4-shot',480,180,27,G,850);txt(c,'90.6',270,290,76,W,360,700);txt(c,'86.6',690,290,76,W,360,700);txt(c,'Hy4 Base',270,342,26,G,360);txt(c,'Hy4 flash Base',690,342,26,G,360);txt(c,'官方模型卡 · 视觉计数评测，不代表图表推理',480,430,22,M,850);break;
  case 'a08':txt(c,'180–210',480,228,76,W,840,700);txt(c,'个新衍生仓库／日 · 2026 年 1–7 月',480,278,26,G,840);box(c,60,308,840,130);txt(c,'Qwen3.6-27B → vvsotnikov / Qwen3.6-27B-GGUF（量化）',480,352,22,W,800);txt(c,'Qwen3.5-35B-A3B → pt-ml / FineVine（微调）',480,404,22,W,800);break;
  case 'a09':dual(c,p);break;
- case 'a10':steps(c,['定位异常行','调用工具核算','交回复查行'],p);txt(c,'同一行编号贯穿任务 · 无耗时实测',480,420,22,G,830);break;
+ case 'a10':txt(c,'76.2%',270,260,68,W,370,700);txt(c,'83.6%',690,260,68,W,370,700);txt(c,'Terminal-Bench 2.1',270,320,23,G,380);txt(c,'MCP Atlas',690,320,23,G,380);txt(c,'Google 官方发布评测 · 2026.05.19',480,422,22,M,850);break;
  case 'a11':txt(c,'6.10 亿次请求',480,254,69,W,850,700);txt(c,'2026.10.16–10.22 UTC｜OpenRouter',480,315,25,G,850);txt(c,'V4.1 Flash · 0910 版｜原始数 609,700,570 requests',480,367,21,W,850);break;
  case 'a12':txt(c,'MIT  /  2026.09.10',480,179,28,G,850);box(c,75,215,810,188);txt(c,'model-00035-of-00048.safetensors',480,260,26,W,760);txt(c,'Causal Encoder–Decoder (CED)',480,316,27,W,760);txt(c,'Pushing the Limits of KV Cache Compression',480,368,24,G,760);txt(c,'仓库提交 SHA 与报告原图待补',480,435,18,M,850);break;
  case 'a13':txt(c,'GPT-6.2 Astra / Sol · 2026.11.17',480,178,27,G,850);txt(c,'1,000 份历史报错对话',480,250,51,W,850,700);txt(c,'含至少一项重大错误的响应比例（越低越好）',480,325,23,W,850);txt(c,'样本来自历史用户报错，并非全量流量的错误率',480,382,22,G,850);txt(c,'编辑观点 · 不虚构具体分数',480,430,19,M,850);break;
- case 'a14':box(c,100,182,760,234,'#101b29');txt(c,'2025.04.05  ·  Llama 4 Scout / Maverick',480,238,27,'#c0d7ff',690);txt(c,'本地运行场景重现 · 等待第一行回复…',480,339,25,W,690);break;
+ case 'a14':txt(c,'10 亿+',480,262,85,W,850,700);txt(c,'Llama 系列历史累计下载',480,325,29,G,850);txt(c,'Meta LlamaCon · 2025.04.29',480,380,23,W,850);txt(c,'非 2026 年下载量；非独立用户数',480,432,19,M,850);break;
  case 'a15':if(p<.52)grid(c,p);else finance(c,(p-.52)/.48);break;
  default:steps(c,e.steps,p);
  }
@@ -98,13 +102,13 @@ export function drawEvidence(c,e,t,end=24.5,media=null){
 function drawImportedEvidence(c,media){
  const {image,record}=media,w=image.naturalWidth||image.width,h=image.naturalHeight||image.height,r=Math.min(830/w,315/h);
  c.fillStyle=BG;c.fillRect(60,135,840,326);c.drawImage(image,480-w*r/2,143+(315-h*r)/2,w*r,h*r);
- c.fillStyle=BG;c.fillRect(45,461,870,68);txt(c,'用户提供截图 · '+record.date,480,478,17,G,850);txt(c,record.source,480,505,14,M,850,400);
+ c.fillStyle=BG;c.fillRect(45,461,870,68);txt(c,record.official?'MiniMax H3 官方样片节选 · 本地预览':'用户提供截图 · '+record.date,480,478,17,G,850);txt(c,record.official?'T2VA · 4.5–7.5s · 来源 MiniMax 官方仓库 · 发布权利待确认':record.source,480,505,14,M,850,400);
 }
 export function drawOpeningExhibit(c,id,t,media=null){
  const baseId={table:'a05',test:'a04',sound:'a03'}[id];
- if(baseId){base(c,{table:'从会议记录到表格',test:'一次又一次的测试',sound:'画面与立体声'}[id],{table:'Kimi Agent',test:'GLM-5.1',sound:'MiniMax H3'}[id],'制作交接稿');const p=clamp(id==='table'?t/4:id==='test'?(t-4)/3:(t-7)/3);if(media?.image)drawImportedEvidence(c,media);else if(id==='table')table(c,p);else if(id==='test')code(c,p);else sound(c,p);finish(c);return;}
+ if(baseId){base(c,{table:'办公能力的进步',test:'一次又一次的测试',sound:'画面与立体声'}[id],{table:'Kimi Agent',test:'GLM-5.1',sound:'MiniMax H3'}[id],'制作交接稿');const p=clamp(id==='table'?t/4:id==='test'?(t-4)/3:(t-7)/3);if(media?.image)drawImportedEvidence(c,media);else if(id==='table')office(c,p);else if(id==='test')code(c,p);else sound(c,p);finish(c);return;}
  // Three objects, not claimed to be original recordings.
  base(c,'三件作品 · 三种进步','2026 / AI MODEL AWARDS','制作交接稿');
- steps(c,['一张可编辑的表','一次又一次的测试','一段带声音的画面'],clamp((t-10)/6));
+ steps(c,['办公评测','持续优化','一段带声音的画面'],clamp((t-10)/6));
  finish(c);
 }

@@ -2,6 +2,7 @@
 import {OPENING_DURATION,INTRO_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
 import {fitDuration} from './timing.js';
 export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude'];
+import {PREVIOUS_BRIEF_FIELDS} from './production-brief.js';
 import { AWARD_SCRIPTS, LEGACY_AWARD_SCRIPTS } from './editorial.js';
 
 const awardsCatalog = AWARD_SCRIPTS.map(([title, winner, reason, narration, brand, model], index) => ({
@@ -85,7 +86,7 @@ export function applyProductionBrief(awards){
   const d=defaultAwards().find(x=>x.id===a.id),old=LEGACY_AWARD_SCRIPTS[Number(a.id.slice(1))-1];
   if(!d||!old)return a;
   const next={...a};
-  for(const [key,index] of [['title',0],['winner',1],['reason',2]])if(a[key]===old[index])next[key]=d[key];
+  for(const [key,index] of [['title',0],['winner',1],['reason',2]])if(a[key]===old[index]||a[key]===PREVIOUS_BRIEF_FIELDS[a.id]?.[key])next[key]=d[key];
   if(next.winner===d.winner)next.model=d.model;
   next.brand=resolveAwardBrand(next);
   return ['title','winner','reason','brand','model'].some(k=>next[k]!==a[k])?next:a;

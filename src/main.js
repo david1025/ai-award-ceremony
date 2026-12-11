@@ -1,3 +1,5 @@
+import {H3_ID,H3_SOURCE,frameIndex,prepareH3Pack,readH3,writeH3,removeH3} from './project/h3-sample.js';
+import {h3VoiceStart} from './project/timing.js';
 import {readEvidence,saveEvidence,deleteEvidence,decodeEvidence} from './project/evidence-media.js';
 import {VERIFIED_SOURCES} from './project/verified-sources.js';
 import {awardEvidence,evidenceRegister} from './project/production-brief.js';
@@ -113,7 +115,7 @@ overlayScene.add(overlayPlane);
 const openingFX=createOpeningFX();
 const blackoutScene=new T.Scene(),blackoutMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
 blackoutScene.add(new T.Mesh(new T.PlaneGeometry(2,2),blackoutMaterial));
-const evidenceMedia={};let evidenceRevision=0,evidenceBusy=false;
+const evidenceMedia={};let evidenceRevision=0,evidenceBusy=false,h3Sample=null,h3Busy=false;
 function getAward(){return currentAward();}
 function screen(t,mode,award,theme,logo,look='stage',citationEnd=30,options={}){
  // High-resolution textures are uploaded only when their content changes.
@@ -128,7 +130,8 @@ function screen(t,mode,award,theme,logo,look='stage',citationEnd=30,options={}){
   :opening?.graphicTime??(mode==='award'?q:mode==='intro'?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q);
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
  const evidenceId=mode==='opening'?({table:'a05',test:'a04',sound:'a03'}[chapter?.id]):mode==='award'&&awardEvidence(award)?award.id:null;
- const media=evidenceMedia[evidenceId];
+ const sampleFrame=evidenceId==='a03'&&h3Sample&&Number.isFinite(options.h3Elapsed)?h3Sample.frames[frameIndex(options.h3Elapsed)]:null;
+ const media=sampleFrame?{image:sampleFrame,record:{official:true,source:H3_SOURCE,date:'2026-12-11'}}:evidenceMedia[evidenceId];
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,citationEnd,options,evidenceRevision,evidenceId,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
  if(overlayKey!==lastOverlayKey){lastOverlayKey=overlayKey;overlayCtx.setTransform(2,0,0,2,0,0);const layout=drawOverlay(overlayCtx,overlayTime,mode,award,logo,awards,look,citationEnd,{...options,evidenceMedia:media});$('stage').dataset.winnerLayout=layout?JSON.stringify(layout):'';overlayTex.needsUpdate=true;}
@@ -256,7 +259,8 @@ function citationEndFor(segment,fullMode=$('mode').value==='full'){
  if(split){
   const length=Number(assets['voice:'+id+':reason']?.duration)||0;
   if(!length)return DEFAULT_CITATION_END;
-  const start=fullMode?stageOffset(segments,segment,REASON_VOICE_CUE):REASON_VOICE_CUE*duration/30;
+  const offset=local=>fullMode?stageOffset(segments,segment,local):local*duration/30;
+  const start=id==='a03'&&awardEvidence(segment.award)?h3VoiceStart(id,assets,offset):offset(REASON_VOICE_CUE);
   speechEnd=Math.min(duration,start+length);
  }else{
   const length=Number(assets['voice:'+id]?.duration)||0;
@@ -386,7 +390,9 @@ function render(t,controlsUpdated=false){
  overlayMaterial.opacity=currentAlpha;
  overlayPlane.position.y=-.018*(1-currentAlpha);
  overlayPlane.scale.setScalar(.992+.008*currentAlpha);
- updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage',citationEnd,{previousSameBrand,story,beats,finaleCuts});
+ const sceneDuration=segment?.duration??sampleDuration(mode),sceneElapsed=segment?.elapsed??t;
+ const h3Elapsed=opening&&local>=7&&local<10?sceneElapsed-7*sceneDuration/OPENING_DURATION:award&&item.id==='a03'&&local>=13?sceneElapsed-(full?stageOffset(segments,segment,13):13*sceneDuration/30):null;
+ updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage',citationEnd,{previousSameBrand,story,beats,finaleCuts,h3Elapsed});
  if(worldTarget){
   worldPass.render(renderer,null,worldTarget);
   renderer.setRenderTarget(null);
@@ -530,6 +536,10 @@ $('evidence-file').onchange=async e=>{const file=e.target.files[0],id=evidenceSe
 $('evidence-remove').onclick=async()=>{if(evidenceBusy||exportBusy||backupBusy||recording)return;const id=evidenceSelect.value;evidenceBusy=true;try{await deleteEvidence(id);delete evidenceMedia[id];evidenceRevision++;evidenceStatus();render(time);refreshProductionOverview();}catch(err){$('evidence-status').textContent='删除失败：'+err.message;}finally{evidenceBusy=false;}};
 async function loadEvidence(){evidenceBusy=true;try{for(const r of await readEvidence()){try{evidenceMedia[r.id]=await decodeEvidence(r);}catch{}}evidenceRevision++;evidenceStatus();render(time);refreshProductionOverview();}catch(err){$('evidence-status').textContent='本地素材读取失败：'+err.message;}finally{evidenceBusy=false;}}
 evidenceStatus();
+function setH3(prepared){h3Sample?.frames.forEach(x=>x.close());h3Sample=prepared;if(prepared){audio.buffers[H3_ID]=prepared.buffer;audio.assets[H3_ID]={name:'MiniMax H3 官方样片（本地）',duration:prepared.buffer.duration};}else{delete audio.buffers[H3_ID];delete audio.assets[H3_ID];}evidenceRevision++;refreshTimeline();render(time);refreshProductionOverview();$('h3-status').textContent=prepared?'官方样片已就绪 · 3秒 · 24fps · 双声道；公开发布前核验使用权':'未导入官方样片，使用公开资料图解';}
+$('h3-file').onchange=async e=>{const file=e.target.files[0];if(!file||h3Busy||exportBusy||backupBusy||recording){e.target.value='';return;}h3Busy=true;pauseTransport();$('play').textContent='播放';$('h3-status').textContent='正在解码本地样片…';try{if(file.size>12*1024*1024)throw Error('样片包超过12MB');const p=JSON.parse(await file.text()),prepared=await prepareH3Pack(p,audio.init());try{await writeH3(p);}catch(err){prepared.frames.forEach(x=>x.close());throw err;}setH3(prepared);}catch(err){$('h3-status').textContent='导入失败：'+err.message;}finally{h3Busy=false;e.target.value='';}};
+$('h3-remove').onclick=async()=>{if(h3Busy||exportBusy||recording||backupBusy)return;h3Busy=true;try{await removeH3();setH3(null);}catch(err){$('h3-status').textContent=err.message;}finally{h3Busy=false;}};
+async function loadH3(){h3Busy=true;try{const p=await readH3();if(p)setH3(await prepareH3Pack(p,audio.init()));}catch(err){$('h3-status').textContent='本地样片加载失败：'+err.message;}finally{h3Busy=false;}}
 $('reset-awards').onclick=()=>{if(recording||!confirm('恢复15个默认奖项？已上传的 Logo 将保留。'))return;awards=defaultAwards();selectedId='a15';refreshAwardList();refreshEditor();refreshTimeline();saveProject();render(time);};
 function refreshAudioChoices(){
  const sel=$('audio-slot'),old=sel.value;sel.replaceChildren();
@@ -766,7 +776,7 @@ $('import-project').onchange=async e=>{
   const old=keys.map(k=>localStorage.getItem(k));
   try{saveAwards(next.awards);saveLogos(next.logos);writeNarration(next.scripts,next.settings);localStorage.setItem(keys[3],JSON.stringify(next.mix));await audio.replaceRecords(next.records,prepared);}
   catch(err){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i]);}catch{}});throw err;}
-  awards=next.awards;logoData=next.logos;logoImages=images;logoRevision++;narration={scripts:next.scripts,settings:next.settings};audio.setMix(next.mix);
+  awards=next.awards;logoData=next.logos;logoImages=images;logoRevision++;narration={scripts:next.scripts,settings:next.settings};audio.setMix(next.mix);if(h3Sample){audio.buffers[H3_ID]=h3Sample.buffer;audio.assets[H3_ID]={name:'MiniMax H3 官方样片（本地）',duration:h3Sample.buffer.duration};}
   $('look').value=next.visual.look;$('theme').value=next.visual.theme;$('design').value=next.visual.design;build(next.visual.design);
   selectedId=awards[0].id;time=0;$('mode').value='stage';refreshAwardList();refreshEditor();refreshTimeline();resetCamera();render(time);
   await loadLogos();$('backup-status').textContent='项目、Logo、音频及旁白已恢复。';
@@ -779,7 +789,7 @@ async function loadAudio(){
  catch(e){audioStatus('本地音频读取失败：'+e.message);}
  finally{audioBusy=false;audioControls();refreshTimeline();render(time);$('audio-panel').dataset.ready='true';refreshProductionOverview();}
 }
-loadAudio();loadEvidence();
+loadAudio();loadEvidence();loadH3();
 async function loadLogos(){
  if(logoBusy)return;
  logoBusy=true;syncAssetControls();refreshLibrary();
@@ -844,7 +854,8 @@ function exportLock(value){
 function cancelExport(){if(exportAbort){exportAbort.abort();exportStatus('正在取消，释放编码资源…');}}
 $('cancel-export').onclick=cancelExport;$('quick-export-cancel').onclick=cancelExport;
 async function startExport(scopeOverride=null){
- if(exportBusy||recording||backupBusy||audioBusy||logoBusy||evidenceBusy){exportStatus('素材仍在读取，请稍后导出。');return;}
+ if(exportBusy||recording||backupBusy||audioBusy||logoBusy||evidenceBusy||h3Busy){exportStatus('素材仍在读取，请稍后导出。');return;}
+ if(h3Sample&&!confirm('导出包含 MiniMax H3 官方样片的本地剪辑。请确认已具备目标发布地区及用途的素材使用依据；如未确认请取消并移除样片。继续本地导出？'))return;
  const s=exportSettings(scopeOverride),name='ai-awards-'+s.mode+'-'+s.fps+'fps.'+s.format;
  if(s.jobs.length)return exportChapters(s);
  const oldMode=$('mode').value,oldTime=time;

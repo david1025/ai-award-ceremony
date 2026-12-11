@@ -1,3 +1,6 @@
+import {H3_ID,H3_SECONDS} from './h3-sample.js';
+import {h3VoiceStart} from './timing.js';
+import {awardEvidence} from './production-brief.js';
 import {resolveFrame} from './project.js';
 import {voiceSlots} from './tts.js';
 import {OPENING_DURATION} from '../scene/opening-sequence.js';
@@ -55,14 +58,17 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30,o
   const story=awardStory(s.award);
   if(hasSplit){
    // Split voice clips take priority over legacy full-segment narration.
-   const points=[s.start+leadIn,s.start+offset(WINNER_CUE),s.start+offset(REASON_VOICE_CUE),end];
-   for(let i=0;i<split.length;i++)event(split[i],'voice',points[i],Math.min(points[i+1],end));
+   const sample=length(H3_ID)>0&&s.id==='a03'&&awardEvidence(s.award);
+   const points=[s.start+leadIn,s.start+offset(WINNER_CUE),s.start+(sample?h3VoiceStart(s.id,assets,offset):offset(REASON_VOICE_CUE)),end];
+   for(let i=0;i<split.length;i++)event(split[i],'voice',points[i],Math.min(i===1&&sample?s.start+offset(13):points[i+1],end));
   }else event('voice:'+s.id,'voice',s.start+(s.kind==='opening'?offset(OPENING_VOICE_START):leadIn),end);
   if(s.kind==='opening'){
+   event(H3_ID,'voice',s.start+offset(7),Math.min(s.start+offset(10),s.start+offset(7)+H3_SECONDS));
    event('fx:hatch','fx',s.start+offset(10.55),s.start+offset(12.25));
    event('fx:lift','fx',s.start+offset(12.25),s.start+offset(14.7));
    event('winner','fx',s.start+offset(16),s.start+offset(18));
   }
+  if(s.id==='a03'&&awardEvidence(s.award)&&(hasSplit||!length('voice:'+s.id)))event(H3_ID,'voice',s.start+offset(13),Math.min(end,s.start+offset(13)+H3_SECONDS));
   if(s.kind==='award'&&s.id!=='a13'&&s.id!=='a14'){
    if(story==='engineering'){
     event('winner','fx',s.start+offset(WINNER_CUE),s.start+offset(ENGINEERING_PLAQUE_CUT));
@@ -73,7 +79,7 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30,o
     event('fx:applause','fx',s.start+offset(10.6),s.start+offset(REASON_VOICE_CUE));
     event('title','fx',s.start+leadIn,end);
     event('winner','fx',s.start+offset(8.32),end);
-    event('reason','fx',s.start+offset(13.05),end);
+    if(!(s.id==='a03'&&length(H3_ID)>0))event('reason','fx',s.start+offset(13.05),end);
    }
   }
   if(s.id==='a13')musicCues.push(...[[5,1],[7,.055],[12,.055],[15,.42]].map(([time,gain])=>[s.start+offset(time),gain]));

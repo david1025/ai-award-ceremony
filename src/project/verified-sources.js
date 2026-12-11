@@ -20,7 +20,7 @@ export const VERIFIED_SOURCES={
   },
   "a02": {
     "id": "a02",
-    "status": "官方能力已核对",
+    "status": "官方能力说明；无需用户实测",
     "urls": [
       "https://dev.meta.ai/docs/muse-wonder",
       "https://dev.meta.ai/models/muse-wonder"
@@ -29,25 +29,24 @@ export const VERIFIED_SOURCES={
       "muse-wonder-1.0",
       "跨文件修改及验证"
     ],
-    "missing": "实测可选：任务单、文件 diff、测试输出",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a03": {
     "id": "a03",
-    "status": "官方规格已核对；官方视频候选已定位",
+    "status": "官方 T2VA 样片已收到（用户提供文件）",
     "urls": [
-      "https://www.minimax.io/news/minimax-h3-open-source",
       "https://github.com/MiniMax-AI/MiniMax-H3/blob/main/assets/t2va.mp4",
       "https://github.com/MiniMax-AI/MiniMax-H3/blob/main/scripts/readme/reproducible-768p-t2va-request.sh",
       "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE"
     ],
     "facts": [
-      "32 kHz stereo",
-      "4–15 秒",
-      "24 FPS"
+      "用户提供 t2va.mp4：1344×768，24fps，10.125s，AAC 32kHz stereo",
+      "SHA256 d66903241362e224085cc93f7a5e70fba6ab378d0ac6ff6af83acf2559849a42",
+      "本地剪辑 4.5–7.5 秒；模型许可与第三方素材再发布权须核验"
     ],
-    "missing": "官方样片包含配乐，未下载或授权；优先自制无音乐有声视频",
+    "missing": "本地导入官方样片；公开发布前确认使用权，不需生成额度",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
@@ -69,42 +68,44 @@ export const VERIFIED_SOURCES={
   },
   "a05": {
     "id": "a05",
-    "status": "官方文件交付能力已核对",
+    "status": "公开办公评测与产品能力",
     "urls": [
-      "https://www.kimi.com/en/help/docs-and-sheets/docs-and-sheets-overview",
-      "https://www.kimi.ai/help/agent/agent-overview"
+      "https://www.kimi.com/en/blog/kimi-k2-5",
+      "https://www.kimi.com/en/help/docs-and-sheets/docs-and-sheets-overview"
     ],
     "facts": [
-      "可下载和编辑 XLSX"
+      "K2.5 相对 K2 Thinking：AI Office Bench +59.3%（官方正文，非绝对分数）",
+      "官方图像替代文字与正文有差异，以正文为准",
+      "General Agent Bench +24.3%（官方正文）"
     ],
-    "missing": "必需实测：中文会议纪要、表格、修改单元格",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a06": {
     "id": "a06",
-    "status": "官方产品风格说明已核对",
+    "status": "官方产品定位；编辑风格奖",
     "urls": [
       "https://help.x.com/en/using-x/about-grok"
     ],
     "facts": [
-      "幽默对话定位"
+      "幽默与鲜明表达；不作量化排名"
     ],
-    "missing": "必需实测：原问题和真实一答，版本",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a07": {
     "id": "a07",
-    "status": "官方视觉能力已核对",
+    "status": "官方视觉计数评测",
     "urls": [
-      "https://huggingface.co/tencent/Hy4",
-      "https://www.tencent.com/tencent-launches-hy4-joining-the-ranks-of-the-worlds-leading-open-source-ai-models/"
+      "https://huggingface.co/tencent/Hy4/blob/main/README_CN.md"
     ],
     "facts": [
-      "Hy4 支持文本与图像理解"
+      "CountBenchQA 4-shot：Hy4 Base 90.6；Hy4 flash Base 86.6",
+      "非图表推理；非端侧产品得分"
     ],
-    "missing": "必需实测：实际视觉版本、折线图、原答",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
@@ -127,29 +128,32 @@ export const VERIFIED_SOURCES={
   },
   "a09": {
     "id": "a09",
-    "status": "两张官方模型卡已核对",
+    "status": "官方模型卡与网页生成评测",
     "urls": [
       "https://huggingface.co/Qwen/Qwen3.6-27B",
       "https://huggingface.co/Qwen/Qwen3.5-35B-A3B"
     ],
     "facts": [
-      "Qwen3.6-27B dense / image-text-to-text",
+      "QwenWebBench（内部 Elo）：Qwen3.6-27B 1487；Qwen3.5-27B 1068",
       "Qwen3.5-35B-A3B：35B total / 3B activated"
     ],
-    "missing": "补一段 27B 看草图生成网页实测；不能用其他 Qwen 代际替代",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a10": {
     "id": "a10",
-    "status": "发布说明已定位",
+    "status": "Google 2026-05-19 发布评测",
     "urls": [
       "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-5/"
     ],
     "facts": [
-      "Gemini 3.5 Flash"
+      "Terminal-Bench 2.1 76.2%",
+      "MCP Atlas 83.6%",
+      "GDPval-AA 1656 Elo",
+      "官方发布时点，非年底最新排名"
     ],
-    "missing": "必需实测：小表、工具调用、核算与复查行",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
@@ -190,7 +194,7 @@ export const VERIFIED_SOURCES={
   },
   "a13": {
     "id": "a13",
-    "status": "官方事实错误评估已核对（Astra/Sol 版本）",
+    "status": "官方评估口径；无需新增实测",
     "urls": [
       "https://deploymentsafety.openai.com/gpt-6-2-astra-sol/hallucinations"
     ],
@@ -200,20 +204,21 @@ export const VERIFIED_SOURCES={
       "按含至少一项重大错误的响应比例计；越低越好",
       "非全量 ChatGPT 错误率"
     ],
-    "missing": "原始图的精确数值尚未取得；不编造分数；可选真实可复核错答",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a14": {
     "id": "a14",
-    "status": "官方历史发布页已核对",
+    "status": "Meta 2025 年 LlamaCon 历史里程碑",
     "urls": [
-      "https://ai.meta.com/blog/llama-4-multimodal-intelligence/"
+      "https://ai.meta.com/blog/llamacon-llama-news/"
     ],
     "facts": [
-      "2025-04-05 Llama 4 Scout / Maverick"
+      "2025-04-29 宣布累计突破 10 亿下载",
+      "非 2026 年度下载量；非独立用户数"
     ],
-    "missing": "补本地运行录屏，或使用场景重现",
+    "missing": "无需新增实测；保留公开来源和评测口径",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },

@@ -341,7 +341,7 @@ try {
   assert.match(await page.locator('#audio-count').innerText(),/^1 /);
   await page.selectOption('#narration-segment','a15');assert.equal(await page.locator('#narration-winner').inputValue(),'Claude 字幕测试');
   assert.equal(await page.locator('#export-fps').inputValue(),'60');
-  assert.match(await page.locator('#export-info').innerText(),/26,580/);
+  assert.match(await page.locator('#export-info').innerText(),/25,440/);
   await page.selectOption('#export-scope','sample');assert.match(await page.locator('#export-info').innerText(),/180/);
   // Static review must not continuously redraw 1080p via software WebGL.
   await page.waitForFunction(()=>document.querySelector('#stage').dataset.mode==='stage');
