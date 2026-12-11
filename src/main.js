@@ -14,6 +14,7 @@ import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwa
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
 import { CeremonyAudio } from './project/audio.js';
+import {PARTS,voiceSlots,ttsTasks,localStudio,ttsStatus,synthesize} from './project/tts.js';
 import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
 import { readNarration, writeNarration, scriptFor, makeCues, captionPresentation, toSrt } from './project/narration.js';
 import { createBackup, validateBackup } from './project/backup.js';
@@ -350,7 +351,7 @@ $('reset-awards').onclick=()=>{if(recording||!confirm('恢复15个默认奖项�
 function refreshAudioChoices(){
  const sel=$('audio-slot'),old=sel.value;sel.replaceChildren();
  for(const [id,name] of Object.entries(TRACKS))sel.add(new Option(name,id));
- for(const s of segments)sel.add(new Option('旁白 · '+s.label,'voice:'+s.id));
+ for(const s of segments){sel.add(new Option('旁白 · '+s.label,'voice:'+s.id));for(const id of voiceSlots(s))sel.add(new Option('旁白 · '+s.label+' / '+PARTS[id.split(':').at(-1)],id));}
  if([...sel.options].some(o=>o.value===old))sel.value=old;
  refreshAudioInfo();
 }
@@ -359,7 +360,7 @@ function refreshAudioInfo(){
  $('audio-file-info').textContent=a?a.name+' · '+a.duration.toFixed(1)+' 秒':'未导入';
  $('audio-count').textContent=Object.keys(audio.assets).length+' 个音频素材';
  const warnings=buildAudioPlan({mode:'full',segments,awardId:selectedId,assets:audio.assets}).warnings;
- $('audio-warnings').textContent=warnings.length?warnings.map(w=>{const s=segments.find(s=>'voice:'+s.id===w.id);return (s?.label||w.id)+'：旁白 '+w.duration.toFixed(1)+' 秒，片段仅 '+w.available.toFixed(1)+' 秒（超出部分不会播放）';}).join('；'):'旁白时长检查：无超时素材';
+ $('audio-warnings').textContent=warnings.length?warnings.map(w=>{const s=segments.find(s=>'voice:'+s.id===w.id||voiceSlots(s).includes(w.id));return (s?.label||w.id)+(PARTS[w.id.split(':')[2]]?' / '+PARTS[w.id.split(':')[2]]:'')+'：旁白 '+w.duration.toFixed(1)+' 秒，片段仅 '+w.available.toFixed(1)+' 秒（超出部分不会播放）';}).join('；'):'旁白时长检查：无超时素材';
  for(const k of ['music','voice','fx']){$('volume-'+k).value=audio.mix[k];$('volume-'+k+'-value').textContent=Math.round(audio.mix[k]*100)+'%';}
  $('audio-mute').checked=audio.mix.muted;
 }
@@ -423,13 +424,63 @@ function refreshNarrationEditor(){
   const field=$('narration-'+k);field.closest('label').hidden=!Object.hasOwn(script,k);field.value=script[k]||'';
  }
  $('auto-duration').checked=narration.settings.auto;$('show-subtitles').checked=narration.settings.subtitles;
+ refreshTtsParts(s);
 }
 function saveNarration(){try{writeNarration(narration.scripts,narration.settings);}catch(e){audioStatus('旁白配置保存失败：'+e.message);}}
 $('narration-segment').onchange=refreshNarrationEditor;
-$('save-narration').onclick=()=>{
+function saveCurrentScript(){
  const s=segments.find(x=>x.id===$('narration-segment').value),fields=s.kind==='award'?['title','winner','reason']:['text'];
- narration.scripts[s.id]=Object.fromEntries(fields.map(k=>[k,$('narration-'+k).value.trim()]));saveNarration();refreshCues();render(time);audioStatus('旁白稿已保存；字幕时间为估算。');
+ narration.scripts[s.id]=Object.fromEntries(fields.map(k=>[k,$('narration-'+k).value.trim()]));saveNarration();refreshCues();
+}
+$('save-narration').onclick=()=>{saveCurrentScript();render(time);audioStatus('旁白稿已保存；修改稿件后请重新生成对应音频。');};
+let ttsAbort=null,ttsPreviewUrl='';
+function refreshTtsParts(s){
+ const sel=$('tts-part'),old=sel.value;sel.replaceChildren();
+ for(const part of s.kind==='award'?['title','winner','reason']:['text'])sel.add(new Option(PARTS[part],part));
+ if([...sel.options].some(o=>o.value===old))sel.value=old;
+ const slots=s.kind==='award'?voiceSlots(s):['voice:'+s.id];
+ $('tts-assets').textContent=slots.map(id=>{const asset=audio.assets[id];return (PARTS[id.split(':')[2]]||'片段旁白')+'：'+(asset?asset.duration.toFixed(1)+' 秒（已有素材）':'未生成');}).join('；');
+}
+function ttsMessage(text,progress){$('tts-status').textContent=text;if(progress!==undefined)$('tts-progress').value=progress;}
+$('tts-provider').onchange=()=>{$('tts-model').value=$('tts-provider').value==='token-plan'?'qwen-audio-3.0-tts-plus':'qwen-audio-3.1-tts-plus';};
+$('tts-connect').onclick=async()=>{
+ if(!localStudio()){ttsMessage('请从本地 Python 服务打开工作台；线上页面不会请求本机或保存密钥。');return;}
+ try{const status=await ttsStatus();ttsMessage('本地服务已连接 · Token Plan '+(status.configured['token-plan']?'已配置':'未配置')+' · 普通 API '+(status.configured.payg?'已配置':'未配置'));}
+ catch(e){ttsMessage('连接失败：'+e.message);}
 };
+async function runTts(scope){
+ if(ttsAbort||audioBusy||backupBusy||exportBusy||recording||logoBusy)return;
+ if(!localStudio()){ttsMessage('请先启动本地服务并打开 http://127.0.0.1:8765/');return;}
+ saveCurrentScript();
+ const current=$('narration-segment').value,part=$('tts-part').value,all=ttsTasks(segments,narration.scripts);
+ const tasks=all.filter(x=>scope==='all'||x.segment===current&&(scope==='segment'||x.part===part));
+ if(!tasks.length){ttsMessage('当前没有可合成的旁白文本');return;}
+ const config={provider:$('tts-provider').value,model:$('tts-model').value.trim(),voice:$('tts-voice').value.trim()};
+ if(!config.model||!config.voice){ttsMessage('请填写模型和音色 ID');return;}
+ const chars=tasks.reduce((n,t)=>n+Array.from(t.text).length,0);
+ if(!confirm('确认'+(scope==='preview'?'试听':'生成')+' '+tasks.length+' 段 / '+chars+' 字？未命中缓存的请求可能消耗额度。'+(scope==='preview'?'试听不会替换素材。':'对应已有音频将被替换。')))return;
+ pauseTransport();$('play').textContent='播放';ttsAbort=new AbortController();const signal=ttsAbort.signal;audioBusy=true;backupLock(true);$('tts-cancel').disabled=false;
+ let done=0,hits=0;ttsMessage('正在检查服务…',0);
+ try{
+  const status=await ttsStatus();if(!status.configured[config.provider])throw Error('该接口未配置密钥，请在本地终端设置环境变量');
+  for(const task of tasks){
+   if(signal.aborted)break;
+   ttsMessage('正在生成 '+(done+1)+' / '+tasks.length+'：'+task.label,done/tasks.length);
+   const result=await synthesize(task,config,signal);if(signal.aborted)break;
+   if(result.cached)hits++;
+   if(scope==='preview'){
+    if(ttsPreviewUrl)URL.revokeObjectURL(ttsPreviewUrl);ttsPreviewUrl=URL.createObjectURL(result.file);$('tts-player').src=ttsPreviewUrl;$('tts-player').hidden=false;
+   }else await audio.upload(task.id,result.file);
+   done++;ttsMessage('已完成 '+done+' / '+tasks.length+' · 缓存 '+hits,done/tasks.length);
+  }
+  if(signal.aborted)ttsMessage('已停止，保留已完成 '+done+' 段；已提交请求可能仍计费。',done/tasks.length);
+  else ttsMessage('已完成 '+done+' / '+tasks.length+' 段 · 缓存 '+hits+(scope==='preview'?' · 点击播放器试听':' · 已保存至本地素材库'),1);
+ }catch(e){ttsMessage((signal.aborted?'已停止':'生成中断：'+e.message)+'；已保留 '+done+' 段。',done/tasks.length);}
+ finally{ttsAbort=null;audioBusy=false;backupLock(false);$('tts-cancel').disabled=true;audioControls();refreshTimeline();render(time);}
+}
+$('tts-preview').onclick=()=>runTts('preview');$('tts-one').onclick=()=>runTts('one');$('tts-segment').onclick=()=>runTts('segment');$('tts-all').onclick=()=>runTts('all');$('tts-cancel').onclick=()=>{ttsAbort?.abort();ttsMessage('正在停止后续任务…');};
+if(!localStudio())ttsMessage('线上工作台仅支持手动导入音频，AI 配音请使用本地工作台。');
+
 $('auto-duration').onchange=e=>{pauseTransport();$('play').textContent='播放';narration.settings.auto=e.target.checked;saveNarration();refreshTimeline();render(time);};
 $('show-subtitles').onchange=e=>{narration.settings.subtitles=e.target.checked;saveNarration();refreshCues();render(time);};
 function downloadText(name,text,type='application/json'){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
@@ -437,6 +488,7 @@ $('export-srt').onclick=()=>downloadText('ai-awards-subtitles.srt',toSrt(caption
 $('export-narration').onclick=()=>downloadText('ai-awards-narration.txt',segments.map(s=>clock(s.start)+' '+s.label+'\n'+Object.values(scriptFor(s,narration.scripts)).join('\n')).join('\n\n'),'text/plain;charset=utf-8');
 function backupLock(value){
  backupBusy=value;$('stage').dataset.projectBusy=String(value);document.querySelectorAll('aside input,aside select,aside textarea,aside button,#audio-panel input,#audio-panel select,#audio-panel button,#narration-panel input,#narration-panel select,#narration-panel textarea,#narration-panel button,nav button,#time,#program-list button,#backup-panel input,#backup-panel button').forEach(e=>e.disabled=value);
+ $('tts-cancel').disabled=!ttsAbort;
 }
 $('export-project').onclick=async()=>{
  if(backupBusy||recording||audioBusy||logoBusy)return;pauseTransport();$('play').textContent='播放';backupLock(true);

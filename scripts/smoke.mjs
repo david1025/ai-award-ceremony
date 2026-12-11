@@ -17,8 +17,8 @@ try {
     await fsWriteFile(path,Buffer.from(data.slice(data.indexOf(',')+1),'base64'));
   };
   assert.equal(await page.locator('#look').inputValue(),'cinema');
-  assert.equal(await page.locator('#app-version').innerText(),'V0.2.16');
-  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.16');
+  assert.equal(await page.locator('#app-version').innerText(),'V0.3.0');
+  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.3.0');
   await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
@@ -242,6 +242,17 @@ try {
   await page.waitForFunction(()=>document.querySelector('#audio-panel').dataset.ready==='true');
   const wav=Buffer.alloc(44+8000*2);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(16000,40);
   for(let i=0;i<8000;i++)wav.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*440/8000)*500),44+i*2);
+  // Mock the local TTS protocol; no external calls or billing in CI.
+  let ttsCalls=0;
+  await page.route('**/api/tts/status',r=>r.fulfill({json:{configured:{'token-plan':true,payg:false}}}));
+  await page.route('**/api/tts/synthesize',r=>{const body=r.request().postDataJSON();assert.equal(body.provider,'token-plan');assert.equal(body.model,'qwen-audio-3.0-tts-plus');assert.ok(body.text);ttsCalls++;return r.fulfill({body:wav,contentType:'audio/wav',headers:{'X-TTS-Cache':'hit'}});});
+  await page.click('#tts-connect');await page.waitForFunction(()=>document.querySelector('#tts-status').textContent.includes('已连接'));
+  await page.selectOption('#narration-segment','a15');await page.selectOption('#tts-part','winner');
+  page.once('dialog',d=>d.accept());await page.click('#tts-one');
+  await page.waitForFunction(()=>document.querySelector('#tts-status').textContent.includes('已完成 1 / 1')&&document.querySelector('#stage').dataset.projectBusy==='false');
+  assert.equal(ttsCalls,1);await page.selectOption('#audio-slot','voice:a15:winner');assert.match(await page.locator('#audio-file-info').innerText(),/voice-a15-winner.wav/);
+  await page.click('#audio-remove');await page.waitForFunction(()=>document.querySelector('#audio-count').textContent.startsWith('0 '));
+  await page.unroute('**/api/tts/status');await page.unroute('**/api/tts/synthesize');
   await page.selectOption('#audio-slot','music');
   await page.locator('#audio-file').setInputFiles({name:'test-music.wav',mimeType:'audio/wav',buffer:wav});
   await page.waitForFunction(()=>document.querySelector('#audio-count').textContent.startsWith('1 '));

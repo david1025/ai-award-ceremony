@@ -2,3 +2,8 @@ node_modules/
 dist/
 review/
 *.webm
+
+.tts-cache/
+.env
+.env.*
+__pycache__/

@@ -1,13 +1,15 @@
 {
   "name": "ai-award-ceremony",
-  "version": "0.2.16",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "test:browser": "node scripts/smoke.mjs",
-    "test:project": "node --test scripts/project.test.mjs"
+    "test:project": "node --test scripts/project.test.mjs",
+    "test:tts": "python3 -m unittest discover -s server -p 'test_*.py'",
+    "studio:local": "python3 server/tts_server.py"
   },
   "dependencies": {
     "three": "0.180.0",

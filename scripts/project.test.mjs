@@ -107,6 +107,13 @@ test('cinema camera is continuous and places trophy on the right during reveal',
 test('cinema award plaque tracks camera yaw continuously',()=>{for(let i=0;i<=3000;i++){const t=i/100,s=cinemaAwardShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-10);if(t>=8&&t<=12)assert.ok(s.target[0]<-1.8);} });
 
 import {buildAudioPlan,stageOffset,validateMix} from '../src/project/audio-plan.js';
+import {ttsTasks,voiceSlots} from '../src/project/tts.js';
+test('TTS creates 50 independent clips and schedules award phases without overlap',()=>{
+ const segments=timeline(defaultAwards()),tasks=ttsTasks(segments,{});assert.equal(tasks.length,50);assert.equal(new Set(tasks.map(t=>t.id)).size,50);
+ const s=segments.find(s=>s.id==='a15'),ids=voiceSlots(s),assets=Object.fromEntries(ids.map(id=>[id,{duration:1}]));assets['voice:a15']={duration:40};
+ const plan=buildAudioPlan({mode:'full',segments,awardId:s.id,assets});const clips=plan.events.filter(e=>e.track==='voice');assert.deepEqual(clips.map(e=>e.id),ids);assert.equal(clips[0].start,s.start+1);assert.ok(Math.abs(clips[1].start-s.start-stageOffset(segments,s,8.1))<1e-6);assert.ok(clips[0].end<=clips[1].start&&clips[1].end<=clips[2].start);
+ const over=buildAudioPlan({mode:'award',segments,awardId:s.id,assets:{[ids[0]]:{duration:30}}});assert.equal(over.warnings[0].id,ids[0]);assert.equal(over.events[0].end,8.1);
+});
 test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  const segments=timeline(defaultAwards()),assets={music:{duration:5},title:{duration:1},winner:{duration:1},reason:{duration:1},'voice:a15':{duration:60}};
  const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
