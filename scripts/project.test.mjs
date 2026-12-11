@@ -152,10 +152,11 @@ test('clean hero reveal and single honor title with camera-facing engraving',()=
  assert.equal(openingState(21.5).chapter.title,'15 项年度荣誉');
  for(let i=1700;i<=3000;i++){const t=i/100,s=cinemaOpeningShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-8);}
 });
-test('closing four beats and interlude fades remain deterministic',()=>{
+test('closing beats fade in; recap holds its final card for the next segment cross-fade',()=>{
  assert.equal(CLOSING_CHAPTERS.at(-1).end,35);
  for(const c of CLOSING_CHAPTERS){assert.equal(closingState(c.start).alpha,0);assert.equal(closingState((c.start+c.end)/2).alpha,1);}
  assert.equal(closingState(35).dark,1);assert.equal(closingState(30).dark,0);
- assert.equal(interludeState('recap',5).alpha,0);assert.equal(interludeState('recap',20).alpha,0);
+ assert.equal(interludeState('recap',5).alpha,0);
+ assert.equal(interludeState('recap',20).alpha,1,'outgoing recap card must remain visible at the hand-off');
  assert.equal(interludeState('intro',12).alpha,1);
 });
