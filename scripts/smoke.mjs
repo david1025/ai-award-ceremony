@@ -223,6 +223,15 @@ try {
     await saveStage('review/cinema-'+name+'.png');
   }
   await page.selectOption('#mode','opening');
+  for(const [t,visible,aperture] of [[.5,false,0],[2.2,false,1],[3.3,true,1],[4.7,true,1],[5.5,true,1]]){
+    await page.evaluate(t=>window.renderFrame(t),t);
+    assert.equal(await page.locator('#stage').getAttribute('data-trophy-visible'),String(visible));
+    assert.equal(Number(await page.locator('#stage').getAttribute('data-hatch-aperture')),aperture);
+    assert.equal(await page.locator('#stage').getAttribute('data-trophy-clipped'),'true');
+    const y=Number(await page.locator('#stage').getAttribute('data-trophy-base-y'));
+    if(t<4.7)assert.ok(y<0);else assert.equal(y,0);
+    await saveStage('review/hatch-'+t+'.png');
+  }
   for(const [t,expected] of [[0,0],[2,0],[4,0],[5.5,0],[6,0],[6.3,0.3],[9,0],[9.5,0],[10.3,0.3],[12.5,0],[13,0],[16,0],[22,0],[25,0],[29,0]]){
     await page.evaluate(t=>window.renderFrame(t),t);
     const opacity=Number(await page.locator('#stage').getAttribute('data-card-opacity'));

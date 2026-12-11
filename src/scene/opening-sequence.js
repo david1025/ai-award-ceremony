@@ -1,4 +1,5 @@
 // Original motion-title sequence. All motion is a pure function of time.
+import {hatchState} from './reveal-motion.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 export const OPENING_DURATION=37;
@@ -31,7 +32,7 @@ export function openingState(value){
  const u=chapter?clamp((t-active.start)/(active.end-active.start)):0;
  return {chapter:active,u,alpha,graphicTime:(active.start+active.end)/2,
   sweep:[3.4,6,10,13,16,19,22.5,25.5,29.5].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
-  light:smooth((t-.8)/3.2),reveal:smooth((t-.9)/2.9),dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-1.5))/1.5))};
+  light:smooth((t-1.2)/3.5),reveal:hatchState(t).lift,dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-1.5))/1.5))};
 }
 export const CLOSING_CHAPTERS=[
  {id:'winners-1',start:0,end:10,name:'年度获奖名单 · 上篇'},

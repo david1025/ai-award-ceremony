@@ -1,3 +1,5 @@
+import {createRevealHatch} from './scene/reveal-hatch.js';
+import {hatchState,liftY} from './scene/reveal-motion.js';
 import {fitDuration} from './project/timing.js';
 import {logoUrl} from './project/bundled-logos.js';
 import {refreshAwardReasons} from './project/project.js';
@@ -33,7 +35,7 @@ try { init(); } catch(e){$('error').textContent='3D 初始化失败：'+e.messag
 function init(){
 const scene=new T.Scene(); scene.background=new T.Color(0x030711);scene.fog=new T.FogExp2(0x030711,.025);
 const camera=new T.PerspectiveCamera(38,16/9,.1,100);
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(1920,1080,false);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;$('stage').appendChild(renderer.domElement);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.localClippingEnabled=true;renderer.setSize(1920,1080,false);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;$('stage').appendChild(renderer.domElement);
 const pmrem=new T.PMREMGenerator(renderer);const room=new RoomEnvironment();const legacyEnv=pmrem.fromScene(room,.04);const studioEnv=createStudioEnvironment(pmrem);scene.environment=legacyEnv.texture;scene.environmentIntensity=.65;room.dispose();pmrem.dispose();
 const baseBackground=scene.background,baseFog=scene.fog;
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new T.Vector2(1920,1080),.12,.35,1.15));composer.addPass(new OutputPass());
@@ -87,6 +89,10 @@ screen(0,'stage',getAward(),'gold',null);
 const venue=createCeremonyStage(screenTex);const stage=venue.root;scene.add(stage);venue.setTheme($('theme').value);
 const cinemaVenue=createCinemaVenue();scene.add(cinemaVenue.root);cinemaVenue.root.visible=false;
 const trophy=new T.Group();scene.add(trophy);
+const hatch=createRevealHatch();scene.add(hatch.root);
+const clipPlane=new T.Plane(new T.Vector3(0,1,0),0);
+let trophyHeight=3,clipped=false;
+function setTrophyClip(active){if(clipped===active)return;clipped=active;const seen=new Set();trophy.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMaterial&&!seen.has(m)){seen.add(m);m.clippingPlanes=active?[clipPlane]:[];m.needsUpdate=true;}});}
 const obsidian=new T.MeshStandardMaterial({color:0x090c12,roughness:.38,metalness:.28,envMapIntensity:.45});
 const inset=new T.MeshStandardMaterial({color:0x12283a,metalness:.65,roughness:.33,emissive:0x163a55,emissiveIntensity:.12});
 function sculpture(){
@@ -143,7 +149,7 @@ function disposeTrophy(root){
   for(const material of ownedMaterials)material.dispose();
 }
 let plaqueCanvas=null,plaqueTexture=null,lastPlaqueKey='';
-function build(kind){disposeTrophy(trophy);plaqueCanvas=null;plaqueTexture=null;lastPlaqueKey='';
+function build(kind){setTrophyClip(false);disposeTrophy(trophy);plaqueCanvas=null;plaqueTexture=null;lastPlaqueKey='';
 if(kind==='obelisk'){trophy.add(createObelisk({gold,trim,brushed,obsidian}));}else if(kind==='genesis'){trophy.add(createGenesis({gold,trim,brushed,obsidian}));}else if(kind==='sculpture'){sculpture();}else{
 cyl(trophy,.72,.76,.08,.04,dark);cyl(trophy,.64,.72,.08,.12,trim);cyl(trophy,.60,.64,.26,.29,dark);ring(trophy,.61,.012,.41,trim);cyl(trophy,.36,.49,.10,.47,brushed);cyl(trophy,.23,.36,.10,.56,trim);
 const stemPoints=[[.23,.60],[.21,.69],[.15,.81],[.12,.94],[.14,1.08],[.20,1.18],[.18,1.27]].map(p=>new T.Vector2(...p));
@@ -168,7 +174,7 @@ if(kind==='obelisk'){
 }else{
  mesh(new T.PlaneGeometry(.65,.16),plaqueMaterial,trophy,0,kind==='genesis'?.16:kind==='sculpture'?.16:.28,kind==='genesis'?.597:kind==='sculpture'?.426:.643);
 }
-updatePlaque('stage',null,0);$('stage').dataset.trophy=kind;}
+trophy.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(trophy);trophyHeight=bounds.max.y-trophy.position.y;updatePlaque('stage',null,0);$('stage').dataset.trophy=kind;}
 function updatePlaque(kind,item,t){
  const content=plaqueContent(kind,item,t),k=JSON.stringify(content);
  if(!plaqueCanvas||k===lastPlaqueKey)return;lastPlaqueKey=k;
@@ -211,18 +217,21 @@ function render(t,controlsUpdated=false){
  const logo=brand?logoImages[brand]||null:null;
  const opening=kind==='opening',award=kind==='award',cinematic=full||opening||award;
  const look=$('look').value,photo=look==='cinema'&&kind!=='asset';
- stage.visible=kind!=='asset'&&!photo;cinemaVenue.root.visible=photo;stars.visible=cinematic&&!photo;floor.visible=!photo;
- scene.background=photo?cinemaVenue.background:baseBackground;scene.fog=photo?null:baseFog;
+ const mechanical=opening&&local<6;
+ stage.visible=kind!=='asset'&&!photo&&!mechanical;cinemaVenue.root.visible=photo||mechanical;stars.visible=cinematic&&!photo&&!mechanical;floor.visible=!photo&&!mechanical;
+ scene.background=photo||mechanical?cinemaVenue.background:baseBackground;scene.fog=photo||mechanical?null:baseFog;
  scene.environment=photo?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo?.82:.65;renderer.toneMappingExposure=photo?.92:.86;
  key.visible=!photo;rim.visible=!photo;fill.visible=!photo;legacyHemi.visible=!photo;
  gold.roughness=photo?.22:.30;trim.roughness=photo?.19:.25;brushed.roughness=photo?.32:.38;
- if(photo)cinemaVenue.update(local,kind,theme);
+ if(photo||mechanical)cinemaVenue.update(local,kind,theme);
+ hatch.root.visible=opening&&(photo||mechanical);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
+ setTrophyClip(mechanical);trophy.visible=!mechanical||mechanicalState.visible;
  stars.position.y=.25*Math.sin(local*.35);stars.rotation.z=.015*Math.sin(local*.2);
- trophy.position.y=(kind==='asset'||photo?0:PODIUM_TOP)-(opening?1.55*(1-openingState(local).reveal):0);trophy.rotation.y=kind==='asset'?local*.35:local*.095;
+ trophy.position.y=mechanical?liftY(mechanicalState.lift,trophyHeight):kind==='asset'||photo?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
  controls.enabled=!cinematic&&!recording;venue.setTheme(theme==='red'?'gold':theme);venue.update(local,opening||award);
  rim.color.set(theme==='blue'?0x286aff:theme==='white'?0xffffff:theme==='red'?0xa84454:0xffb54a);
  if(cinematic){
-   const shot=opening?(photo?cinemaOpeningShot(local):openingShot(local)):award?(photo?cinemaAwardShot(local):awardShot(local)):kind==='closing'&&photo?cinemaClosingShot(local):{position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:local*.04,name:segment?.label||''};
+   const shot=opening?(photo||mechanical?cinemaOpeningShot(local):openingShot(local)):award?(photo?cinemaAwardShot(local):awardShot(local)):kind==='closing'&&photo?cinemaClosingShot(local):{position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:local*.04,name:segment?.label||''};
    camera.position.set(...shot.position);camera.lookAt(...shot.target);trophy.rotation.y=shot.rotation;
    key.intensity=opening?90*(.2+.8*shot.rise):award?90+25*Math.min(1,Math.max(0,(local-6)/2)):90;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
@@ -232,7 +241,7 @@ function render(t,controlsUpdated=false){
  const introState=photo?openingFade:null;
  const outroState=kind==='closing'?closingState(local):null;
  const interlude=['intro','recap','rules'].includes(kind)?interludeState(kind,local):null;
- const baseOverlayAlpha=presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
+ const baseOverlayAlpha=mechanical?0:presentation?.alpha??introState?.alpha??outroState?.alpha??interlude?.alpha??1;
  const currentAlpha=cardOpacity(kind,local,segment,full,baseOverlayAlpha);
  // Keep a continuous full-frame fade across the opening/intro boundary.
  const darkness=openingFade?.dark??outroState?.dark??interlude?.dark??0;
@@ -257,6 +266,10 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=6)?lastCaption:'';
  $('stage').dataset.openingChapter=introState?.chapter.id||'';
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
+ $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';
+ $('stage').dataset.hatchPhase=mechanicalState?.phase||'';
+ $('stage').dataset.trophyClipped=String(mechanical);$('stage').dataset.trophyVisible=String(trophy.visible);
+ $('stage').dataset.trophyBaseY=String(trophy.position.y);
  $('stage').dataset.closingChapter=outroState?.chapter.id||'';
  $('stage').dataset.closingDark=String(outroState?.dark??0);
  $('stage').dataset.sceneDark=String(darkness);

@@ -61,7 +61,7 @@ export function createOpeningFX(){
  return {scene,update(t,layer){
   const s=openingState(t);
   uniforms.time.value=t;uniforms.chapter.value=s.alpha>.001?s.chapter.start:-1;
-  uniforms.energy.value=t<16.5?.72:t<24?.10:t<29.5?.10:.08;
+  uniforms.energy.value=t<6?.13:t<16.5?.72:t<24?.10:t<29.5?.10:.08;
   uniforms.sweep.value=s.sweep;
   // Darkness is rendered only AFTER foreground title plates.
   uniforms.dark.value=layer==='end'?s.dark:0;
