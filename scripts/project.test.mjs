@@ -187,8 +187,8 @@ test('subtitles never overlap: fade out, short blank gap, then fade in',()=>{
 });
 test('optional extended timing preserves phase order and avoids truncating narration',()=>{
  const a=defaultAwards(),assets={'voice:a15':{duration:65},'voice:opening':{duration:37}};
- const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,516);
- const finale=s.find(x=>x.id==='a15');assert.equal(finale.duration,66);
+ const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,538,'legacy narration leaves time for the citation exit and camera return');
+ const finale=s.find(x=>x.id==='a15');assert.equal(finale.duration,88);
  const cues=makeCues(finale,scriptFor(finale,{}),t=>stageOffset(s,finale,t));
  assert.ok(!cueAt(cues,finale.start+1).includes('Claude'));
  assert.ok(cueAt(cues,finale.start+stageOffset(s,finale,9)).includes('Claude'));
