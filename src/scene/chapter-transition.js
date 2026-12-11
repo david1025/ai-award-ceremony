@@ -29,9 +29,9 @@ export function studioLighting(t,kind,theme){
  const reveal=kind==='award'?Math.max(0,Math.min(1,(t-5)/3)):1;
  const focus=kind==='opening'?Math.max(0,Math.min(1,(t-15)/2))*Math.max(0,Math.min(1,(25-t)/2)):kind==='closing'?.65:0;
  const opening=kind==='opening'?revealLighting(t):null;
- return {key:opening?.key??95+32*reveal,rim:opening?.rim??22+10*reveal+9*focus,fill:opening?.fill??.82+.22*focus,
- keyPosition:opening?[-2.4,5.2,4.8]:kind==='award'?[-2.2,6,3.8]:[-1,7,3.5],keyTarget:opening?[0,1.65,0]:[0,1.2,0],
- angle:.43-.05*focus,pool:(.8+.2*reveal)*(1-.30*focus),poolScale:1-.18*focus,
+ return {key:opening?.key??80+26*reveal,rim:opening?.rim??20+8*reveal+9*focus,fill:opening?.fill??.74+.16*focus,
+ keyPosition:opening?[-2.4,5.2,4.8]:kind==='award'?[-3.0,5.4,4.5]:[-1,7,3.5],keyTarget:opening?[0,1.65,0]:kind==='award'?[0,1.45,0]:[0,1.2,0],
+ angle:.38-.05*focus,pool:(.8+.2*reveal)*(1-.30*focus),poolScale:1-.18*focus,
  dust:kind==='asset'?.25:kind==='opening'?.95-.35*focus:kind==='closing'?.40:.75,
  rimColor:theme==='blue'?0xc4d6ff:theme==='red'?0xe5a087:0xffba6d};
 }
