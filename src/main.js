@@ -14,6 +14,7 @@ import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwa
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
 import { CeremonyAudio } from './project/audio.js';
+import { PRESETS, DEFAULT_PRESETS, presetUrl, fetchPreset } from './project/ceremony-presets.js';
 import {PARTS,voiceSlots,ttsTasks,localStudio,ttsStatus,synthesize} from './project/tts.js';
 import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
 import { readNarration, writeNarration, scriptFor, makeCues, captionPresentation, toSrt } from './project/narration.js';
@@ -365,9 +366,35 @@ function refreshAudioInfo(){
  $('audio-mute').checked=audio.mix.muted;
 }
 function audioControls(){
- for(const id of ['audio-file','audio-slot','audio-remove'])$(id).disabled=audioBusy||recording;
+ for(const id of ['audio-file','audio-slot','audio-remove','ceremony-preset','ceremony-apply','ceremony-default'])$(id).disabled=audioBusy||recording;
 }
 $('audio-slot').onchange=refreshAudioInfo;
+const ceremonyBase=import.meta.env.BASE_URL;
+function refreshCeremonyPreview(){
+ $('ceremony-preview').src=presetUrl(ceremonyBase,$('ceremony-preset').value);
+}
+$('ceremony-credits').href=ceremonyBase+'audio/ceremony/index.html';
+$('ceremony-preset').onchange=refreshCeremonyPreview;
+refreshCeremonyPreview();
+async function applyCeremonyPresets(files){
+ if(audioBusy||recording||backupBusy||exportBusy)return;
+ const slots=files.map(file=>PRESETS[file].slot);
+ if(slots.some(id=>audio.assets[id])&&!confirm('替换所选背景音乐或音效？旁白和其他素材保持不变。'))return;
+ pauseTransport();$('play').textContent='播放';$('ceremony-preview').pause();
+ audioBusy=true;audioControls();
+ try{
+  const records=await Promise.all(files.map(file=>fetchPreset(ceremonyBase,file)));
+  const existing=await audio.records();
+  const next=existing.filter(r=>!slots.includes(r.id)).concat(records);
+  const prepared=await audio.prepareRecords(next);
+  await audio.replaceRecords(next,prepared);
+  $('audio-slot').value=slots[0];
+  audioStatus('内置典礼音频已应用并保存，预览与正式导出均可使用。');
+ }catch(e){audioStatus('应用内置音频失败：'+e.message);}
+ finally{audioBusy=false;audioControls();refreshTimeline();render(time);}
+}
+$('ceremony-apply').onclick=()=>applyCeremonyPresets([$('ceremony-preset').value]);
+$('ceremony-default').onclick=()=>applyCeremonyPresets(DEFAULT_PRESETS);
 $('audio-file').onchange=async e=>{
  const f=e.target.files[0],id=$('audio-slot').value;if(!f||audioBusy||recording)return;
  pauseTransport();$('play').textContent='播放';audioBusy=true;audioControls();

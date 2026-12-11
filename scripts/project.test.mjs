@@ -208,3 +208,16 @@ test('closing chapters fade out, leave gaps, and reveal the next card sequential
  assert.equal(interludeState('recap',20).alpha,0);
  assert.equal(interludeState('intro',12).alpha,1);
 });
+
+// Preset mapping, subpath compatibility and failed downloads.
+import {PRESETS,DEFAULT_PRESETS,presetUrl,fetchPreset} from '../src/project/ceremony-presets.js';
+import {test as presetTest} from 'node:test';
+import presetAssert from 'node:assert/strict';
+presetTest('ceremony presets resolve under Pages and preserve voice slots',async()=>{
+ presetAssert.deepEqual(DEFAULT_PRESETS.map(file=>PRESETS[file].slot),['music','winner']);
+ presetAssert.equal(presetUrl('/ai-award-ceremony/','award-fanfare.ogg'),'/ai-award-ceremony/audio/ceremony/award-fanfare.ogg');
+ presetAssert.throws(()=>presetUrl('/','../secret'));
+ const record=await fetchPreset('/','award-fanfare.ogg',async()=>({ok:true,blob:async()=>new Blob(['audio'])}));
+ presetAssert.equal(record.id,'winner');
+ await presetAssert.rejects(fetchPreset('/','five-armies.ogg',async()=>({ok:false})));
+});

@@ -1,0 +1,18 @@
+// Assets are bundled under public/; base supports GitHub Pages subpaths.
+export const PRESETS=Object.freeze({
+ 'five-armies.ogg':{slot:'music',title:'Five Armies'},
+ 'space-ambient.ogg':{slot:'music',title:'Observing the Star'},
+ 'award-fanfare.ogg':{slot:'winner',title:'Award Fanfare'}
+});
+export const DEFAULT_PRESETS=Object.freeze(['five-armies.ogg','award-fanfare.ogg']);
+export function presetUrl(base,file){
+ if(!Object.hasOwn(PRESETS,file))throw Error('未知典礼音频');
+ return base+'audio/ceremony/'+file;
+}
+export async function fetchPreset(base,file,fetcher=fetch){
+ const url=presetUrl(base,file),response=await fetcher(url);
+ if(!response.ok)throw Error('内置音频读取失败：'+file);
+ const blob=await response.blob();
+ if(!blob.size||blob.size>50*1024*1024)throw Error('内置音频大小无效：'+file);
+ return {id:PRESETS[file].slot,name:file,blob};
+}
