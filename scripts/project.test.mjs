@@ -224,3 +224,6 @@ presetTest('ceremony presets resolve under Pages and preserve voice slots',async
 
 import {refreshAwardReasons} from '../src/project/project.js';
 presetTest('updated award reasons retain custom winners',()=>{const awards=defaultAwards();presetAssert.equal(awards.length,15);presetAssert.ok(awards.every(a=>a.reason.length>=30&&a.reason.length<=240));const changed=awards.map(a=>({...a,reason:'自定义',winner:a.id==='a01'?'自定义品牌':a.winner}));const next=refreshAwardReasons(changed);presetAssert.equal(next[0].reason,'自定义');presetAssert.equal(next[1].reason,awards[1].reason);});
+
+import {BUNDLED_LOGOS,logoUrl} from '../src/project/bundled-logos.js';
+presetTest('all default brands have bundled logo mappings',()=>{presetAssert.ok(defaultAwards().every(a=>logoUrl('./',a.brand)));presetAssert.equal(Object.keys(BUNDLED_LOGOS).length,13);presetAssert.equal(logoUrl('./','unknown'),null);});

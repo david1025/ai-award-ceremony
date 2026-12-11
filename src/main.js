@@ -1,3 +1,4 @@
+import {logoUrl} from './project/bundled-logos.js';
 import {refreshAwardReasons} from './project/project.js';
 import {configureTtsKey} from './project/tts.js';
 import * as T from 'three';
@@ -572,6 +573,15 @@ async function loadLogos(){
  try{for(const [brand,data] of Object.entries(logoData)){try{logoImages[brand]=await decodeImage(data);}catch{notify(brand+' Logo 解码失败，请重新上传。');}}}
  finally{logoBusy=false;syncAssetControls();logoRevision++;refreshLibrary();render(time);}
 }
+$('logo-credits').href=import.meta.env.BASE_URL+'logos/README.txt';
+$('apply-bundled-logos').onclick=async()=>{
+ if(logoBusy||recording||backupBusy||exportBusy||audioBusy)return;logoBusy=true;syncAssetControls();$('apply-bundled-logos').disabled=true;const next={...logoData},images={...logoImages};const failed=[];
+ try{
+  for(const brand of BRANDS){if(next[brand])continue;try{const url=logoUrl(import.meta.env.BASE_URL,brand);if(!url)continue;const response=await fetch(url);if(!response.ok)throw Error('HTTP '+response.status);const data=await normalizeLogo(new File([await response.blob()],'logo.svg',{type:'image/svg+xml'}));next[brand]=data;images[brand]=await decodeImage(data);}catch{failed.push(brand);}}
+  saveLogos(next);logoData=next;logoImages=images;notify(failed.length?'部分内置 Logo 未加载：'+failed.join('、'):'已补齐内置品牌 Logo，保留原上传素材。');
+ }catch(e){notify('Logo 保存失败：'+e.message);}
+ finally{logoBusy=false;$('apply-bundled-logos').disabled=false;syncAssetControls();logoRevision++;refreshLibrary();render(time);}
+};
 $('reload-logos').onclick=()=>{if(logoBusy||recording)return;logoData=readProject().logos;logoImages={};logoRevision++;loadLogos();};
 loadLogos();
 const names={obelisk:'F · AI Monolith 智能方尖碑',genesis:'E · AI Genesis 智能之巅',sculpture:'D · AI 荣耀雕塑',classic:'A · 经典金杯',orbit:'B · 星核雕塑',chip:'C · 芯片纪念碑'};

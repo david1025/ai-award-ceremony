@@ -33,3 +33,15 @@ class TTSTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigureKeyTest(unittest.TestCase):
+    def test_session_key(self):
+        import tempfile
+        from tts_server import TTS
+        with tempfile.TemporaryDirectory() as cache:
+            service = TTS({}, cache)
+            self.assertTrue(service.configure({'provider':'token-plan','key':'test-session-key'})['configured']['token-plan'])
+            self.assertNotIn('test-session-key', str(service.status()))
+            with self.assertRaises(ValueError):
+                service.configure({'provider':'payg','key':'bad\nkey'})
