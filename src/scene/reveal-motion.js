@@ -9,4 +9,4 @@ export function hatchState(t){
 }
 // At y<0 every trophy material is clipped, not just the body. The lift
 // travels by its actual bounding-box height, not a fixed guessed distance.
-export function liftY(lift,height){return -(height+.12)*(1-clamp(lift));}
+export function liftY(lift,height){const remaining=1-clamp(lift);return remaining===0?0:-(height+.12)*remaining;}
