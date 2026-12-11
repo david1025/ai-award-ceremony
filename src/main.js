@@ -85,7 +85,7 @@ function screen(t,mode,award,theme,logo,look='stage'){
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
  const ledTime=mode==='award'||(mode==='opening'&&look==='cinema')?0:mode==='opening'?Math.floor(t*12)/12:0;
- const overlayTime=mode==='opening'&&look==='cinema'?openingState(t).graphicTime:mode==='award'?awardGraphicTime(t,reasonCount(award)):['intro','rules','recap'].includes(mode)?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q;
+ const overlayTime=mode==='opening'&&look==='cinema'?openingState(t).graphicTime:mode==='award'?q:['intro','rules','recap'].includes(mode)?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q;
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
@@ -234,10 +234,10 @@ function render(t,controlsUpdated=false){
  const light=transition?blendLighting(studioLighting(transition.from.local,transition.from.kind,getTheme(transition.from)),studioLighting(transition.to.local,transition.to.kind,getTheme(transition.to)),u):null;
  stage.visible=kind!=='asset'&&!photo&&!mechanical;cinemaVenue.root.visible=photo||mechanical;stars.visible=cinematic&&!photo&&!mechanical;floor.visible=!photo&&!mechanical;
  scene.background=photo||mechanical?cinemaVenue.background:baseBackground;scene.fog=photo||mechanical?null:baseFog;
- scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.82:.65;renderer.toneMappingExposure=photo||mechanical?(opening?revealLighting(local).exposure:.90):.86;
+ scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.76:.65;renderer.toneMappingExposure=photo||mechanical?(opening?revealLighting(local).exposure:.88):.86;
  key.visible=!photo&&!mechanical;rim.visible=!photo&&!mechanical;fill.visible=!photo&&!mechanical;legacyHemi.visible=!photo&&!mechanical;
- const film=photo||mechanical,reflection=opening&&film?revealLighting(local).reflection:film?1.3:1;
- const surface=opening&&film?revealLighting(local).roughness:.28;
+ const film=photo||mechanical,reflection=opening&&film?revealLighting(local).reflection:film?1.05:1;
+ const surface=opening&&film?revealLighting(local).roughness:photo?.32:.28;
  gold.roughness=film?surface:.30;trim.roughness=film?surface-.04:.25;brushed.roughness=film?surface+.07:.38;
  // Explicit per-material environment bypasses global scene intensity; the
  // trophy gets a brighter reflection without boosting the hatch or backdrop.
