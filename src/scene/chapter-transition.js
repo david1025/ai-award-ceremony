@@ -20,7 +20,7 @@ export function transitionAt(segments,t){
 export function chapterShot(segment,photo,segments,shots){
  const {kind,local}=segment;
  if(kind==='opening')return photo||local<6?shots.cinemaOpeningShot(local):shots.openingShot(local);
- if(kind==='award')return photo?shots.cinemaAwardShot(local):shots.awardShot(local);
+ if(kind==='award')return photo?shots.cinemaAwardShot(local,segment):shots.awardShot(local);
  if(kind==='closing'&&photo)return shots.cinemaClosingShot(local);
  return {position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:interludeMotionTime(segments,segment)*.04,name:segment.label};
 }
