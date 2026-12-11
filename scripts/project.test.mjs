@@ -63,9 +63,10 @@ test('cinema award citations wrap inside the left safe area and paginate without
   assert.ok(pages.every(page=>page.length<=CINEMA_REASON_LAYOUT.maxRows));
   for(const line of pages.flat())assert.ok(c.measureText(line).width<=CINEMA_REASON_LAYOUT.maxWidth+1,line);
   const layout=cinemaReasonLayout(pages[0].length);
-  assert.ok(layout.left>=32&&layout.right<=540);
+  assert.ok(layout.left>=32&&layout.right<=420);
+  assert.equal(layout.maxWidth,380);assert.equal(layout.centerX,230);assert.equal(layout.left+layout.maxWidth,layout.right);
   assert.ok(layout.centerX-layout.maxWidth/2>=32);
-  assert.ok(layout.centerX+layout.maxWidth/2<=540);
+  assert.ok(layout.centerX+layout.maxWidth/2<=420);
   assert.ok(layout.y>=layout.centerY-(layout.maxRows-1)*layout.lineHeight/2);
  }
 });
