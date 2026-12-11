@@ -17,6 +17,7 @@ test('template time mapping and editable data validation',()=>{
 });
 
 import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot,fitTextSize,winnerLayout,CINEMA_REASON_LAYOUT,cinemaReasonLayout} from '../src/scene/ceremony-graphics.js';
+import {fitDuration} from '../src/project/timing.js';
 test('continuous camera position, look target and trophy rotation through award phases',()=>{
  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
  for(const t of [5,7,13,17,22]){
@@ -127,6 +128,25 @@ test('cinema camera is continuous and places trophy on the right during reveal',
 });
 
 test('cinema award plaque tracks camera yaw continuously',()=>{for(let i=0;i<=3000;i++){const t=i/100,s=cinemaAwardShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-10);if(t>=8&&t<=12)assert.ok(s.target[0]<-1.8);} });
+test('cinema citation stays visible through speech, then clears before the trophy returns to centre',()=>{
+ const end=22,count=2;
+ assert.equal(reasonPageIndex(13,count,end),0);
+ assert.equal(reasonPageIndex(17.5,count,end),1);
+ assert.ok(awardPresentation(21.2,count,end).alpha>0);
+ assert.equal(awardPresentation(end,count,end).alpha,0);
+ const holdA=cinemaAwardShot(end+.1,end),holdB=cinemaAwardShot(end+.17,end);
+ assert.deepEqual(holdA.position,holdB.position,'camera holds the left composition while the citation fades');
+ const moving=cinemaAwardShot(end+.5,end),returned=cinemaAwardShot(end+3.9,end);
+ assert.notDeepEqual(moving.position,holdA.position,'camera begins its return only after the citation has cleared');
+ assert.ok(Math.abs(returned.position[0])<.001&&Math.abs(returned.target[0])<.001,'trophy finishes centred');
+ assert.ok(Math.abs(returned.position[2]-9.6)<.001);
+});
+test('automatic award duration reserves time for the citation fade and trophy return',()=>{
+ const duration=fitDuration(30,'award','a01',{'voice:a01:reason':{duration:12}},t=>t,0);
+ assert.ok(duration>30);
+ const spokenEndLocal=14.1+12*30/duration;
+ assert.ok(spokenEndLocal+.65<=25.5+.01,'reason audio plus hold finishes before the camera return reserve');
+});
 
 import {buildAudioPlan,stageOffset,validateMix} from '../src/project/audio-plan.js';
 import {ttsTasks,voiceSlots} from '../src/project/tts.js';
@@ -303,3 +323,10 @@ test('all 18 non-black chapter transitions preserve a continuous camera, yaw and
 
 import {logoBackdrop} from '../src/scene/ceremony-graphics.js';
 test('logo contrast selection ignores transparent pixels and preserves light artwork',()=>{assert.equal(logoBackdrop(new Uint8Array([0,0,0,0,255,255,255,255])),false);assert.equal(logoBackdrop(new Uint8Array([0,0,0,255,0,0,0,0])),true);assert.equal(logoBackdrop(new Uint8Array([255,170,90,255,30,160,255,255])),false);assert.equal(logoBackdrop(new Uint8Array([0,0,0,0])),false);});
+
+test('cinematic award shot receives its own segment timing during transitions',()=>{
+ let received=null;
+ const shots={cinemaAwardShot:(local,segment)=>{received=segment;return {position:[0,0,1],target:[0,0,0],rotation:0};},awardShot:()=>({position:[0,0,1],target:[0,0,0],rotation:0})};
+ chapterShot({kind:'award',id:'a03',local:18},true,[],shots);
+ assert.equal(received.id,'a03');
+});
