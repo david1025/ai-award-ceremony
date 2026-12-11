@@ -13,7 +13,7 @@ try {
   await page.waitForFunction(()=>window.__awardStudioReady===true,{},{timeout:30000});
   await mkdir('review',{recursive:true});
   assert.equal(await page.locator('#look').inputValue(),'cinema');
-  assert.equal(await page.locator('#app-version').innerText(),'V0.2.13');
+  assert.equal(await page.locator('#app-version').innerText(),'V0.2.14');
   assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.13');
   await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
