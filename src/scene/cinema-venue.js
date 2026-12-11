@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {revealLighting} from './reveal-motion.js';
 
 // Original photographic studio, rather than a simulated auditorium.
 // Backdrop and soft pools are analytic / procedural; no downloaded assets.
@@ -11,8 +12,8 @@ function backdrop(){
   const g=x.createRadialGradient(0,0,0,0,0,1);stops.forEach(([p,v])=>g.addColorStop(p,v));
   x.fillStyle=g;x.fillRect(-1,-1,2,2);x.restore();
  }
- glow(1380,100,790,860,[[0,'rgba(255,214,150,.72)'],[.26,'rgba(192,126,55,.39)'],[.65,'rgba(94,49,19,.17)'],[1,'rgba(0,0,0,0)']]);
- glow(1320,780,930,340,[[0,'rgba(223,159,80,.28)'],[.42,'rgba(136,79,35,.19)'],[1,'rgba(0,0,0,0)']]);
+ glow(1380,100,790,860,[[0,'rgba(255,214,150,.38)'],[.26,'rgba(192,126,55,.24)'],[.65,'rgba(94,49,19,.17)'],[1,'rgba(0,0,0,0)']]);
+ glow(1320,780,930,340,[[0,'rgba(223,159,80,.17)'],[.42,'rgba(136,79,35,.19)'],[1,'rgba(0,0,0,0)']]);
  glow(470,480,880,720,[[0,'rgba(91,57,31,.24)'],[1,'rgba(0,0,0,0)']]);
  const edge=x.createRadialGradient(W*.53,H*.47,350,W*.53,H*.47,1120);edge.addColorStop(0,'rgba(0,0,0,0)');edge.addColorStop(1,'rgba(0,0,0,.65)');x.fillStyle=edge;x.fillRect(0,0,W,H);
  // Fine static film grain, not per-frame random noise.
@@ -28,7 +29,8 @@ export function createStudioEnvironment(pmrem){
   [[0,7,0],[4.5,3.2],0xffd49a,3.5],
   [[-2,2,-5],[2.0,5],0xe9ab61,2.7],
   [[4,2,-4],[3.5,4.5],0x665447,.65],
-  [[0,2,6],[5,3],0xc2b6a1,.48]
+  [[0,2.2,6],[5,4.5],0xfff0d7,2.8],
+  [[-2.8,1.8,4.5],[1.6,4.0],0xffe5b5,2.1]
  ];
  for(const [p,size,color,power] of cards){
   const mat=new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(power),side:T.DoubleSide,toneMapped:false});
@@ -66,13 +68,16 @@ export function createCinemaVenue(){
  vertexShader:'attribute float aSize;attribute float aPhase;uniform float time;varying float vAlpha;void main(){vec3 p=position;p.y+=.10*sin(time*.32+aPhase);p.x+=.15*sin(time*.17+aPhase);vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=aSize;vAlpha=.16+.35*(.5+.5*sin(time*.5+aPhase));}',
  fragmentShader:'varying float vAlpha;uniform float power;void main(){float d=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.05,1.,d))*vAlpha*power;gl_FragColor=vec4(1.,.76,.40,a);}'});
  const dust=new T.Points(geo,dustMat);root.add(dust);
- function update(t,kind,theme){
+ function update(t,kind,theme,hatchVisible=false){
+  // These flat transparent planes otherwise span the entire shaft opening.
+  pool.visible=!hatchVisible;shadow.visible=!hatchVisible;
   const reveal=kind==='award'?Math.max(0,Math.min(1,(t-5)/3)):1;
+  key.position.set(-1,7,3.5);key.target.position.set(0,1.2,0);
   key.intensity=95+32*reveal;rim.intensity=22+10*reveal;fill.intensity=.82;
   if(kind==='opening'){
-   const q=Math.max(0,Math.min(1,(t-.7)/3.3)),light=q*q*(3-2*q);
-   key.intensity=5+135*light+8*Math.sin(t*.74)*light;
-   rim.intensity=12+33*light;fill.intensity=.04+.78*light;
+   const lighting=revealLighting(t);
+   key.position.set(-2.4,5.2,4.8);key.target.position.set(0,1.65,0);
+   key.intensity=lighting.key;rim.intensity=lighting.rim;fill.intensity=lighting.fill;
   }
   const focus=kind==='opening'?Math.max(0,Math.min(1,(t-15)/2))*Math.max(0,Math.min(1,(25-t)/2)):kind==='closing'?.65:0;
   uniforms.strength.value=(.8+.2*reveal)*(1-.30*focus);

@@ -10,3 +10,6 @@ export function hatchState(t){
 // At y<0 every trophy material is clipped, not just the body. The lift
 // travels by its actual bounding-box height, not a fixed guessed distance.
 export function liftY(lift,height){const remaining=1-clamp(lift);return remaining===0?0:-(height+.12)*remaining;}
+
+// Keep the mechanism subdued until the award actually emerges.
+export function revealLighting(t){const u=smooth((t-2.25)/2.45);return {key:28+192*u,rim:12+43*u,fill:.18+1.12*u,reflection:.8+1.0*u};}

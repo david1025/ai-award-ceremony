@@ -237,3 +237,6 @@ test('scene music crossfades, coalesces consecutive awards and falls back',()=>{
 
 import {hatchState,liftY,HATCH_TIMING} from '../src/scene/reveal-motion.js';
 test('mechanical aperture opens before lift and base stays below lip until complete',()=>{assert.equal(hatchState(0).aperture,0);assert.equal(hatchState(2.15).aperture,1);assert.equal(hatchState(2.2).lift,0);assert.equal(hatchState(2.2).visible,false);for(let t=2.25;t<4.7;t+=.025){const s=hatchState(t);assert.equal(s.aperture,1);assert.ok(liftY(s.lift,3)<0);assert.equal(openingState(t).alpha,0);}assert.equal(liftY(1,3),0);assert.equal(hatchState(4.7).lift,1);assert.ok(HATCH_TIMING.holdEnd>HATCH_TIMING.liftEnd);});
+
+import {revealLighting} from '../src/scene/reveal-motion.js';
+test('reveal lighting stays subdued until lift then illuminates hero',()=>{const a=revealLighting(1),b=revealLighting(2.25),c=revealLighting(4.7);assert.deepEqual(a,b);assert.ok(c.key>a.key*4);assert.ok(c.fill>a.fill&&c.reflection>a.reflection);assert.deepEqual(c,revealLighting(6));});

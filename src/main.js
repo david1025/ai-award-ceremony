@@ -1,5 +1,5 @@
 import {createRevealHatch} from './scene/reveal-hatch.js';
-import {hatchState,liftY} from './scene/reveal-motion.js';
+import {hatchState,liftY,revealLighting} from './scene/reveal-motion.js';
 import {fitDuration} from './project/timing.js';
 import {logoUrl} from './project/bundled-logos.js';
 import {refreshAwardReasons} from './project/project.js';
@@ -43,10 +43,10 @@ const controls=new OrbitControls(camera,renderer.domElement);controls.target.set
 // A paused inspection scene is static; redraw only on actual camera changes.
 let inspectionDirty=true,renderCount=0;
 controls.addEventListener('change',()=>{inspectionDirty=true;});
-const gold=new T.MeshStandardMaterial({color:0xc99a50,metalness:1,roughness:.30});
+const gold=new T.MeshStandardMaterial({color:0xe0b575,metalness:.92,roughness:.30});
 const dark=new T.MeshStandardMaterial({color:0x101827,metalness:.65,roughness:.28});
 const trim=new T.MeshStandardMaterial({color:0xe0b76e,metalness:1,roughness:.25});
-const brushed=new T.MeshStandardMaterial({color:0xb58b44,metalness:1,roughness:.38});
+const brushed=new T.MeshStandardMaterial({color:0xc9a05f,metalness:.88,roughness:.38});
 const glass=new T.MeshPhysicalMaterial({color:0x9edbff,metalness:.12,roughness:.16,clearcoat:1,emissive:0x144a8f,emissiveIntensity:.10});
 const glow=new T.MeshStandardMaterial({color:0x77dfff,emissive:0x178dff,emissiveIntensity:.32,metalness:.2,roughness:.2});
 const led=new T.MeshBasicMaterial({color:0x205df0});
@@ -220,11 +220,15 @@ function render(t,controlsUpdated=false){
  const mechanical=opening&&local<6;
  stage.visible=kind!=='asset'&&!photo&&!mechanical;cinemaVenue.root.visible=photo||mechanical;stars.visible=cinematic&&!photo&&!mechanical;floor.visible=!photo&&!mechanical;
  scene.background=photo||mechanical?cinemaVenue.background:baseBackground;scene.fog=photo||mechanical?null:baseFog;
- scene.environment=photo?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo?.82:.65;renderer.toneMappingExposure=photo?.92:.86;
- key.visible=!photo;rim.visible=!photo;fill.visible=!photo;legacyHemi.visible=!photo;
- gold.roughness=photo?.22:.30;trim.roughness=photo?.19:.25;brushed.roughness=photo?.32:.38;
- if(photo||mechanical)cinemaVenue.update(local,kind,theme);
- hatch.root.visible=opening&&(photo||mechanical);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
+ scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.82:.65;renderer.toneMappingExposure=photo||mechanical?.92:.86;
+ key.visible=!photo&&!mechanical;rim.visible=!photo&&!mechanical;fill.visible=!photo&&!mechanical;legacyHemi.visible=!photo&&!mechanical;
+ const film=photo||mechanical,reflection=opening&&film?revealLighting(local).reflection:film?1.3:1;
+ gold.roughness=film?.27:.30;trim.roughness=film?.21:.25;brushed.roughness=film?.34:.38;
+ // Explicit per-material environment bypasses global scene intensity; the
+ // trophy gets a brighter reflection without boosting the hatch or backdrop.
+ for(const m of [gold,trim,brushed]){const map=film?studioEnv.texture:null;if(m.envMap!==map){m.envMap=map;m.needsUpdate=true;}m.envMapIntensity=reflection;}
+ hatch.root.visible=opening&&(photo||mechanical);
+ if(photo||mechanical)cinemaVenue.update(local,kind,theme,hatch.root.visible);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
  setTrophyClip(mechanical);trophy.visible=!mechanical||mechanicalState.visible;
  stars.position.y=.25*Math.sin(local*.35);stars.rotation.z=.015*Math.sin(local*.2);
  trophy.position.y=mechanical?liftY(mechanicalState.lift,trophyHeight):kind==='asset'||photo?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
@@ -267,6 +271,7 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.openingChapter=introState?.chapter.id||'';
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';
+ $('stage').dataset.hatchVisible=String(hatch.root.visible);$('stage').dataset.trophyReflection=String(reflection);
  $('stage').dataset.hatchPhase=mechanicalState?.phase||'';
  $('stage').dataset.trophyClipped=String(mechanical);$('stage').dataset.trophyVisible=String(trophy.visible);
  $('stage').dataset.trophyBaseY=String(trophy.position.y);

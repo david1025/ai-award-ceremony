@@ -4,10 +4,12 @@ import {hatchState,liftY} from './reveal-motion.js';
 // eight curved shutters in radial tracks, shaft walls, locking ribs and lamps.
 export function createRevealHatch(){
  const root=new T.Group();root.name='AI Monolith mechanical iris chamber';root.visible=false;
- const metal=new T.MeshStandardMaterial({color:0x302b26,metalness:.92,roughness:.33});
+ const metal=new T.MeshStandardMaterial({color:0x17191d,metalness:.72,roughness:.46,envMapIntensity:.45});
  const gold=new T.MeshStandardMaterial({color:0xc69a51,metalness:1,roughness:.24});
  const edge=new T.MeshStandardMaterial({color:0xf3c97d,metalness:.95,roughness:.19});
  const black=new T.MeshStandardMaterial({color:0x07080b,metalness:.34,roughness:.48,side:T.DoubleSide});
+ const abyss=new T.MeshBasicMaterial({color:0x020203,side:T.DoubleSide,toneMapped:false});
+ const liftSurface=new T.MeshStandardMaterial({color:0x101114,metalness:.22,roughness:.72,envMapIntensity:.12});
  const lamp=new T.MeshStandardMaterial({color:0xe1ae63,emissive:0xd89b43,emissiveIntensity:.3,metalness:.2,roughness:.25});
  const add=(g,m,x=0,y=0,z=0,parent=root)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;};
  // Extruded rings have a real open center and an opaque top surface.
@@ -26,8 +28,8 @@ export function createRevealHatch(){
  annulus(3.28,3.45,-.005,.18,black);
  torus(1.34,.024,.002,edge);torus(1.58,.015,.005,lamp);torus(2.84,.022,.004,edge);torus(3.39,.018,.004,gold);
  // Deep cylindrical shaft. No fake alpha-masked floor or transparent base.
- const wall=add(new T.CylinderGeometry(hole,hole,3.8,96,1,true),black,0,-1.92,0);
- add(new T.CylinderGeometry(hole,hole,.08,96),black,0,-3.84,0);
+ const wall=add(new T.CylinderGeometry(hole,hole,4.4,96,1,true),abyss,0,-2.22,0);
+ add(new T.CylinderGeometry(hole,hole,.08,96),abyss,0,-4.44,0);
  for(let i=0;i<48;i++){const a=i*Math.PI/24,r=3.08;const rib=add(new T.BoxGeometry(.13,.018,.23),i%6===0?gold:black,Math.cos(a)*r,.01,Math.sin(a)*r);rib.rotation.y=-a+Math.PI/2;}
  for(let i=0;i<8;i++){const a=i*Math.PI/4,r=2.44;const housing=add(new T.CylinderGeometry(.095,.12,.05,24),black,Math.cos(a)*r,.012,Math.sin(a)*r);add(new T.CylinderGeometry(.052,.052,.015,24),lamp,housing.position.x,.046,housing.position.z);}
  // Curved wedge shutters cover the opening when locked, and retract radially
@@ -47,14 +49,18 @@ export function createRevealHatch(){
  }
  // Lift platform belongs to the shaft, not the trophy. It ends flush with
  // the lip and physically supports the award at the final hero pose.
- const lift=add(new T.CylinderGeometry(1.265,1.265,.12,96),black,0,-3.2,0);
+ const lift=add(new T.CylinderGeometry(1.265,1.265,.12,96),liftSurface,0,-3.2,0);
  const liftRim=add(new T.CylinderGeometry(1.27,1.27,.025,96),gold,0,-3.1,0);
- const beam=new T.PointLight(0xffc478,10,5,1.7);beam.position.set(0,-.3,0);root.add(beam);
+ // The shaft intentionally contains no light; its opaque interior stays black.
  function update(t,height){
   const s=hatchState(t),y=liftY(s.lift,height);
   for(const {pivot,blade,index} of blades){blade.position.x=1.61*s.aperture;blade.position.z=.14*s.aperture;blade.rotation.y=-.35*s.aperture;blade.position.y=-.07-index*.009-.08*s.aperture;}
   lift.position.y=y-.075;liftRim.position.y=y-.018;
-  lamp.emissiveIntensity=s.ringGlow*1.8;beam.intensity=4+18*s.aperture*(1-s.lift)+4*s.lift;
+  lamp.emissiveIntensity=s.ringGlow*.85;
+  // Until the platform reaches the lip, its surface is matte black and its
+  // decorative rim is concealed so a gold disk cannot precede the trophy.
+  lift.material=s.lift>=1?liftSurface:abyss;liftRim.visible=s.lift>=1;
+  for(const {blade} of blades)blade.visible=s.aperture<1;
   return s;
  }
  return {root,update};
