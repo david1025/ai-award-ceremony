@@ -85,7 +85,7 @@ function screen(t,mode,award,theme,logo,look='stage'){
  // The award background is static except for its short fade before reveal.
  const q=Math.floor(t*30)/30;
  const ledTime=mode==='award'||(mode==='opening'&&look==='cinema')?0:mode==='opening'?Math.floor(t*12)/12:0;
- const overlayTime=mode==='opening'&&look==='cinema'?openingState(t).graphicTime:mode==='award'?awardGraphicTime(t,reasonCount(award)):['intro','rules','recap'].includes(mode)?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q;
+ const overlayTime=mode==='opening'&&look==='cinema'?openingState(t).graphicTime:mode==='award'?q:['intro','rules','recap'].includes(mode)?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q;
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
