@@ -1,7 +1,7 @@
 import {resolveFrame} from './project.js';
 import {voiceSlots} from './tts.js';
 import {voiceWindows} from './timing.js';
-export const TRACKS={music:'通用背景音乐（备用）','music:opening':'片头配乐','music:intro':'开幕配乐','music:recap':'年度回顾与规则配乐','music:award':'普通奖项配乐','music:finale':'压轴奖项配乐','music:closing':'谢幕配乐',title:'奖项登场音效',winner:'获奖揭晓音效',reason:'理由登场音效'};
+export const TRACKS={music:'通用背景音乐（备用）','music:opening':'片头配乐','music:intro':'开幕配乐','music:recap':'年度回顾与规则配乐','music:award':'普通奖项配乐','music:finale':'压轴奖项配乐','music:closing':'谢幕配乐',title:'奖项登场音效',winner:'获奖揭晓音效',reason:'理由登场音效','fx:hatch':'机械光圈开启','fx:lift':'奖杯升起','fx:suspense':'揭晓前鼓点','fx:applause':'揭晓后掌声'};
 export const DEFAULT_MIX={music:.24,voice:.90,fx:.45,muted:false};
 export function validateMix(value){
  const out={...DEFAULT_MIX};
@@ -54,7 +54,13 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30,o
    const points=[s.start+leadIn,s.start+offset(8.1),s.start+offset(14.1),end];
    for(let i=0;i<split.length;i++)event(split[i],'voice',points[i],Math.min(points[i+1],end));
   }else event('voice:'+s.id,'voice',s.start+(s.kind==='opening'?offset(6):leadIn),end);
+  if(s.kind==='opening'){
+   event('fx:hatch','fx',s.start+offset(.55),s.start+offset(2.25));
+   event('fx:lift','fx',s.start+offset(2.25),s.start+offset(4.7));
+  }
   if(s.kind==='award'){
+   event('fx:suspense','fx',s.start+offset(5.7),s.start+offset(8.1));
+   event('fx:applause','fx',s.start+offset(10.6),Math.min(end,s.start+offset(14.1)));
    for(const [id,local] of [['title',0],['winner',8.1],['reason',14.1]]){
     const offset=(mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30)+(id==='title'?leadIn:0);
     event(id,'fx',s.start+offset,end);
@@ -62,6 +68,6 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30,o
   }
  }
  // Shared deterministic envelope metadata for preview and export.
- for(const e of events){if(e.track==='music'){e.fadeIn??=.8;e.fadeOut??=1.8;}if(e.track==='fx'){e.fadeIn=.02;e.fadeOut=.18;}}
+ for(const e of events){if(e.track==='music'){e.fadeIn??=.8;e.fadeOut??=1.8;}if(e.track==='fx'){e.fadeIn=.02;e.fadeOut=.18;if(e.id==='fx:applause')e.gain=.34;else if(e.id==='fx:suspense')e.gain=.65;}}
  return {duration,events,warnings};
 }

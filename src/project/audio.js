@@ -2,7 +2,7 @@ import {validateMix,DEFAULT_MIX} from './audio-plan.js';
 // Identical event gain envelope for realtime playback and offline rendering.
 function connectEvent(ctx,src,target,e,at,when,end){
  const node=ctx.createGain(),g=node.gain,span=e.end-e.start,fi=Math.min(e.fadeIn||0,span/2),fo=Math.min(e.fadeOut||0,span/2);
- const value=t=>Math.min(1,fi?Math.max(0,(t-e.start)/fi):1,fo?Math.max(0,(e.end-t)/fo):1);
+ const value=t=>(e.gain??1)*Math.min(1,fi?Math.max(0,(t-e.start)/fi):1,fo?Math.max(0,(e.end-t)/fo):1);
  g.setValueAtTime(value(at),when);for(const t of [e.start+fi,e.end-fo,e.end].sort((a,b)=>a-b))if(t>at&&t<end)g.linearRampToValueAtTime(value(t),when+t-at);g.linearRampToValueAtTime(value(end),when+end-at);src.connect(node).connect(target);
  return node;
 }

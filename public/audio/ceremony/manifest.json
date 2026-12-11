@@ -49,5 +49,53 @@
     "sha": "18e8ec2d1f040f791dcb5e96fbe28bd24baab7bd",
     "bytes": 105884,
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "hatch-metal.wav",
+    "title": "机械光圈开启",
+    "author": "AI Awards project",
+    "license": "CC0-1.0",
+    "source": "Original procedural synthesis; no external samples",
+    "notes": "原创程序合成，非真实录音；1.65秒",
+    "use": "机械光圈开启",
+    "sha": "71775832505757fa2671d6bb8f7d1aeff22e5d01",
+    "bytes": 52844,
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "trophy-rise.wav",
+    "title": "荣耀升起",
+    "author": "AI Awards project",
+    "license": "CC0-1.0",
+    "source": "Original procedural synthesis; no external samples",
+    "notes": "原创程序合成，非真实录音；2.4秒",
+    "use": "荣耀升起",
+    "sha": "fa5489fb25fd1abffb0f8ed2ff84bc019138f91d",
+    "bytes": 76844,
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "suspense-drums.wav",
+    "title": "悬念鼓点",
+    "author": "AI Awards project",
+    "license": "CC0-1.0",
+    "source": "Original procedural synthesis; no external samples",
+    "notes": "原创程序合成，非真实录音；2.35秒",
+    "use": "悬念鼓点",
+    "sha": "b12d5ad0aa75c01f56e3b221b216a49f87e404c1",
+    "bytes": 75244,
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "file": "ceremony-applause.wav",
+    "title": "合成掌声",
+    "author": "AI Awards project",
+    "license": "CC0-1.0",
+    "source": "Original procedural synthesis; no external samples",
+    "notes": "原创程序合成，非真实录音；3.4秒",
+    "use": "合成掌声",
+    "sha": "399775fbebff3f60d6d6efeb17a0fc6f87fba075",
+    "bytes": 108844,
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
   }
 ]

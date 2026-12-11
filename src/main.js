@@ -1,3 +1,4 @@
+import {productionCheck,productionSummary} from './project/production-check.js';
 import {createRevealHatch} from './scene/reveal-hatch.js';
 import {hatchState,liftY,revealLighting} from './scene/reveal-motion.js';
 import {fitDuration} from './project/timing.js';
@@ -20,7 +21,7 @@ import { BRANDS, defaultAwards, timeline, resolveFrame, TOTAL, clock, resolveAwa
 import { readProject, saveAwards, saveLogos, decodeImage, normalizeLogo } from './project/store.js';
 import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scene/cinema-venue.js';
 import { CeremonyAudio } from './project/audio.js';
-import { PRESETS, DEFAULT_PRESETS, SCENE_PRESETS, presetUrl, fetchPreset } from './project/ceremony-presets.js';
+import { PRESETS, DEFAULT_PRESETS, SCENE_PRESETS, EFFECT_PRESETS, presetUrl, fetchPreset } from './project/ceremony-presets.js';
 import {PARTS,voiceSlots,ttsTasks,localStudio,ttsStatus,synthesize} from './project/tts.js';
 import {encodeWav,creditsText,gitBlobHash} from './project/audio-delivery.js';
 import { TRACKS, buildAudioPlan, stageOffset, musicStart } from './project/audio-plan.js';
@@ -398,7 +399,7 @@ function refreshAudioInfo(){
  $('audio-mute').checked=audio.mix.muted;
 }
 function audioControls(){
- for(const id of ['audio-file','audio-slot','audio-remove','ceremony-preset','ceremony-apply','ceremony-default','ceremony-scenes','music-offset','music-offset-save','music-offset-reset','mix-preview','mix-download','audio-credit-export'])$(id).disabled=audioBusy||recording;
+ for(const id of ['audio-file','audio-slot','audio-remove','ceremony-preset','ceremony-apply','ceremony-default','ceremony-scenes','ceremony-effects','music-offset','music-offset-save','music-offset-reset','mix-preview','mix-download','audio-credit-export'])$(id).disabled=audioBusy||recording;
 }
 $('audio-slot').onchange=refreshAudioInfo;
 $('music-offset-save').onclick=()=>{if(audioBusy||recording||exportBusy||backupBusy)return;const id=$('audio-slot').value;if(!audio.assets[id]||!(id==='music'||id.startsWith('music:')))return;const n=Number($('music-offset').value);if(!Number.isFinite(n)||n<0||n>Math.max(0,audio.assets[id].duration-.25)){audioStatus('起始时间超出音频范围');return;}pauseTransport();$('play').textContent='播放';audio.setMix({...audio.mix,offsets:{...audio.mix.offsets,[id]:n}});refreshAudioInfo();audioStatus('配乐起始时间已保存');};
@@ -431,6 +432,7 @@ async function applyCeremonyPresets(files,assignments=null){
 $('ceremony-apply').onclick=()=>applyCeremonyPresets([$('ceremony-preset').value]);
 $('ceremony-default').onclick=()=>applyCeremonyPresets(DEFAULT_PRESETS);
 $('ceremony-scenes').onclick=()=>applyCeremonyPresets(SCENE_PRESETS.map(x=>x[1]),SCENE_PRESETS);
+$('ceremony-effects').onclick=()=>applyCeremonyPresets(EFFECT_PRESETS);
 const fullMixPlan=()=>buildAudioPlan({mode:'full',segments,awardId:selectedId,assets:audio.assets,offsets:audio.mix.offsets});
 let mixUrl=null;
 async function makeMix(){
@@ -708,7 +710,9 @@ async function startExport(scopeOverride=null){
  }catch(e){exportStatus(signal.aborted||e.name==='AbortError'?'已取消导出':'导出失败：'+e.message,0);}
  finally{exportAbort=null;$('mode').value=oldMode;refreshCues();time=Math.min(oldTime,duration());resetCamera();exportLock(false);render(time);}
 }
-$('start-export').onclick=()=>startExport();
+const checkProduction=()=>productionCheck({segments,awards,scripts:narration.scripts,assets:audio.assets,logos:logoImages,mix:audio.mix});
+$('production-check').onclick=()=>{$('production-report').textContent=productionSummary(checkProduction());};
+$('start-export').onclick=()=>{if($('export-scope').value==='full'){const r=checkProduction();$('production-report').textContent=productionSummary(r);if((r.missingVoice.length||r.missingLogos.length||r.warnings.length||r.muted||r.noMusic)&&!confirm('成片检查发现素材缺失、静音或旁白超时。详见检查报告，仍要导出？'))return;}startExport();};
 refreshExportInfo();
 // Small real-codec probe for CI: no full ceremony or heavyweight renderer.
 window.__exportSmoke=async(format='webm')=>{
