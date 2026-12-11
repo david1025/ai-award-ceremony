@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile as fsWriteFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'],{stdio:'inherit'});
 let browser;
@@ -14,7 +14,7 @@ try {
   await mkdir('review',{recursive:true});
   const saveStage=async path=>{
     const data=await page.locator('#stage canvas').evaluate(c=>c.toDataURL('image/png'));
-    await writeFile(path,Buffer.from(data.slice(data.indexOf(',')+1),'base64'));
+    await fsWriteFile(path,Buffer.from(data.slice(data.indexOf(',')+1),'base64'));
   };
   assert.equal(await page.locator('#look').inputValue(),'cinema');
   assert.equal(await page.locator('#app-version').innerText(),'V0.2.14');
