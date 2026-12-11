@@ -1,5 +1,5 @@
 // Editable editorial draft, not an authoritative ranking.
-import {OPENING_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
+import {OPENING_DURATION,INTRO_DURATION,CLOSING_DURATION} from '../scene/opening-sequence.js';
 import {fitDuration} from './timing.js';
 export const BRANDS=['Amazon Ergo','Muse Wonder','MiniMax','GLM','Kimi','Grok','腾讯混元 Hy','Qwen','Gemini','DeepSeek','GPT','Llama','Claude'];
 import { AWARD_SCRIPTS } from './editorial.js';
@@ -10,7 +10,8 @@ const awardsCatalog = AWARD_SCRIPTS.map(([title, winner, reason, narration], ind
  theme: index === 12 ? 'red' : index === 13 ? 'blue' : 'gold',
  duration: index < 12 ? 22 : index < 14 ? 24 : 48
 }));
-export const TOTAL=490;
+export const TOTAL=OPENING_DURATION+INTRO_DURATION+CLOSING_DURATION+awardsCatalog.reduce((seconds,award)=>seconds+award.duration,0);
+export const ARCHIVED_NARRATION={recap:'年度回顾',rules:'评选说明'};
 // Known winner names have a canonical brand. Explicit no-logo selection is
 // respected; a custom winner name can still use a manually associated brand.
 export function resolveAwardBrand(award){
@@ -48,9 +49,7 @@ export function timeline(awards,{auto=false,assets={}}={}){
   segments.push({id,kind,label,start:time,end:time+duration,duration,baseDuration,award});time+=duration;
  };
  add('opening','opening','电影开场',OPENING_DURATION);
- add('intro','intro','盛典正式开幕',25);
- add('recap','recap','年度回顾',20);
- add('rules','rules','评选说明',10);
+ add('intro','intro','评选视角',INTRO_DURATION);
  for(const a of awards)add(a.id,'award',a.title+' · '+a.winner,a.duration,a);
  add('closing','closing','盛典闭幕',CLOSING_DURATION);
  if(!auto&&time!==TOTAL)throw Error('时间轴总长度不正确');

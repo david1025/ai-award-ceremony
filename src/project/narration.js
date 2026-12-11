@@ -1,20 +1,28 @@
 // Editable narration and estimated subtitle cues. No external TTS or speech recognition.
 import {voiceWindows} from './timing.js';
-import {defaultAwardNarration} from './project.js';
-import {SEGMENT_NARRATION} from './editorial.js';
+import {ARCHIVED_NARRATION,defaultAwardNarration} from './project.js';
+import {awardStory,SEGMENT_NARRATION} from './editorial.js';
 export const NARRATION_KEY='ai-awards-narration-v1';
 export const DEFAULT_SETTINGS={auto:false,subtitles:false};
 export function settings(value){return {auto:value?.auto===true,subtitles:value?.subtitles===true};}
 export function scriptDefaults(segment){
- if(segment.kind==='award'){const a=segment.award;return {title:a.title,winner:'获奖者，'+a.winner+'。',reason:defaultAwardNarration(a)};}
+ if(segment.kind==='award'){
+  const a=segment.award,story=awardStory(a);
+  const lead={engineering:'同一道优化题，边改边测，六百多轮。',documents:'一叠中文材料，变成还能编辑的表格。'};
+  return {
+   title:lead[story]||a.title,
+   winner:lead[story]?a.winner+'。':'获奖者，'+a.winner+'。',
+   reason:defaultAwardNarration(a)
+  };
+ }
  return {text:SEGMENT_NARRATION[segment.id]||''};
 }
 export function validateNarration(value,segments){
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('旁白配置无效');
  const out={};
  for(const [id,entry] of Object.entries(value)){
-  const s=segments.find(x=>x.id===id);if(!s||!entry||typeof entry!=='object')throw Error('旁白片段无效');
-  const fields=s.kind==='award'?['title','winner','reason']:['text'];out[id]={};
+  const s=segments.find(x=>x.id===id);if((!s&&!Object.hasOwn(ARCHIVED_NARRATION,id))||!entry||typeof entry!=='object')throw Error('旁白片段无效');
+  const fields=s?.kind==='award'?['title','winner','reason']:['text'];out[id]={};
   for(const k of fields)if(Object.hasOwn(entry,k)){if(typeof entry[k]!=='string'||entry[k].length>1200)throw Error('旁白文字不能超过1200字');out[id][k]=entry[k];}
  }
  return out;

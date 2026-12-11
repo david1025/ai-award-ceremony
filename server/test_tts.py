@@ -1,9 +1,30 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
-from tts_server import TTS, ENDPOINTS, validated
+from types import SimpleNamespace
+from tts_server import TTS, ENDPOINTS, audio_url, validated, vendor_tls_context
 
 class TTSTest(unittest.TestCase):
+    def test_mac_uses_system_cas_when_python_has_no_default_bundle(self):
+        with patch("tts_server.sys.platform", "darwin"), \
+             patch("tts_server.ssl.get_default_verify_paths", return_value=SimpleNamespace(cafile=None, capath=None)), \
+             patch("tts_server.Path.is_file", return_value=True), \
+             patch("tts_server.ssl.create_default_context") as context:
+            self.assertIs(vendor_tls_context(), context.return_value)
+            context.assert_called_once_with(cafile="/etc/ssl/cert.pem")
+
+    def test_documented_audio_bucket_uses_https_with_signed_query_intact(self):
+        url = "http://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/test.mp3?a=%2F%2b&signature=test"
+        addr = (None, None, None, None, ("8.8.8.8", 443))
+        with patch("tts_server.socket.getaddrinfo", return_value=[addr]):
+            self.assertEqual(audio_url(url), "https" + url[4:])
+            with self.assertRaises(ValueError):
+                audio_url("http://example.org/test.mp3")
+        with patch("tts_server.socket.getaddrinfo", return_value=[(None, None, None, None, ("127.0.0.1", 443))]):
+            with self.assertRaises(ValueError):
+                audio_url(url)
+
     def test_cache_and_provider_separation(self):
         calls = []
         def fake(url, key, body):

@@ -23,6 +23,6 @@ export async function fetchPreset(base,file,fetcher=fetch){
 }
 
 // Reuse licensed bundled recordings; no new external media or TTS costs.
-export const SCENE_PRESETS=Object.freeze([['music:opening','space-ambient.ogg'],['music:intro','five-armies.ogg'],['music:recap','space-ambient.ogg'],['music:award','space-ambient.ogg'],['music:finale','five-armies.ogg'],['music:closing','space-ambient.ogg'],['winner','ceremony-reveal.wav']]);
+export const SCENE_PRESETS=Object.freeze([['music:opening','space-ambient.ogg'],['music:intro','five-armies.ogg'],['music:award','space-ambient.ogg'],['music:finale','five-armies.ogg'],['music:closing','space-ambient.ogg'],['winner','ceremony-reveal.wav']]);
 
 export const EFFECT_PRESETS=Object.freeze(["hatch-metal.wav","trophy-rise.wav","suspense-drums.wav","ceremony-applause.wav"]);

@@ -1,10 +1,30 @@
 import {voiceMetadata} from './voice-provenance.js';
 import {validateMix,DEFAULT_MIX} from './audio-plan.js';
+function scheduleMusicCues(gain,points,at,when,end){
+ const next=points.findIndex(([t])=>t>at);
+ const previous=next<0?points.at(-1):points[next-1];
+ const upcoming=points[next];
+ let value=previous?.[1]??1;
+ if(previous&&upcoming){
+  value+=(upcoming[1]-value)*(at-previous[0])/(upcoming[0]-previous[0]);
+ }
+ gain.setValueAtTime(value,when);
+ if(next<0)return;
+ for(const [t,level] of points.slice(next)){
+  gain.linearRampToValueAtTime(level,when+t-at);
+  if(t>=end)break;
+ }
+}
 // Identical event gain envelope for realtime playback and offline rendering.
 function connectEvent(ctx,src,target,e,at,when,end){
  const node=ctx.createGain(),g=node.gain,a=e.envelopeStart??e.start,b=e.envelopeEnd??e.end,span=b-a,fi=Math.min(e.fadeIn||0,span/2),fo=Math.min(e.fadeOut||0,span/2);
  const value=t=>(e.gain??1)*Math.min(1,fi?Math.max(0,(t-a)/fi):1,fo?Math.max(0,(b-t)/fo):1);
- g.setValueAtTime(value(at),when);for(const t of [a+fi,b-fo,b].sort((a,b)=>a-b))if(t>at&&t<end)g.linearRampToValueAtTime(value(t),when+t-at);g.linearRampToValueAtTime(value(end),when+end-at);src.connect(node).connect(target);
+ g.setValueAtTime(value(at),when);for(const t of [a+fi,b-fo,b].sort((a,b)=>a-b))if(t>at&&t<end)g.linearRampToValueAtTime(value(t),when+t-at);g.linearRampToValueAtTime(value(end),when+end-at);src.connect(node);
+ if(e.gainPoints?.length){
+  const editorial=ctx.createGain();
+  scheduleMusicCues(editorial.gain,e.gainPoints,at,when,end);
+  node.connect(editorial).connect(target);
+ }else node.connect(target);
  return node;
 }
 const DB='ai-awards-audio-v1',STORE='assets',MIX='ai-awards-audio-mix-v1';

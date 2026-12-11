@@ -1,9 +1,11 @@
 // Deterministic opening and award packaging, drawn into the recorded canvas.
 import {openingState,closingState,OPENING_DURATION,CLOSING_DURATION} from './opening-sequence.js';
+import {engineeringBeats,ENGINEERING_PLAQUE_CUT,FINALE_REPORT_START,WINNER_CUE} from '../project/timing.js';
 export const SAMPLE={title:'年度最佳综合性能奖',winner:'Claude',reason:'综合能力、复杂任务与稳定表现'};
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 export const AWARD_TIMING=Object.freeze({reveal:7,revealEnd:8.9,reason:13,end:30});
+export const CINEMA_LOGO_START=8.75;
 export function awardPhase(t){return t<7?'title':t<13?'winner':'reason';}
 const fadeEase=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 // One continuous visual envelope per content card, including every citation page.
@@ -17,17 +19,17 @@ function cardAlpha(t,start,end,delay=0,fadeIn=.8,fadeOut=.9){
  if(t>=end-fo)return fadeEase((end-t)/fo);
  return 1;
 }
-export function awardPresentation(t,count=1,citationEnd=30){
+export function awardPresentation(t,count=1,citationEnd=30,story=null){
  const phase=awardPhase(t),endOfCitation=Math.max(13.25,Math.min(30,citationEnd));
  const index=phase==='reason'?reasonPageIndex(t,count,endOfCitation):0;
- const span=phase==='reason'?(endOfCitation-13)/count:phase==='title'?7:6;
+ const span=phase==='reason'?(endOfCitation-13)/count:phase==='title'?7:story==='engineering'?ENGINEERING_PLAQUE_CUT-7:6;
  const start=phase==='title'?0:phase==='winner'?7:13;
  const end=phase==='reason'?endOfCitation:start+span;
  // The citation remains one continuous card while its body paginates. The
  // final fade is driven by the actual end of the spoken reason, not a fixed
  // 30-second deadline.
- const gap=phase==='title'?0:phase==='winner'?Math.min(1.1,span*.22):0;
- const fadeIn=phase==='winner'?.22:phase==='reason'?.45:.65;
+ const gap=phase==='winner'?WINNER_CUE-7:0;
+ const fadeIn=phase==='winner'?(story==='tribute'?.48:.22):phase==='reason'?.45:.65;
  const fadeOut=phase==='winner'?.24:phase==='title'?.9:.72;
  const alpha=cardAlpha(t,start,end,gap,fadeIn,fadeOut);
  return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
@@ -93,7 +95,7 @@ export function winnerLayout(c,value,hasLogo,look='cinema'){
  const cinema=look==='cinema',x=cinema?260:708,maxWidth=cinema?300:360;
  const size=fitTextSize(c,value,maxWidth,cinema?78:72,18,'700');
  const width=Math.min(maxWidth,c.measureText(value||'').width);
- const baseline=cinema?(hasLogo?350:285):(hasLogo?346:290);
+ const baseline=cinema?233:(hasLogo?346:290);
  return {x,baseline,size,width,maxWidth,left:x-width/2,right:x+width/2,safeLeft:x-maxWidth/2,safeRight:x+maxWidth/2,laurelY:baseline-size*.34,hasLogo:Boolean(hasLogo)};
 }
 function drawWinnerName(c,value,hasLogo,look){
@@ -141,7 +143,7 @@ function reasonBlock(c,value,x,y,width,maxRows=4,maxSize=22){
  while(lines.length>maxRows&&size>16){size--;lines=wrapReason(c,value,width,size);}
  lines.forEach((line,i)=>text(c,line,x,y+i*(size+7),width,size,'#f1e4d0','500'));
 }
-// Engraved two-line nameplate at original texture resolution.
+// Two lines of engraved type on the pedestal.
 export function plaqueContent(mode,award,t){
  if(mode==='opening'&&t<6)return {title:'',subtitle:''};
  if(mode!=='award'||!award)return {title:'AI MODEL AWARDS',subtitle:'2026'};
@@ -153,8 +155,8 @@ export function drawPlaque(c,content){
  grad.addColorStop(0,'#151619');grad.addColorStop(.5,'#08090c');grad.addColorStop(1,'#151619');
  c.fillStyle=grad;c.fillRect(0,0,1024,256);
  // Borderless engraved typography with breathing room on the black base.
- text(c,content.title,512,109,930,96,'#fff0cb','600');
- text(c,content.subtitle,512,205,930,76,'#e7c38b','500');
+ text(c,content.title,512,105,914,96,'#fff2d5','700');
+ text(c,content.subtitle,512,209,880,92,'#f1d39c','600');
 }
 export function drawLED(c,t,mode,theme,award,logo){
  const W=1600,H=640,accent=theme==='red'?'#bd7380':theme==='blue'?'#527ec7':'#c9a063';
@@ -207,24 +209,52 @@ const REVEAL_KEYS=[
  {t:22,p:[-.5,2.5,7.7],q:[-.20,1.48,0]},
  {t:30,p:[0,2.8,9.6],q:[0,1.48,0]}
 ];
+const RESEARCH_SHOTS=['找到财报','核对数字与引文','交付报告'];
+export function finaleResearch(t,citationEnd,cuts){
+ const span=citationEnd-FINALE_REPORT_START;
+ const first=Math.max(FINALE_REPORT_START+.8,Math.min(citationEnd-1.6,cuts?.[0]??FINALE_REPORT_START+span*.34));
+ const second=Math.max(first+.8,Math.min(citationEnd-.8,cuts?.[1]??FINALE_REPORT_START+span*.65));
+ const marks=[FINALE_REPORT_START,first,second,citationEnd];
+ const index=t<marks[1]?0:t<marks[2]?1:2;
+ return {index,name:RESEARCH_SHOTS[index],progress:clamp((t-marks[index])/(marks[index+1]-marks[index]))};
+}
 // The plaque is centered on the model's local +Z face.
-export function cinemaAwardShot(t,citationEnd=24.5){
+export function cinemaAwardShot(t,citationEnd=24.5,{previousSameBrand=false,nextSameBrand=false,story=null,finaleCuts}={}){
  if(!Number.isFinite(citationEnd))citationEnd=24.5;
  t=30*clamp(t/30);
  const shot=awardShot(t),hold=REVEAL_KEYS[3],centre=REVEAL_KEYS.at(-1);
+ if(story==='finale'&&t>=FINALE_REPORT_START){
+  // Finish moving about one beat before the handoff to the closing list.
+  const start=citationEnd-.48,u=ease((t-start)/(29-start));
+  const hero=[-.22,2,6.35],point=[0,1.5,0];
+  const position=hold.p.map((value,i)=>value+(hero[i]-value)*u);
+  const target=hold.q.map((value,i)=>value+(point[i]-value)*u);
+  return {name:t<citationEnd?finaleResearch(t,citationEnd,finaleCuts).name:'压轴奖杯',position,target,rotation:Math.atan2(position[0],position[2])};
+ }
+ if(story==='engineering'&&t>=ENGINEERING_PLAQUE_CUT&&t<13){
+  const position=[.16,.50,2.03-.20*ease((t-ENGINEERING_PLAQUE_CUT)/(13-ENGINEERING_PLAQUE_CUT))];
+  return {name:'铭牌特写',position,target:[0,.26,0],rotation:Math.atan2(position[0],position[2])};
+ }
  const returnStart=Math.min(30,Math.max(13.15,citationEnd+.18));
  const returnEnd=Math.min(30,returnStart+3.6);
  let position,target;
- // Keep the trophy centred for the entire title envelope, including its
- // fade-out. Only the silent reveal gap (7..8.1) may move it right.
+ // A new winner starts centred. Consecutive awards for the same winner
+ // share the right-hand composition across the boundary.
  if(t<=7){
-  position=centre.p.slice();target=centre.q.slice();
+  const start=previousSameBrand?hold:centre;
+  position=start.p.slice();target=start.q.slice();
+  if(story==='tribute'){
+   const approach=ease((t-1.2)/5.8);
+   position=[-.65*approach,2.8-.45*approach,9.6-.55*approach];
+  }
  }else if(t<=13){
-  const from=t<=8.1?REVEAL_KEYS[1]:REVEAL_KEYS[2],to=t<=8.1?REVEAL_KEYS[2]:hold;
+  const entrance=story==='tribute'?{...REVEAL_KEYS[1],p:[-.65,2.35,9.05]}:REVEAL_KEYS[1];
+  const from=previousSameBrand?hold:t<=WINNER_CUE?entrance:REVEAL_KEYS[2];
+  const to=previousSameBrand?hold:t<=WINNER_CUE?REVEAL_KEYS[2]:hold;
   const u=ease((t-from.t)/(to.t-from.t));
   position=from.p.map((v,i)=>v+(to.p[i]-v)*u);
   target=from.q.map((v,i)=>v+(to.q[i]-v)*u);
- }else if(t<=returnStart){
+ }else if(t<=returnStart||nextSameBrand){
   position=hold.p;target=hold.q;
  }else if(returnEnd>returnStart){
   const u=ease((t-returnStart)/(returnEnd-returnStart));
@@ -274,17 +304,32 @@ function laurel(c,x,y,side,scale=1){
  }
  c.restore();
 }
-function cinematicCard(c,t,award,logo,citationEnd=30){
+function cinematicCard(c,t,award,logo,citationEnd,{previousSameBrand,story,beats,finaleCuts}){
  const phase=awardPhase(t);
  const clamp01=x=>Math.max(0,Math.min(1,x));
  const easeOut=x=>{x=clamp01(x);return 1-Math.pow(1-x,3);};
  if(phase==='title'){
+  if(story==='engineering'){engineeringCard(c,t,award.title,beats);return;}
+  if(story==='documents'){documentCard(c,t,award.title);return;}
+  if(story==='tribute'){
+   const gr=c.createLinearGradient(0,0,0,540);
+   gr.addColorStop(0,'rgba(5,10,20,.78)');gr.addColorStop(.6,'rgba(5,10,20,.32)');gr.addColorStop(1,'rgba(5,10,20,0)');
+   c.fillStyle=gr;c.fillRect(0,0,960,540);
+   text(c,award.title,480,127,810,54,'#e6ecfa','600');
+   return;
+  }
+  if(previousSameBrand){
+   const shade=c.createLinearGradient(0,0,560,0);shade.addColorStop(0,'#100b08');shade.addColorStop(1,'#100b0800');
+   c.fillStyle=shade;c.fillRect(0,0,560,540);
+   text(c,award.winner,244,164,390,25,'#d9b57f','500');
+   text(c,award.title,244,283,420,40,'#fff0d7','700',26);
+   return;
+  }
   const gr=c.createLinearGradient(0,0,960,0);gr.addColorStop(0,'rgba(10,7,5,.84)');gr.addColorStop(.58,'rgba(10,7,5,.60)');gr.addColorStop(1,'rgba(10,7,5,.06)');c.fillStyle=gr;c.fillRect(0,0,960,540);
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,144,780,21,'#e8c58a','500');
   laurel(c,84,271,1,.90);laurel(c,876,271,-1,.90);
   text(c,award.title,480,289,640,64,'#fff1da','700',30);
   c.fillStyle='#cba36b';c.fillRect(410,326,140,2);
-  text(c,'年度荣誉',480,367,720,26,'#e5c495','500');
  }else if(phase==='winner'){
   const gr=c.createLinearGradient(0,0,620,0);gr.addColorStop(0,'rgba(10,7,5,.84)');gr.addColorStop(.62,'rgba(10,7,5,.56)');gr.addColorStop(1,'rgba(10,7,5,0)');c.fillStyle=gr;c.fillRect(0,0,620,540);
   const x=260;
@@ -292,22 +337,23 @@ function cinematicCard(c,t,award,logo,citationEnd=30){
   c.fillStyle='#d0a568';c.fillRect(77,126,366,1);
   // The winner's name gets the impact beat. The logo and laurels follow it,
   // so the brightest asset can never steal the first-read moment.
-  const hasLogo=Boolean(logoBounds(logo,180,160,160,104));
-  const reveal=clamp01((t-8.1)/.20);
-  const logoAlpha=easeOut((t-8.34)/.28);
-  const bump=1+.035*Math.sin(Math.PI*clamp01((t-8.1)/.34))*(1-clamp01((t-8.1)/.34));
+  const hasLogo=Boolean(logoBounds(logo,204,276,112,68));
+  const reveal=clamp01((t-WINNER_CUE)/(story==='tribute'?.5:.20));
+  const logoAlpha=easeOut((t-CINEMA_LOGO_START)/.35);
+  const bump=story==='tribute'?1:1+.035*Math.sin(Math.PI*clamp01((t-WINNER_CUE)/.34))*(1-clamp01((t-WINNER_CUE)/.34));
   const layout=winnerLayout(c,award.winner,hasLogo,'cinema');
   c.save();c.translate(layout.x,layout.baseline);c.scale(bump,bump);c.translate(-layout.x,-layout.baseline);
   c.globalAlpha=reveal;drawWinnerName(c,award.winner,hasLogo,'cinema');c.restore();
   if(logoAlpha>0&&hasLogo){
    c.save();c.globalAlpha=logoAlpha;
-   logoFit(c,logo,180,160,160,104,10);
+   logoFit(c,logo,204,276,112,68,6);
    laurel(c,55,layout.laurelY,1,.42);laurel(c,465,layout.laurelY,-1,.42);
-   c.fillStyle='#d0a568';c.fillRect(195,hasLogo?393:346,130,2);
+   c.fillStyle='#d0a568';c.fillRect(220,378,80,1);
    c.restore();
   }
   return layout;
  }else{
+  if(story==='finale'){researchCard(c,t,citationEnd,finaleCuts);return;}
   const layout=CINEMA_REASON_LAYOUT;
   const pages=reasonPages(c,award.reason,layout.maxWidth,layout.fontSize,layout.maxRows),index=reasonPageIndex(t,pages.length,citationEnd);
   const pageSpan=(citationEnd-13)/pages.length,pageStart=13+pageSpan*index,pageEnd=pageStart+pageSpan;
@@ -334,37 +380,150 @@ function cinematicCard(c,t,award,logo,citationEnd=30){
  }
 }
 
+function researchCard(c,t,citationEnd,cuts){
+ const {index,name,progress}=finaleResearch(t,citationEnd,cuts);
+ const gr=c.createLinearGradient(0,0,960,540);
+ gr.addColorStop(0,'#110e0b');gr.addColorStop(1,'#281d12');
+ c.fillStyle=gr;c.fillRect(0,0,960,540);
+ text(c,'ANTHROPIC  /  公开测试',259,155,365,19,'#d9b57f','500');
+ text(c,name,259,261,405,49,'#fff0d7','700');
+ const copy=['在网页里找到原始季度财报','把报告逐项对照原始资料','把结果和出处一起交到读者手里'];
+ text(c,copy[index],259,319,417,24,'#e0c79f','500');
+ text(c,'测试流程示意',259,492,360,16,'#af9576','500');
 
-// 1080p static title plates; alpha and fine motion are applied separately.
+ const paper='#e8d8bb',ink='#715634',gold='#dfb169';
+ const sheet=(x,y,w,h,title,lines)=>{
+  c.fillStyle='#090704';c.fillRect(x+7,y+9,w,h);
+  c.fillStyle=paper;c.fillRect(x,y,w,h);
+  text(c,title,x+w/2,y+32,w-28,17,'#3d2b17','700');
+  c.fillStyle=ink;
+  for(let i=0;i<lines;i++)c.fillRect(x+22,y+56+i*17,(w-44)*[1,.81,.92,.64][i%4],2);
+ };
+ const enter=ease(progress/.55);
+ if(index===0){
+  for(let row=0;row<5;row++){
+   const y=133+56*row;
+   c.fillStyle=row===2?'#715433':'#34291c';c.fillRect(518,y,183,40);
+   c.fillStyle=row===2?gold:'#806d50';c.fillRect(534,y+16,78+(row%3)*22,2);
+  }
+  sheet(687+35*(1-enter),111,166,306,'季度财报',11);
+ }else if(index===1){
+  sheet(522,128,153,281,'原始财报',10);
+  sheet(713,147,153,245,'报告草稿',8);
+  c.strokeStyle=gold;c.lineWidth=2;
+  for(let row=0;row<2;row++){
+   const y=224+row*59,fill=ease(progress*2.8-row*.62);
+   c.fillStyle='#aa793c';c.fillRect(542,y-7,110,12);c.fillRect(733,y+12,110,12);
+   c.beginPath();c.moveTo(652,y);c.lineTo(652+81*fill,y+19*fill);c.stroke();
+  }
+ }else{
+  const y=100+22*(1-enter);
+  sheet(598,y,216,329,'季度表现报告',10);
+  c.fillStyle=ink;c.fillRect(623,y+250,166,1);
+  text(c,'原始资料与引文',706,y+281,172,18,'#52391f','600');
+  c.strokeStyle=gold;c.lineWidth=1;c.strokeRect(580,y-16,252,362);
+ }
+}
+
+function engineeringCard(c,t,title,beats=engineeringBeats(22,1,0)){
+ const count=ease((t-beats.count)/.48);
+ c.fillStyle='#100e0b';c.fillRect(0,0,960,540);
+ text(c,title,480,111,820,38,'#fff0d7','600');
+ text(c,'同一道数据库优化题',480,160,760,24,'#d9b57f','500');
+
+ const steps=['修改','测试','找瓶颈'],reached=[beats.modify,beats.test,beats.count];
+ for(const [i,step] of steps.entries()){
+  const x=216+i*264;
+  const lit=t>=reached[i];
+  c.fillStyle=lit?'#49341d':'#1d1812';c.fillRect(x-83,216,166,74);
+  text(c,step,x,263,160,27,lit?'#fff0d7':'#b29b7b','600');
+  if(i<steps.length-1)text(c,'→',x+132,263,40,25,'#a68758','500');
+ }
+
+ c.save();c.globalAlpha=count;
+ text(c,'600+',480,414,750,102,'#f9ddb0','700');
+ text(c,'轮修改与测试',480,457,650,23,'#d9b57f','500');
+ c.restore();
+ text(c,'智谱公开实验 · 流程示意',480,510,650,15,'#b29b7b','500');
+}
+
+function documentCard(c,t,title){
+ const organize=ease((t-1.9)/2.8);
+ const paper='#e5d6b9',ink='#735936';
+ c.fillStyle='#14110d';c.fillRect(0,0,960,540);
+ text(c,title,480,110,760,39,'#fff0d7','600');
+
+ // Notes straighten into a stack as the table takes shape.
+ for(let i=0;i<3;i++){
+  c.save();
+  c.translate(241+(i-1)*31*(1-organize),288+(i-1)*21);
+  c.rotate((i-1)*.18*(1-organize));
+  c.fillStyle='#665338';c.fillRect(-62,-59,129,122);
+  c.fillStyle=paper;c.fillRect(-62,-59,126,119);
+  c.fillStyle=ink;
+  for(let row=0;row<4;row++)c.fillRect(-44,-32+row*16,78-(row%2)*16,2);
+  c.restore();
+ }
+ c.fillStyle='#453823';c.fillRect(390,284,154,2);
+ c.fillStyle='#dbb77d';c.fillRect(390,284,154*organize,2);
+
+ c.fillStyle='#262117';c.fillRect(574,205,219,157);
+ c.save();c.globalAlpha=.25+.75*organize;
+ c.fillStyle=paper;c.fillRect(582,212,203,143);
+ c.fillStyle='#a1814f';c.fillRect(582,212,203,26);
+ c.fillStyle=ink;
+ for(let col=1;col<3;col++)c.fillRect(582+col*68,212,1,143);
+ for(let row=1;row<=4;row++){
+  c.fillRect(582,212+row*26,203,1);
+  const fill=ease(organize*5-row);
+  for(let col=0;col<3;col++)c.fillRect(592+col*68,224+row*26,(42-col*5)*fill,2);
+ }
+ c.restore();
+ text(c,'中文材料',241,421,250,24,'#d9b57f','500');
+ text(c,'可编辑的表格',685,421,295,24,'#fff0d7','600');
+ text(c,'办公整理示意',480,501,500,15,'#b29b7b','500');
+}
+
+function geometryCard(c,t,chapter){
+ const result=chapter.id==='reason',u=ease((t-chapter.start)/1.8);
+ const nodes=[[599,197],[675,197],[751,197],[637,263],[713,263],[789,263],[599,329],[675,329],[751,329],[827,329],[637,395],[713,395],[789,395]];
+ c.fillStyle='#11100e';c.fillRect(0,0,960,540);
+ text(c,chapter.eyebrow,285,179,465,22,'#d9b57f','500');
+ text(c,chapter.title,285,276,465,53,'#fff0d7','700');
+ text(c,chapter.sub,285,329,455,22,'#d9b57f','500');
+
+ c.save();c.globalAlpha=.28;
+ for(let x=561;x<=865;x+=38)c.fillRect(x,159,1,274);
+ for(let y=159;y<=433;y+=34)c.fillRect(561,y,304,1);
+ c.restore();
+ const edges=result?[[1,3],[1,4],[3,4],[3,7],[4,7],[4,8],[7,8]]:[[1,4]];
+ c.strokeStyle='#dcb370';c.lineWidth=result?1.9:2.5;
+ for(const [a,b] of edges){
+  const [x,y]=nodes[a],[x2,y2]=nodes[b];
+  c.beginPath();c.moveTo(x,y);c.lineTo(x+(x2-x)*u,y+(y2-y)*u);c.stroke();
+ }
+ for(const [i,[x,y]] of nodes.entries()){
+  c.fillStyle=edges.some(edge=>edge.includes(i))?'#f2d39e':'#887759';
+  c.beginPath();c.arc(x,y,edges.some(edge=>edge.includes(i))?4.2:2.4,0,Math.PI*2);c.fill();
+ }
+ if(!result)text(c,'1',722,223,40,23,'#fff0d7','600');
+ text(c,'单位距离概念示意',713,468,300,15,'#b29b7b','500');
+}
+
 function openingCard(c,t){
  const {chapter:k}=openingState(t),W=960,H=540;
  const shade=(a,b,stop=.58)=>{const gr=c.createLinearGradient(0,0,W,0);gr.addColorStop(0,a);gr.addColorStop(stop,a);gr.addColorStop(1,b);c.fillStyle=gr;c.fillRect(0,0,W,H);};
  const line=(x,y,w)=>{c.fillStyle='#c79b5b';c.fillRect(x,y,w,1.4);};
- if(k.id==='reveal'){return;}
- if(k.id==='signal'||['reason','vision','agents'].includes(k.id)){
-  c.fillStyle=k.id==='signal'?'rgba(9,6,4,.66)':'rgba(9,6,4,.49)';c.fillRect(0,0,W,H);
-  // Oversize year / chapter numbers provide editorial depth.
-  c.save();c.globalAlpha=.085;text(c,k.id==='signal'?'2026':k.eyebrow.slice(0,2),480,422,940,340,'#d8a762','700');c.restore();
-  text(c,k.eyebrow,480,142,820,22,'#e8c58a','500');
-  line(422,165,116);
-  text(c,k.title,480,285,850,82,'#fff0d7','700');
-  text(c,k.sub,480,352,850,k.id==='signal'?39:25,'#d9b57f','500');
-  // Fine Art Deco corner rules, not a heavy slide border.
-  c.strokeStyle='rgba(215,178,111,.48)';c.lineWidth=1.2;
-  for(const [x,y,sx,sy] of [[55,55,1,1],[905,55,-1,1],[55,485,1,-1],[905,485,-1,-1]]){c.beginPath();c.moveTo(x,y+sy*38);c.lineTo(x,y);c.lineTo(x+sx*68,y);c.stroke();}
- }else if(k.id==='craft'){
-  const gr=c.createLinearGradient(0,325,0,540);gr.addColorStop(0,'rgba(8,5,3,0)');gr.addColorStop(1,'rgba(8,5,3,.92)');c.fillStyle=gr;c.fillRect(0,325,W,215);
-  text(c,k.eyebrow,480,405,840,19,'#e7c38b','500');text(c,k.title,480,460,860,40,'#fff0d7','600');
- }else if(k.id==='hero'){
-  // Transparent plate: the award alone carries this beat.
- }else if(k.id==='honors'){
-  const gr=c.createLinearGradient(0,0,510,0);
+ if(!k.title)return;
+ if(k.id==='signal'||k.id==='reason'){geometryCard(c,t,k);return;}
+ if(k.id==='honors'){
+  const x=278;
+  const gr=c.createLinearGradient(0,0,575,0);
   gr.addColorStop(0,'rgba(9,6,4,.72)');gr.addColorStop(.62,'rgba(9,6,4,.28)');gr.addColorStop(1,'rgba(9,6,4,0)');
-  c.fillStyle=gr;c.fillRect(0,0,510,H);
-  text(c,k.eyebrow,225,199,350,18,'#e8c58a','500');
-  line(173,221,104);
-  text(c,k.title,225,288,375,48,'#fff0d7','600');
-  text(c,k.sub,225,332,375,19,'#dcb87f','500');
+  c.fillStyle=gr;c.fillRect(0,0,575,H);
+  text(c,k.eyebrow,x,199,350,18,'#e8c58a','500');
+  line(x-52,221,104);
+  text(c,k.title,x,288,375,48,'#fff0d7','600');
  }else{
   shade('rgba(10,7,5,.82)','rgba(10,7,5,0)',.43);
   const x=269;
@@ -432,7 +591,7 @@ function closingCard(c,t,awards,look){
  }
 }
 
-export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationEnd=30){
+export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationEnd=30,options={}){
  const W=960,H=540;c.clearRect(0,0,W,H);
  if(mode==='opening'&&look==='cinema'){openingCard(c,t);return;}
  if(mode==='closing'){closingCard(c,t,awards,look);return;}
@@ -443,7 +602,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationE
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
- if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo,citationEnd);}
+ if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo,citationEnd,options);}
  else if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;
   c.save();c.globalAlpha=1;
@@ -480,8 +639,8 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationE
   c.fillStyle='#a98250';c.fillRect(425,110,110,1.5);
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,78,850,19,'#d7b681','500');
   if(mode==='intro'){
-   text(c,'每一座奖，都有理由',480,225,850,68,'#fff0d4','700');
-   text(c,'十五个奖项 · 一份创作者的年度观察',480,312,850,32,'#e0bd84');
+   text(c,'十五个值得记住的时刻',480,250,850,52,'#fff0d4','700');
+   text(c,'依据公开记录的创作者年度观察',480,317,850,27,'#e0bd84');
   }else if(mode==='recap'){
    const topics=[['年初 · 办公','把资料整理成能编辑的文档'],['春天 · 工程','让模型反复测试、改进方案'],['夏天 · 创作','让生成的画面带上声音'],['年末 · 开放模型','给想自己部署的团队更多选择']];
    const topic=topics[Math.min(3,Math.floor(t/5))];

@@ -8,9 +8,11 @@ import os
 from pathlib import Path
 import re
 import socket
+import ssl
+import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 
@@ -49,6 +51,11 @@ def validated(payload):
 
 def audio_url(value):
     parsed = urlparse(value)
+    # The platform's response example uses HTTP for this OSS bucket.
+    # Keep the signed path and query while retrieving it over HTTPS.
+    if parsed.scheme == "http" and parsed.netloc == "dashscope-result-bj.oss-cn-beijing.aliyuncs.com":
+        parsed = parsed._replace(scheme="https")
+        value = parsed.geturl()
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.port not in (None, 443):
         raise ValueError("供应商返回了无效音频地址")
     # Only public HTTPS targets, no local/private destinations or redirects.
@@ -57,21 +64,32 @@ def audio_url(value):
             raise ValueError("供应商返回了非公网音频地址")
     return value
 
+def vendor_tls_context():
+    paths = ssl.get_default_verify_paths()
+    if sys.platform == "darwin" and not (paths.cafile or paths.capath) and Path("/etc/ssl/cert.pem").is_file():
+        return ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+    return ssl.create_default_context()
+
 def vendor_synthesize(endpoint, key, payload):
-    opener = build_opener(NoRedirect())
+    opener = build_opener(NoRedirect(), HTTPSHandler(context=vendor_tls_context()))
     req = Request(endpoint, data=json.dumps(payload, ensure_ascii=False).encode(),
                   headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"}, method="POST")
+    phase = "千问合成接口"
     try:
         with opener.open(req, timeout=90) as response:
             result = json.loads(response.read(1024 * 1024))
         url = audio_url(result["output"]["audio"]["url"])
         # Do not forward the API key to the signed audio URL.
+        phase = "千问音频下载"
         with opener.open(Request(url), timeout=90) as response:
             audio = response.read(MAX_AUDIO + 1)
     except HTTPError as e:
-        raise RuntimeError("千问接口或音频下载返回 HTTP " + str(e.code)) from None
-    except (URLError, TimeoutError, OSError):
-        raise RuntimeError("千问接口或音频下载连接失败，请检查网络") from None
+        raise RuntimeError(phase + "返回 HTTP " + str(e.code)) from None
+    except (URLError, OSError) as e:
+        detail = e.reason if isinstance(e, URLError) else e
+        if isinstance(detail, ssl.SSLCertVerificationError):
+            raise RuntimeError(phase + "的 TLS 证书验证失败") from None
+        raise RuntimeError(phase + "连接失败，请检查网络") from None
     except (KeyError, TypeError, ValueError):
         raise RuntimeError("千问未返回有效音频，请检查模型、音色和接口权限") from None
     if not audio or len(audio) > MAX_AUDIO:

@@ -52,7 +52,7 @@ export function createCinemaVenue(){
  pool.rotation.x=-Math.PI/2;pool.position.y=-.006;root.add(pool);
  // Soft contact shadow beneath the existing trophy base, rather than a second pedestal.
  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const c=canvas.getContext('2d'),gr=c.createRadialGradient(64,64,12,64,64,63);
- gr.addColorStop(0,'rgba(0,0,0,.92)');gr.addColorStop(.45,'rgba(0,0,0,.53)');gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(0,0,128,128);
+ gr.addColorStop(0,'rgba(0,0,0,.96)');gr.addColorStop(.45,'rgba(0,0,0,.64)');gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(0,0,128,128);
  const shadow=new T.Mesh(new T.PlaneGeometry(2.15,2.15),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.003;root.add(shadow);
  const key=new T.SpotLight(0xffe0b2,115,24,.43,.95,1.5);key.position.set(-1,7,3.5);key.target.position.set(0,1.2,0);
@@ -71,7 +71,7 @@ export function createCinemaVenue(){
  function update(t,kind,theme,hatchVisible=false,lighting=null,motionTime=t){
   pool.visible=!hatchVisible;shadow.visible=!hatchVisible;
   const l=lighting||studioLighting(t,kind,theme);
-  key.position.set(...l.keyPosition);key.target.position.set(...l.keyTarget);
+  key.position.set(...l.keyPosition);key.target.position.set(...l.keyTarget);rim.position.set(...l.rimPosition);
   key.intensity=l.key;rim.intensity=l.rim;fill.intensity=l.fill;key.angle=l.angle;
   uniforms.strength.value=l.pool;pool.scale.setScalar(l.poolScale);
   rim.color.set(l.rimColor);if(l.nextRimColor!==undefined)rim.color.lerp(new T.Color(l.nextRimColor),l.weight);

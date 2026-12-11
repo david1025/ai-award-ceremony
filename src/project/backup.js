@@ -1,5 +1,5 @@
 import {voiceMetadata} from './voice-provenance.js';
-import {validateAwards,BRANDS,timeline} from './project.js';
+import {ARCHIVED_NARRATION,validateAwards,timeline} from './project.js';
 import {validateLogos} from './store.js';
 import {validateNarration,settings} from './narration.js';
 import {TRACKS,validateMix} from './audio-plan.js';
@@ -16,8 +16,9 @@ export function validateBackup(value){
  if(value?.format!=='ai-awards-project'||value.version!==1)throw Error('不支持的项目备份格式');
  const awards=validateAwards(value.awards),logos=validateLogos(value.logos),segments=timeline(awards);
  const scripts=validateNarration(value.scripts||{},segments),opts=settings(value.settings),mix=validateMix(value.mix);
- if(!Array.isArray(value.audio)||value.audio.length>segments.length+segments.flatMap(voiceSlots).length+Object.keys(TRACKS).length)throw Error('音频列表无效');
- const allowed=new Set([...Object.keys(TRACKS),...segments.map(s=>'voice:'+s.id),...segments.flatMap(voiceSlots)]),seen=new Set();let total=0;
+ const allowed=new Set([...Object.keys(TRACKS),...segments.map(s=>'voice:'+s.id),...segments.flatMap(voiceSlots),...Object.keys(ARCHIVED_NARRATION).map(id=>'voice:'+id)]);
+ if(!Array.isArray(value.audio)||value.audio.length>allowed.size)throw Error('音频列表无效');
+ const seen=new Set();let total=0;
  const records=value.audio.map(r=>{
   if(!r||!allowed.has(r.id)||seen.has(r.id)||typeof r.name!=='string'||r.name.length>255||typeof r.data!=='string'||r.data.length>70*1024*1024)throw Error('音频记录无效');
   seen.add(r.id);const str=atob(r.data);total+=str.length;if(!str.length||str.length>50*1024*1024||total>BACKUP_LIMIT)throw Error('音频备份体积超限');

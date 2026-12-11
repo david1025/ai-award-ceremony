@@ -16,7 +16,7 @@ export const AWARD_SCRIPTS = [
  // https://z.ai/blog/glm-5.1
  ['年度代码与工程能力奖', 'GLM',
   '同一道数据库优化题，六百多轮测试与修改。',
-  '在智谱公开的实验里，GLM 为了让数据库查得更快，改一轮、测一轮，迭代六百多次。工程里最难得的，往往是继续找瓶颈。'],
+  '要让查询更快，就得找到下一处瓶颈。GLM 一轮一轮找了下去。'],
  // https://www.kimi.com/en/help/agent/agent-overview
  ['年度中文之光奖', 'Kimi',
   '让中文资料走出聊天框，变成能继续编辑的文档和表格。',
@@ -62,16 +62,19 @@ export const AWARD_SCRIPTS = [
  // https://www.anthropic.com/claude-opus-5-5
  ['年度最佳综合性能奖', 'Claude',
   '能写代码，也能查原始资料，把长任务做成经得起复查的交付。',
-  '综合能力，我们看的是一件事能不能有始有终。在官方公开的测试里，Claude Opus 五点五要从网页里找到不容易找的财报，再写成一份报告，里面的数字和引文逐项核对。它也能写代码、改工程。我们把最后一座奖给 Claude，看重的是它能在不同任务之间切换，并把结果交到人手里。']
+  '在 Anthropic 公开的一场测试里，Claude 先得找到一份藏得很深的季度财报。报告中的数字和引文，由评分程序逐项对照原始资料。最后交到人手里的，是一份可以沿着出处复查的报告。我们看重的，是它能把复杂任务做到底。']
 ];
+
+export function awardStory(award){
+ const story={a04:'engineering',a05:'documents',a14:'tribute',a15:'finale'}[award?.id];
+ if(!story)return null;
+ const [title,winner,reason]=AWARD_SCRIPTS[Number(award.id.slice(1))-1];
+ return award.title===title&&award.winner===winner&&award.reason===reason?story:null;
+}
 
 export const SEGMENT_NARRATION = {
  // https://arxiv.org/abs/2605.20695 — human-verified account of the counterexample
- // https://www.sec.gov/Archives/edgar/data/1601830/000160183026000144/a3q26finaldeck_rxrx.htm
- // https://openai.com/index/inside-our-in-house-data-agent/
- opening: '一个提出近八十年的几何猜想，今年，模型找到了反例。AI 辅助发现的一款候选药，公布了二期临床数据。做分析时，也有团队开始用 AI 找表、查数据。二零二六，哪些进步值得记住？欢迎来到大模型年度颁奖盛典。',
- intro: '今晚我们要颁十五座奖。有的奖给写代码和做工程的模型，有的给开发者可以自己部署的模型。也有几座奖，留给那些让人意外、失望，却值得认真谈一谈的名字。每颁一座，我们都说说为什么。',
- recap: '年初，模型开始把资料整理成能编辑的文档。春天，代码智能体反复跑测试、改方案。到了夏天，生成的视频可以自带声音。年末，开发者又多了可以自己部署的模型。',
- rules: '这份年度观察依据公开记录，也有我们的取舍。接下来，每个奖都说说理由。',
+ opening: '在平面上摆一些点，最多有多少对，能刚好相距一个单位？这个猜想已经提出近八十年。今年，模型找到了反例，数学家复核了论证。从这个反例开始，我们回看二零二六年，哪些进步值得记住？欢迎来到大模型年度颁奖盛典。',
+ intro: '今晚，我们从公开记录里挑出十五个值得记住的时刻。',
  closing: '今晚，有新面孔第一次站上舞台，也有老名字值得再念一遍。从一张表、一段代码，到一道多年无人解开的题，这一年的进步都有具体的样子。谢谢每一位把工作往前推了一步的人。我们二零二七年再见。'
 };

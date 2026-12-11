@@ -15,7 +15,9 @@ export function rangePlan(plan,start,seconds){
  if(!Number.isFinite(start)||start<0||!Number.isFinite(seconds)||seconds<=0)throw Error('无效导出范围');
  return {...plan,duration:seconds,events:plan.events.filter(e=>e.end>start&&e.start<start+seconds).map(e=>{
   const a=Math.max(start,e.start),b=Math.min(start+seconds,e.end);
-  return {...e,start:a-start,end:b-start,envelopeStart:e.start-start,envelopeEnd:e.end-start,sourceElapsed:(e.sourceElapsed||0)+a-e.start};
+  const result={...e,start:a-start,end:b-start,envelopeStart:e.start-start,envelopeEnd:e.end-start,sourceElapsed:(e.sourceElapsed||0)+a-e.start};
+  if(e.gainPoints)result.gainPoints=e.gainPoints.map(([time,gain])=>[time-start,gain]);
+  return result;
  })};
 }
 export function chapterJobs(segments,scope,chapterId){

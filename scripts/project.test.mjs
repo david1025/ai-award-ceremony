@@ -1,23 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultAwards,validateAwards,timeline,resolveFrame,TOTAL,BRANDS,resolveAwardBrand} from '../src/project/project.js';
-test('15 awards, 13 brands, 490 seconds and contiguous segments',()=>{
+test('15 awards, 13 brands, 443 seconds and contiguous segments',()=>{
  const awards=defaultAwards(),s=timeline(awards);
  assert.equal(awards.length,15);assert.equal(BRANDS.length,13);assert.equal(new Set(awards.map(a=>a.brand)).size,13);
  assert.equal(s[0].start,0);assert.equal(s.at(-1).end,TOTAL);
  s.forEach((x,i)=>{assert.equal(x.end-x.start,x.duration);if(i)assert.equal(x.start,s[i-1].end);assert.equal(resolveFrame(s,x.start).id,x.id);});
- assert.equal(resolveFrame(s,490).id,'closing');assert.equal(resolveFrame(s,404).id,'a15');
- assert.equal(resolveFrame(s,270).id,'a09');assert.equal(resolveFrame(s,-1).id,'opening');
+ assert.equal(resolveFrame(s,TOTAL).id,'closing');assert.equal(resolveFrame(s,357).id,'a15');
+ assert.equal(resolveFrame(s,223).id,'a09');assert.equal(resolveFrame(s,-1).id,'opening');
 });
 test('template time mapping and editable data validation',()=>{
- const a=defaultAwards(),s=timeline(a);assert.equal(resolveFrame(s,92).local,0);
- assert.equal(resolveFrame(s,424).local,17);
+ const a=defaultAwards(),s=timeline(a);assert.equal(resolveFrame(s,45).local,0);
+ assert.equal(resolveFrame(s,377).local,17);
  a[0].title='测试奖项';assert.equal(validateAwards(a)[0].title,'测试奖项');
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
 
 import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot,fitTextSize,winnerLayout,CINEMA_REASON_LAYOUT,cinemaReasonLayout} from '../src/scene/ceremony-graphics.js';
-import {fitDuration} from '../src/project/timing.js';
+import {engineeringBeats,engineeringSpeechMarks,finaleCitationEnd,finaleSpeechCuts,fitDuration,REASON_VOICE_CUE,WINNER_CUE} from '../src/project/timing.js';
 test('continuous camera position, look target and trophy rotation through award phases',()=>{
  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
  for(const t of [5,7,13,17,22]){
@@ -153,8 +153,8 @@ test('automatic award duration reserves time for the citation fade and trophy re
 
 import {buildAudioPlan,stageOffset,validateMix} from '../src/project/audio-plan.js';
 import {ttsTasks,voiceSlots} from '../src/project/tts.js';
-test('TTS creates 50 independent clips and schedules award phases without overlap',()=>{
- const segments=timeline(defaultAwards()),tasks=ttsTasks(segments,{});assert.equal(tasks.length,50);assert.equal(new Set(tasks.map(t=>t.id)).size,50);
+test('TTS creates 48 independent clips and schedules award phases without overlap',()=>{
+ const segments=timeline(defaultAwards()),tasks=ttsTasks(segments,{});assert.equal(tasks.length,48);assert.equal(new Set(tasks.map(t=>t.id)).size,48);
  const s=segments.find(s=>s.id==='a15'),ids=voiceSlots(s),assets=Object.fromEntries(ids.map(id=>[id,{duration:1}]));assets['voice:a15']={duration:40};
  const plan=buildAudioPlan({mode:'full',segments,awardId:s.id,assets});const clips=plan.events.filter(e=>e.track==='voice');assert.deepEqual(clips.map(e=>e.id),ids);assert.equal(clips[0].start,s.start+1);assert.ok(Math.abs(clips[1].start-s.start-stageOffset(segments,s,8.1))<1e-6);assert.ok(clips[0].end<=clips[1].start&&clips[1].end<=clips[2].start);
  const over=buildAudioPlan({mode:'award',segments,awardId:s.id,assets:{[ids[0]]:{duration:30}}});assert.equal(over.warnings[0].id,ids[0]);assert.equal(over.events[0].end,8.1);
@@ -162,7 +162,7 @@ test('TTS creates 50 independent clips and schedules award phases without overla
 test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  const segments=timeline(defaultAwards()),assets={music:{duration:5},title:{duration:1},winner:{duration:1},reason:{duration:1},'voice:a15':{duration:60}};
  const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
- assert.equal(p.duration,490);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
+ assert.equal(p.duration,TOTAL);assert.equal(p.events.filter(e=>e.id==='winner').length,13);assert.equal(p.warnings.length,1);
  const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
  assert.ok(Math.abs(resolveFrame(segments,cue.start).local-8.32)<.0001);
  assert.equal(p.events.find(e=>e.id==='voice:a15').start,s.start+1);assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
@@ -175,6 +175,27 @@ test('audio cues follow award retiming; narration fits segment boundaries',()=>{
 });
 
 import {scriptFor,makeCues,cueAt,toSrt,validateNarration,captionPresentation} from '../src/project/narration.js';
+import {validateBackup} from '../src/project/backup.js';
+test('prior project backups keep retired narration scripts and audio',()=>{
+ const oldBackup={
+  format:'ai-awards-project',version:1,awards:defaultAwards(),logos:{},
+  scripts:{recap:{text:'旧版年度回顾'},rules:{text:'旧版评选说明'},a04:{winner:'自定义播报'}},
+  audio:[{id:'voice:recap',name:'recap.wav',type:'audio/wav',data:btoa('audio')}]
+ };
+ const restored=validateBackup(oldBackup);
+ assert.deepEqual(restored.scripts,oldBackup.scripts);
+ assert.equal(restored.records[0].id,'voice:recap');
+ const plan=buildAudioPlan({mode:'full',segments:timeline(restored.awards),assets:{'voice:recap':{duration:27}}});
+ assert.equal(plan.events.length,0);
+});
+test('GLM prelude supplies its own lead-in and honours edited award text',()=>{
+ const glm=timeline(defaultAwards()).find(s=>s.id==='a04');
+ assert.match(scriptFor(glm,{}).title,/六百多轮/);
+ assert.equal(scriptFor(glm,{}).winner,'GLM。');
+ const custom={...glm,award:{...glm.award,reason:'自定义理由'}};
+ assert.equal(scriptFor(custom,{}).title,glm.award.title);
+ assert.equal(scriptFor(custom,{}).reason,'自定义理由');
+});
 test('subtitles never overlap: fade out, short blank gap, then fade in',()=>{
  const cues=[{start:0,end:2,text:'上一句'},{start:2,end:4,text:'下一句'}];
  const start=captionPresentation(cues,0),middle=captionPresentation(cues,2.1),next=captionPresentation(cues,2.4),end=captionPresentation(cues,4.1);
@@ -187,14 +208,14 @@ test('subtitles never overlap: fade out, short blank gap, then fade in',()=>{
 });
 test('optional extended timing preserves phase order and avoids truncating narration',()=>{
  const a=defaultAwards(),assets={'voice:a15':{duration:65},'voice:opening':{duration:37}};
- const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,538,'legacy narration leaves time for the citation exit and camera return');
+ const s=timeline(a,{auto:true,assets});assert.equal(s.at(-1).end,491,'legacy narration leaves time for the citation exit and camera return');
  const finale=s.find(x=>x.id==='a15');assert.equal(finale.duration,88);
  const cues=makeCues(finale,scriptFor(finale,{}),t=>stageOffset(s,finale,t));
  assert.ok(!cueAt(cues,finale.start+1).includes('Claude'));
  assert.ok(cueAt(cues,finale.start+stageOffset(s,finale,9)).includes('Claude'));
  assert.equal(buildAudioPlan({mode:'full',segments:s,assets}).warnings.length,0);
  assert.equal(buildAudioPlan({mode:'award',segments:s,awardId:'a15',assets,sampleDuration:66}).warnings.length,0);
- assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,509).id,'closing');
+ assert.match(toSrt(cues),/ --> /);assert.equal(resolveFrame(s,462).id,'closing');
  assert.throws(()=>validateNarration({bad:{text:'x'}},s));
 });
 
@@ -223,10 +244,10 @@ test('opening and ceremony handoff fades through black, then reveals text slowly
  assert.equal(interludeState('intro',0).dark,1);assert.equal(interludeState('intro',1).alpha,0);
  assert.ok(interludeState('intro',2.5).alpha<1);assert.equal(interludeState('intro',4).alpha,1);
 });
-test('opening chapters use sequential cards with one-second blank gaps',()=>{
+test('opening story beats remain separate and give the diagrams time to read',()=>{
  assert.equal(OPENING_CHAPTERS[0].start,0);assert.equal(OPENING_CHAPTERS.at(-1).end,37);
- for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,c.id==='reveal'?0:1);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
- for(const [t,id] of [[9.5,'reason'],[12.5,'vision'],[15.5,'agents'],[18.5,'craft'],[22,'hero'],[25,'honors'],[29,'title']]){const s=openingState(t);assert.equal(s.chapter.id,id);assert.equal(s.alpha,0,'text must be absent during the gap');}
+ for(const c of OPENING_CHAPTERS){const s=openingState((c.start+c.end)/2);assert.equal(s.chapter.id,c.id);assert.equal(s.alpha,c.title?1:0);assert.equal(openingState(c.start).alpha,0);assert.equal(openingState(s.graphicTime).chapter.id,c.id);}
+ for(const [t,id] of [[12.6,'reason'],[18.75,'craft'],[22,'hero'],[25,'honors'],[29,'title']]){const s=openingState(t);assert.equal(s.chapter.id,id);assert.equal(s.alpha,0,'text must be absent during the gap');}
  for(let i=1;i<3700;i++){const t=i/100,s=openingState(t),a=cinemaOpeningShot(t-.001),b=cinemaOpeningShot(t+.001);assert.ok(s.alpha>=0&&s.alpha<=1.000001);assert.ok(Math.hypot(...a.position.map((x,j)=>x-b.position[j]))<.02);assert.ok(Math.hypot(...a.target.map((x,j)=>x-b.target[j]))<.02);}
  assert.equal(openingState(37).dark,1);assert.equal(openingState(0).dark,1);
 });
@@ -236,8 +257,8 @@ test('recap topics also use a blank gap between sequential cards',()=>{
  assert.equal(interludeState('recap',5.5).alpha,0);
  assert.equal(interludeState('recap',6).alpha,0);
  assert.ok(interludeState('recap',6.2).alpha>0);
- assert.equal(interludeState('intro',12).alpha,1);
- assert.equal(interludeState('intro',25).alpha,0);
+ assert.equal(interludeState('intro',5).alpha,1);
+ assert.equal(interludeState('intro',8).alpha,0);
 });
 test('clean hero reveal and single editorial title with camera-facing engraving',()=>{
  assert.equal(openingState(23.5).chapter.title,'');
@@ -251,7 +272,7 @@ test('closing chapters fade out, leave gaps, and reveal the next card sequential
  assert.equal(closingState(38).dark,1);assert.equal(closingState(30).dark,0);
  assert.equal(interludeState('recap',5).alpha,0);
  assert.equal(interludeState('recap',20).alpha,0);
- assert.equal(interludeState('intro',12).alpha,1);
+ assert.equal(interludeState('intro',5).alpha,1);
 });
 
 // Preset mapping, subpath compatibility and failed downloads.
@@ -290,7 +311,7 @@ test('opening trophy completes its reveal before any title',()=>{for(let t=0;t<6
 test('opening narration waits for trophy and split narration expands award',()=>{const assets={'voice:opening':{duration:40},'voice:a01:title':{duration:12},'voice:a01:winner':{duration:9},'voice:a01:reason':{duration:35}};const s=timeline(defaultAwards(),{auto:true,assets});const p=buildAudioPlan({mode:'full',segments:s,assets});assert.ok(p.events.find(e=>e.id==='voice:opening').start>=6);assert.equal(p.warnings.length,0);assert.ok(s.find(x=>x.id==='a01').duration>22);});
 
 import {SCENE_PRESETS} from '../src/project/ceremony-presets.js';
-test('scene music crossfades, coalesces consecutive awards and falls back',()=>{const segments=timeline(defaultAwards());const assets={music:{duration:60},'music:opening':{duration:80},'music:award':{duration:70},'music:finale':{duration:90}};const plan=buildAudioPlan({mode:'full',segments,assets});const music=plan.events.filter(e=>e.track==='music');assert.equal(music[0].id,'music:opening');assert.equal(music.filter(e=>e.id==='music:award').length,1);assert.ok(music[1].start<music[0].end);assert.equal(music[1].fadeIn,music[0].fadeOut);assert.equal(music.at(-1).end,490);const sample=buildAudioPlan({mode:'award',segments,awardId:'a15',assets});assert.equal(sample.events[0].id,'music:finale');assert.equal(SCENE_PRESETS.length,7);});
+test('scene music crossfades, coalesces consecutive awards and falls back',()=>{const segments=timeline(defaultAwards());const assets={music:{duration:60},'music:opening':{duration:80},'music:award':{duration:70},'music:finale':{duration:90}};const plan=buildAudioPlan({mode:'full',segments,assets});const music=plan.events.filter(e=>e.track==='music');assert.equal(music[0].id,'music:opening');assert.equal(music.filter(e=>e.id==='music:award').length,1);assert.ok(music[1].start<music[0].end);assert.equal(music[1].fadeIn,music[0].fadeOut);assert.equal(music.at(-1).end,TOTAL);const sample=buildAudioPlan({mode:'award',segments,awardId:'a15',assets});assert.equal(sample.events[0].id,'music:finale');assert.equal(SCENE_PRESETS.length,6);});
 
 import {hatchState,liftY,HATCH_TIMING} from '../src/scene/reveal-motion.js';
 test('mechanical aperture opens before lift and base stays below lip until complete',()=>{assert.equal(hatchState(0).aperture,0);assert.equal(hatchState(2.15).aperture,1);assert.equal(hatchState(2.2).lift,0);assert.equal(hatchState(2.2).visible,false);for(let t=2.25;t<4.7;t+=.025){const s=hatchState(t);assert.equal(s.aperture,1);assert.ok(liftY(s.lift,3)<0);assert.equal(openingState(t).alpha,0);}assert.equal(liftY(1,3),0);assert.equal(hatchState(4.7).lift,1);assert.ok(HATCH_TIMING.holdEnd>HATCH_TIMING.liftEnd);});
@@ -307,22 +328,20 @@ test('WAV header and credits distinguish verified assets from matching names',as
 
 import {productionCheck} from '../src/project/production-check.js';
 import {EFFECT_PRESETS} from '../src/project/ceremony-presets.js';
-test('mechanical effects follow opening and suspense precedes reveal',()=>{const segments=timeline(defaultAwards()),assets={'fx:hatch':{duration:1.65},'fx:lift':{duration:2.4},'fx:suspense':{duration:2.35},'fx:applause':{duration:3.4},winner:{duration:2.4}};const p=buildAudioPlan({mode:'full',segments,assets});assert.equal(p.events.find(e=>e.id==='fx:hatch').start,.55);assert.equal(p.events.find(e=>e.id==='fx:lift').start,2.25);const a=segments.find(s=>s.id==='a01'),fx=p.events.filter(e=>e.start>=a.start&&e.end<=a.end);assert.ok(fx.find(e=>e.id==='fx:suspense').end<=fx.find(e=>e.id==='winner').start);assert.ok(fx.find(e=>e.id==='fx:applause').start>fx.find(e=>e.id==='winner').start);assert.equal(EFFECT_PRESETS.length,4);const r=productionCheck({segments,awards:defaultAwards(),scripts:{},assets,logos:{},mix:{}});assert.equal(r.missingVoice.length,50);assert.equal(r.missingEffects.length,0);assert.ok(r.noMusic);});
+test('mechanical effects follow opening and suspense precedes reveal',()=>{const segments=timeline(defaultAwards()),assets={'fx:hatch':{duration:1.65},'fx:lift':{duration:2.4},'fx:suspense':{duration:2.35},'fx:applause':{duration:3.4},winner:{duration:2.4}};const p=buildAudioPlan({mode:'full',segments,assets});assert.equal(p.events.find(e=>e.id==='fx:hatch').start,.55);assert.equal(p.events.find(e=>e.id==='fx:lift').start,2.25);const a=segments.find(s=>s.id==='a01'),fx=p.events.filter(e=>e.start>=a.start&&e.end<=a.end);assert.ok(fx.find(e=>e.id==='fx:suspense').end<=fx.find(e=>e.id==='winner').start);assert.ok(fx.find(e=>e.id==='fx:applause').start>fx.find(e=>e.id==='winner').start);assert.equal(EFFECT_PRESETS.length,4);const r=productionCheck({segments,awards:defaultAwards(),scripts:{},assets,logos:{},mix:{}});assert.equal(r.missingVoice.length,48);assert.equal(r.missingEffects.length,0);assert.ok(r.noMusic);});
 
 import {rangePlan,chapterJobs,safeFilename,remainingSeconds} from '../src/project/export-plan.js';
-test('chapter ranges preserve source position and envelope across cuts',()=>{const p=rangePlan({events:[{id:'music',start:0,end:40,loop:true,sourceStart:20,fadeIn:2,fadeOut:2},{id:'voice',start:9,end:12}]},10,5);assert.deepEqual(p.events[0],{id:'music',start:0,end:5,loop:true,sourceStart:20,fadeIn:2,fadeOut:2,envelopeStart:-10,envelopeEnd:30,sourceElapsed:10});assert.equal(p.events[1].sourceElapsed,1);assert.equal(p.events[1].end,2);const s=timeline(defaultAwards());assert.equal(chapterJobs(s,'batch-awards').length,15);assert.equal(chapterJobs(s,'batch-chapters').length,20);assert.equal(chapterJobs(s,'chapter','opening')[0].length,37);assert.equal(remainingSeconds(10,100,5),45);assert.equal(remainingSeconds(0,100,5),null);assert.equal(safeFilename('a/b:c'),'a-b-c');});
+test('chapter ranges preserve source position and envelope across cuts',()=>{const p=rangePlan({events:[{id:'music',start:0,end:40,loop:true,sourceStart:20,fadeIn:2,fadeOut:2},{id:'voice',start:9,end:12}]},10,5);assert.deepEqual(p.events[0],{id:'music',start:0,end:5,loop:true,sourceStart:20,fadeIn:2,fadeOut:2,envelopeStart:-10,envelopeEnd:30,sourceElapsed:10});assert.equal(p.events[1].sourceElapsed,1);assert.equal(p.events[1].end,2);const s=timeline(defaultAwards());assert.equal(chapterJobs(s,'batch-awards').length,15);assert.equal(chapterJobs(s,'batch-chapters').length,18);assert.equal(chapterJobs(s,'chapter','opening')[0].length,37);assert.equal(remainingSeconds(10,100,5),45);assert.equal(remainingSeconds(0,100,5),null);assert.equal(safeFilename('a/b:c'),'a-b-c');});
 
-import {interludeMotionTime} from '../src/scene/interlude-motion.js';
 import {voiceInventory,changedVoiceTasks,voiceMetadata} from '../src/project/voice-provenance.js';
-test('recap to rules scene clock is continuous even with retiming',()=>{for(const segments of [timeline(defaultAwards()),timeline(defaultAwards(),{auto:true,assets:{'voice:recap':{duration:40}}})]){const boundary=segments.find(s=>s.id==='rules').start;const a=interludeMotionTime(segments,resolveFrame(segments,boundary-.001)),b=interludeMotionTime(segments,resolveFrame(segments,boundary+.001));assert.ok(Math.abs(b-a-.002)<1e-8);}});
 test('voice provenance distinguishes changed, legacy and missing; no automatic legacy replacement',()=>{const tasks=ttsTasks(timeline(defaultAwards()),{}),a=tasks[0],b=tasks[1],c=tasks[2];const assets={[a.id]:{duration:1,provenance:voiceMetadata({text:a.text})},[b.id]:{duration:2,provenance:{text:'old'}},[c.id]:{duration:3}};assert.deepEqual(voiceInventory(tasks.slice(0,4),assets).map(t=>t.state),['ready','stale','unverified','missing']);assert.deepEqual(changedVoiceTasks(tasks.slice(0,4),assets).map(t=>t.id),[b.id,tasks[3].id]);assert.equal(voiceMetadata({text:'a',apiKey:'secret'}).apiKey,undefined);});
 
 import {missingPresetAssignments,productionOverview,exportDiagnostic} from '../src/project/production-prep.js';
-test('production preparation fills missing slots without replacing custom assets',()=>{const a=missingPresetAssignments({});assert.equal(a.length,11);assert.equal(missingPresetAssignments({'music:opening':{duration:3},winner:{duration:2}}).length,9);assert.ok(!missingPresetAssignments({winner:{duration:2}}).some(([id])=>id==='winner'));assert.match(exportDiagnostic(new Error('256MB')),/分章节/);const r=productionCheck({segments:timeline(defaultAwards()),awards:defaultAwards(),scripts:{},assets:{},logos:{},mix:{}});assert.equal(productionOverview(r,{}).length,4);});
+test('production preparation fills missing slots without replacing custom assets',()=>{const a=missingPresetAssignments({});assert.equal(a.length,10);assert.equal(missingPresetAssignments({'music:opening':{duration:3},winner:{duration:2}}).length,8);assert.ok(!missingPresetAssignments({winner:{duration:2}}).some(([id])=>id==='winner'));assert.match(exportDiagnostic(new Error('256MB')),/分章节/);const r=productionCheck({segments:timeline(defaultAwards()),awards:defaultAwards(),scripts:{},assets:{},logos:{},mix:{}});assert.equal(productionOverview(r,{}).length,4);});
 
 import {transitionAt,blendShots,chapterShot,studioLighting,blendLighting,blendAngle} from '../src/scene/chapter-transition.js';
 import {cinemaClosingShot} from '../src/scene/ceremony-graphics.js';
-test('all 18 non-black chapter transitions preserve a continuous camera, yaw and studio lighting',()=>{const shots={awardShot,cinemaAwardShot,cinemaOpeningShot,cinemaClosingShot};for(const segments of [timeline(defaultAwards()),timeline(defaultAwards(),{auto:true,assets:{'voice:recap':{duration:40},'voice:a15':{duration:70}}})]){assert.equal(transitionAt(segments,segments[1].start),null);for(const s of segments.slice(2)){const sample=t=>{const p=transitionAt(segments,t);assert.ok(p);const a=chapterShot(p.from,true,segments,shots),b=chapterShot(p.to,true,segments,shots);return {p,pose:blendShots(a,b,p.weight),light:blendLighting(studioLighting(p.from.local,p.from.kind,p.from.award?.theme),studioLighting(p.to.local,p.to.kind,p.to.award?.theme),p.weight)};};const a=sample(s.start-.001),b=sample(s.start+.001),c=sample(s.start);assert.ok(Math.hypot(...a.pose.position.map((x,i)=>x-b.pose.position[i]))<.05,s.id);assert.ok(Math.hypot(...a.pose.target.map((x,i)=>x-b.pose.target[i]))<.05,s.id);assert.ok(Math.abs(a.pose.rotation-b.pose.rotation)<.01,s.id);assert.ok(Math.abs(a.light.key-b.light.key)<1,s.id);assert.equal(c.p.textLight,0);assert.equal(c.p.weight,.5);assert.ok(a.p.textLight<.001&&b.p.textLight<.001);}}assert.ok(Math.abs(blendAngle(3.13,-3.13,.5)-Math.PI)<.001);});
+test('non-black chapter transitions preserve a continuous camera, yaw and studio lighting',()=>{const shots={awardShot,cinemaAwardShot,cinemaOpeningShot,cinemaClosingShot};for(const segments of [timeline(defaultAwards()),timeline(defaultAwards(),{auto:true,assets:{'voice:intro':{duration:12},'voice:a15':{duration:70}}})]){assert.equal(transitionAt(segments,segments[1].start),null);for(const s of segments.slice(2)){const sample=t=>{const p=transitionAt(segments,t);assert.ok(p);const a=chapterShot(p.from,true,segments,shots),b=chapterShot(p.to,true,segments,shots);return {p,pose:blendShots(a,b,p.weight),light:blendLighting(studioLighting(p.from.local,p.from.kind,p.from.award?.theme),studioLighting(p.to.local,p.to.kind,p.to.award?.theme),p.weight)};};const a=sample(s.start-.001),b=sample(s.start+.001),c=sample(s.start);assert.ok(Math.hypot(...a.pose.position.map((x,i)=>x-b.pose.position[i]))<.05,s.id);assert.ok(Math.hypot(...a.pose.target.map((x,i)=>x-b.pose.target[i]))<.05,s.id);assert.ok(Math.abs(a.pose.rotation-b.pose.rotation)<.01,s.id);assert.ok(Math.abs(a.light.key-b.light.key)<1,s.id);assert.equal(c.p.textLight,0);assert.equal(c.p.weight,.5);assert.ok(a.p.textLight<.001&&b.p.textLight<.001);}}assert.ok(Math.abs(blendAngle(3.13,-3.13,.5)-Math.PI)<.001);});
 
 import {logoBackdrop} from '../src/scene/ceremony-graphics.js';
 test('logo contrast selection ignores transparent pixels and preserves light artwork',()=>{assert.equal(logoBackdrop(new Uint8Array([0,0,0,0,255,255,255,255])),false);assert.equal(logoBackdrop(new Uint8Array([0,0,0,255,0,0,0,0])),true);assert.equal(logoBackdrop(new Uint8Array([255,170,90,255,30,160,255,255])),false);assert.equal(logoBackdrop(new Uint8Array([0,0,0,0])),false);});
@@ -341,6 +360,86 @@ test('cinema trophy stays centred until the entire award title has faded',()=>{
  assert.equal(awardPresentation(7).alpha,0);assert.deepEqual(cinemaAwardShot(7).target,centre.target);
  assert.ok(cinemaAwardShot(7.5).target[0]<-.5);assert.ok(cinemaAwardShot(8.1).target[0]<-1.8);
  assert.ok(cinemaAwardShot(10).target[0]<-1.8);
+});
+test('consecutive wins hold the trophy in the same pose and lighting settles after reveal',()=>{
+ const first=cinemaAwardShot(30,24.5,{nextSameBrand:true}),second=cinemaAwardShot(0,24.5,{previousSameBrand:true});
+ const reveal=cinemaAwardShot(8.1,24.5,{previousSameBrand:true});
+ assert.deepEqual(first.position,second.position);
+ assert.deepEqual(first.target,second.target);
+ assert.deepEqual(reveal.target,second.target);
+ const earlier=studioLighting(8.1,'award','gold'),glint=studioLighting(8.65,'award','gold'),later=studioLighting(12,'award','gold');
+ assert.ok(glint.rim>earlier.rim);
+ assert.notDeepEqual(glint.rimPosition,earlier.rimPosition);
+ assert.deepEqual(later.rimPosition,earlier.rimPosition);
+});
+test('GLM reveals with the winner voice, clears the card for the plaque, and restores the reason framing',()=>{
+ const story='engineering';
+ const brief=engineeringBeats(22,1,2.5),longer=engineeringBeats(22,1,4.5);
+ assert.ok(brief.modify<brief.test&&brief.test<brief.count);
+ assert.ok(brief.count<longer.count&&longer.count<=5.35);
+ assert.ok(awardPresentation(10.5,1,24.5,story).winnerVisible);
+ assert.equal(awardPresentation(11.5,1,24.5,story).alpha,0);
+ assert.equal(cinemaAwardShot(12,24.5,{story}).name,'铭牌特写');
+ assert.ok(cinemaAwardShot(13,24.5,{story}).target[0]<-1.8);
+
+ const segments=timeline(defaultAwards()),glm=segments.find(s=>s.id==='a04'),llama=segments.find(s=>s.id==='a14');
+ const assets={music:{duration:15},winner:{duration:4},'voice:a04:winner':{duration:1}};
+ const plan=buildAudioPlan({mode:'full',segments,assets});
+ const chapter=rangePlan(plan,glm.start,glm.duration);
+ const impact=chapter.events.find(e=>e.id==='winner'),voice=chapter.events.find(e=>e.id==='voice:a04:winner');
+ assert.ok(Math.abs(impact.start-WINNER_CUE*22/30)<1e-6);
+ assert.equal(impact.start,voice.start);
+ assert.ok(chapter.events.find(e=>e.track==='music').gainPoints.some(([t,gain])=>Math.abs(t-impact.start)<1e-6&&gain===.2));
+ const cues=plan.events.find(e=>e.track==='music').gainPoints;
+ assert.ok(cues.every(([t],i)=>!i||t>cues[i-1][0]));
+ assert.deepEqual(cues.find(([t])=>t===llama.start),[llama.start,.42]);
+});
+test('GLM timing detects the two spoken pauses and falls back for an uninterrupted voice clip',()=>{
+ const sampleRate=1000,duration=4,samples=new Float32Array(duration*sampleRate);
+ samples.fill(.3,50,1260);
+ samples.fill(.3,1530,2480);
+ samples.fill(.3,2800,3600);
+ const buffer={sampleRate,duration,getChannelData:()=>samples};
+ const marks=engineeringSpeechMarks(buffer);
+ assert.equal(marks.count,.7);
+ assert.ok(marks.modify<marks.test&&marks.test<marks.count);
+ assert.ok(engineeringBeats(22,1,4,marks).count<engineeringBeats(22,1,4).count);
+ samples.fill(.3);
+ assert.equal(engineeringSpeechMarks(buffer),null);
+});
+test('Claude research progresses through three shots and leaves a clean final trophy hold',()=>{
+ for(const speechEnd of [16,24.5,30]){
+  const story='finale',end=finaleCitationEnd(speechEnd);
+  const names=[13.2,17.9,22.8].map(t=>cinemaAwardShot(t,end,{story}).name);
+  assert.deepEqual(names,['找到财报','核对数字与引文','交付报告']);
+  const landing=cinemaAwardShot(29,end,{story}),closing=cinemaAwardShot(30,end,{story});
+  assert.equal(landing.name,'压轴奖杯');
+  assert.deepEqual(landing.position,closing.position);
+  assert.deepEqual(landing.target,closing.target);
+  assert.equal(landing.target[0],0);
+  assert.equal(awardPresentation(end,1,end,story).alpha,0);
+ }
+});
+test('Claude follows the sentence breaks and holds the score under the end of the narration',()=>{
+ const sampleRate=1000,duration=20,samples=new Float32Array(duration*sampleRate);
+ samples.fill(.25,50,6340);
+ samples.fill(.25,7140,11620);
+ samples.fill(.25,12420,19700);
+ const buffer={sampleRate,duration,getChannelData:()=>samples};
+ const cuts=finaleSpeechCuts(buffer);
+ assert.ok(Math.abs(cuts[0]-.343)<.002&&Math.abs(cuts[1]-.607)<.002);
+ assert.deepEqual(finaleSpeechCuts(null),[.34,.6]);
+ assert.equal(cinemaAwardShot(17.99,25,{story:'finale',finaleCuts:[18,21]}).name,'找到财报');
+ assert.equal(cinemaAwardShot(18,25,{story:'finale',finaleCuts:[18,21]}).name,'核对数字与引文');
+ assert.equal(cinemaAwardShot(21,25,{story:'finale',finaleCuts:[18,21]}).name,'交付报告');
+
+ const segments=timeline(defaultAwards()),finale=segments.find(s=>s.id==='a15');
+ const assets={'music:finale':{duration:60},'voice:a15:reason':{duration}};
+ const plan=buildAudioPlan({mode:'full',segments,assets});
+ const end=finale.start+stageOffset(segments,finale,REASON_VOICE_CUE)+duration;
+ const points=plan.events.find(e=>e.id==='music:finale').gainPoints;
+ assert.ok(points.some(([time,gain])=>Math.abs(time-end)<1e-6&&gain===.35));
+ assert.ok(points.some(([time,gain])=>Math.abs(time-end-.62)<1e-6&&gain===.35));
 });
 test('cinema citation renders only one heading, with centred body and visible page number',()=>{
  const drawn=[],rects=[],ctx=new Proxy({font:'',measureText(s){return {width:Array.from(s).length*24};},fillText(s,x,y){drawn.push({s,x,y});},fillRect(x,y,w,h){rects.push({x,y,w,h});},createLinearGradient(){return {addColorStop(){}};}},{get(target,key){return key in target?target[key]:()=>{};}});

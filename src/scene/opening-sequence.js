@@ -3,14 +3,13 @@ import {hatchState} from './reveal-motion.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 export const OPENING_DURATION=37;
+export const INTRO_DURATION=8;
 export const CLOSING_DURATION=38;
 export const OPENING_CHAPTERS=[
  {id:'reveal',start:0,end:6,name:'奖杯首次亮相',eyebrow:'',title:'',sub:''},
- {id:'signal',start:6,end:9,name:'数学 · 厄尔多斯猜想',eyebrow:'0xAI  /  2026',title:'一道题，近八十年',sub:'平面单位距离猜想'},
- {id:'reason',start:10,end:12,name:'数学 · 反例',eyebrow:'01  /  MATHEMATICS',title:'模型找到了反例',sub:'数学家复核了论证'},
- {id:'vision',start:13,end:15,name:'医药 · 候选药',eyebrow:'02  /  DRUG DISCOVERY',title:'AI 辅助筛选候选药',sub:'从发现走向临床验证'},
- {id:'agents',start:16,end:18,name:'医药 · 二期数据',eyebrow:'02  /  CLINICAL RESEARCH',title:'二期临床数据公布',sub:'REC-4881'},
- {id:'craft',start:19,end:21.5,name:'数据分析 · 金属特写',eyebrow:'AI MONOLITH',title:'做分析，该用哪张表？',sub:'数据助手开始参与找表与查询'},
+ {id:'signal',start:6,end:12.25,name:'数学 · 厄尔多斯猜想',eyebrow:'平面单位距离猜想',title:'一道题，近八十年',sub:'最多有多少对点恰好相距一个单位？'},
+ {id:'reason',start:13,end:18.5,name:'数学 · 反例',eyebrow:'平面单位距离猜想',title:'模型找到了反例',sub:'数学家复核了论证'},
+ {id:'craft',start:19,end:21.5,name:'方尖碑 · 金属特写',eyebrow:'',title:'',sub:''},
  {id:'hero',start:22.5,end:24.5,name:'荣耀登场 · 方尖碑',eyebrow:'',title:'',sub:''},
  {id:'honors',start:25.5,end:28.5,name:'年度观察',eyebrow:'2026 / THE YEAR IN AI',title:'哪些进步值得记住？',sub:''},
  {id:'title',start:29.5,end:37,name:'盛典主标题',eyebrow:'0xAI  /  PRESENTS',title:'AI 大模型年度颁奖盛典',sub:'AI MODEL AWARDS'}
@@ -28,10 +27,10 @@ export function openingState(value){
  const chapter=OPENING_CHAPTERS.find(c=>t>=c.start&&t<c.end);
  const next=OPENING_CHAPTERS.find(c=>c.start>t);
  const active=chapter||next||OPENING_CHAPTERS.at(-1);
- const alpha=chapter&&active.id!=='reveal'?cardAlpha(t,active.start,active.end,0,.9,.8):0;
+ const alpha=chapter&&active.title?cardAlpha(t,active.start,active.end,0,.9,.8):0;
  const u=chapter?clamp((t-active.start)/(active.end-active.start)):0;
  return {chapter:active,u,alpha,graphicTime:(active.start+active.end)/2,
-  sweep:[3.4,6,10,13,16,19,22.5,25.5,29.5].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
+  sweep:[3.4,6,13,19,22.5,25.5,29.5].reduce((v,b)=>Math.max(v,Math.exp(-Math.pow((t-b)/.22,2))),0),
   light:smooth((t-1.2)/3.5),reveal:hatchState(t).lift,dark:Math.max(1-smooth(t/.8),smooth((t-(OPENING_DURATION-1.5))/1.5))};
 }
 export const CLOSING_CHAPTERS=[
@@ -54,7 +53,7 @@ export function ceremonyEntrance(t){
  return {dark:1-smooth(t/2.4),alpha:smooth((t-1.2)/2.2)};
 }
 export function interludeState(kind,t){
- const span=kind==='intro'?25:kind==='rules'?10:20;
+ const span=kind==='intro'?INTRO_DURATION:kind==='rules'?10:20;
  if(kind==='intro'){
   const entrance=ceremonyEntrance(t);
   return {alpha:entrance.alpha*smooth((span-t)/1.1),dark:entrance.dark,graphicTime:span/2};
