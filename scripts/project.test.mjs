@@ -16,7 +16,7 @@ test('template time mapping and editable data validation',()=>{
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
 
-import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot,fitTextSize,winnerLayout} from '../src/scene/ceremony-graphics.js';
+import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot,fitTextSize,winnerLayout,CINEMA_REASON_LAYOUT,cinemaReasonLayout} from '../src/scene/ceremony-graphics.js';
 test('continuous camera position, look target and trophy rotation through award phases',()=>{
  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
  for(const t of [5,7,13,17,22]){
@@ -47,6 +47,27 @@ test('wrap reason without losing characters',()=>{
  const text='这是用于验证换行功能的获奖理由。'.repeat(3);
  const lines=wrapReason(c,text,220,22);
  assert.ok(lines.length>1);assert.equal(lines.join(''),text);assert.ok(lines.every(l=>c.measureText(l).width<=220));
+});
+
+
+test('cinema award citations wrap inside the left safe area and paginate without clipping',()=>{
+ const c={font:'',measureText(value){const size=Number(this.font.match(/([0-9]+)px/)?.[1]||25);let width=0;for(const ch of Array.from(value))width+=ch.charCodeAt(0)<256?size*.56:size;return {width};}};
+ const samples=[
+  '二月登场，开放权重，给工程团队多一个能自己部署的选择。',
+  '从 Muse Spark 到 Muse Wonder，Meta 再把重心推向长程工程任务。',
+  '这是一段很长的获奖理由，用来验证导入新台本以后，无论中文、英文品牌名称还是混合文本，都不会越过左侧安全边界。'.repeat(3)
+ ];
+ for(const reason of samples){
+  const pages=reasonPages(c,reason,CINEMA_REASON_LAYOUT.maxWidth,CINEMA_REASON_LAYOUT.fontSize,CINEMA_REASON_LAYOUT.maxRows);
+  assert.equal(pages.flat().join(''),reason);
+  assert.ok(pages.every(page=>page.length<=CINEMA_REASON_LAYOUT.maxRows));
+  for(const line of pages.flat())assert.ok(c.measureText(line).width<=CINEMA_REASON_LAYOUT.maxWidth+1,line);
+  const layout=cinemaReasonLayout(pages[0].length);
+  assert.ok(layout.left>=32&&layout.right<=540);
+  assert.ok(layout.centerX-layout.maxWidth/2>=32);
+  assert.ok(layout.centerX+layout.maxWidth/2<=540);
+  assert.ok(layout.y>=layout.centerY-(layout.maxRows-1)*layout.lineHeight/2);
+ }
 });
 
 test('plaque follows current award and does not leak winner before reveal',()=>{

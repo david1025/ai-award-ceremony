@@ -30,9 +30,16 @@ export function awardPresentation(t,count=1){
  const alpha=cardAlpha(t,start,end,gap,fadeIn,fadeOut);
  return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
 }
-export function reasonPages(c,value){
- const lines=wrapReason(c,value.replace(/\s+/g,' ').trim(),780,29);
- const pages=[];for(let i=0;i<lines.length;i+=6)pages.push(lines.slice(i,i+6));
+export const CINEMA_REASON_LAYOUT=Object.freeze({
+ left:40,right:520,centerX:280,maxWidth:480,fontSize:25,maxRows:4,lineHeight:37,centerY:300
+});
+export function cinemaReasonLayout(lineCount=1){
+ const rows=Math.max(1,Math.min(CINEMA_REASON_LAYOUT.maxRows,lineCount));
+ return {...CINEMA_REASON_LAYOUT,rows,y:CINEMA_REASON_LAYOUT.centerY-(rows-1)*CINEMA_REASON_LAYOUT.lineHeight/2};
+}
+export function reasonPages(c,value,maxWidth=780,size=29,maxRows=6){
+ const lines=wrapReason(c,value.replace(/\s+/g,' ').trim(),maxWidth,size);
+ const pages=[];for(let i=0;i<lines.length;i+=maxRows)pages.push(lines.slice(i,i+maxRows));
  return pages.length?pages:[['']];
 }
 export function reasonPageIndex(t,count){
@@ -276,21 +283,26 @@ function cinematicCard(c,t,award,logo){
   }
   return layout;
  }else{
-  const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length);
-  // The right-hand trophy remains untouched. Only the left reading column
-  // receives a restrained vignette; no full-frame dimming during the handoff.
-  const gr=c.createLinearGradient(0,0,720,0);
+  const layout=CINEMA_REASON_LAYOUT;
+  const pages=reasonPages(c,award.reason,layout.maxWidth,layout.fontSize,layout.maxRows),index=reasonPageIndex(t,pages.length);
+  // Keep the citation inside the left editorial column. The vignette fades
+  // to transparent before the trophy's safe area, so it cannot dim the award.
+  const gr=c.createLinearGradient(0,0,560,0);
   gr.addColorStop(0,'rgba(10,7,5,.91)');gr.addColorStop(.58,'rgba(10,7,5,.70)');gr.addColorStop(1,'rgba(10,7,5,0)');
-  c.fillStyle=gr;c.fillRect(0,0,720,540);
+  c.fillStyle=gr;c.fillRect(0,0,560,540);
   const incoming=easeOut((t-12.55)/.58);
   c.save();c.globalAlpha=incoming;
   text(c,'获奖者  /  '+award.winner,310,76,570,21,'#d7b681','500');
   c.fillStyle='rgba(208,165,104,.72)';c.fillRect(86,98,448,1);
-  text(c,'获奖理由  /  CITATION',310,158,590,25,'#e8c58a','600');
-  c.fillStyle='#cba36b';c.fillRect(275,178,70,1);
-  const lines=pages[index],y=294-(lines.length-1)*21;
-  lines.forEach((line,i)=>text(c,line,310,y+i*42,650,27,'#fff0d9','500'));
-  if(pages.length>1)text(c,(index+1)+' / '+pages.length,310,470,600,17,'#e8c58a','500');
+  text(c,'获奖理由  /  CITATION',layout.centerX,158,layout.maxWidth,25,'#e8c58a','600');
+  c.fillStyle='#cba36b';c.fillRect(layout.centerX-35,178,70,1);
+  const lines=pages[index],reasonLayout=cinemaReasonLayout(lines.length);
+  // A hard clip is the final safety net for unusually long model names or
+  // future imported scripts; wrapping already keeps normal text inside it.
+  c.save();c.beginPath();c.rect(layout.left,205,layout.maxWidth,190);c.clip();
+  lines.forEach((line,i)=>text(c,line,reasonLayout.centerX,reasonLayout.y+i*reasonLayout.lineHeight,reasonLayout.maxWidth,reasonLayout.fontSize,'#fff0d9','500',20));
+  c.restore();
+  if(pages.length>1)text(c,(index+1)+' / '+pages.length,layout.centerX,470,layout.maxWidth,17,'#e8c58a','500');
   c.restore();
  }
 }
