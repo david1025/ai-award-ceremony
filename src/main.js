@@ -1,3 +1,4 @@
+import {transitionAt,chapterShot,blendShots,studioLighting,blendLighting,legacyKey,lerp,easeTransition} from './scene/chapter-transition.js';
 import {missingPresetAssignments,productionOverview,exportDiagnostic} from './project/production-prep.js';
 import {interludeMotionTime} from './scene/interlude-motion.js';
 import {voiceInventory,changedVoiceTasks} from './project/voice-provenance.js';
@@ -153,7 +154,7 @@ function disposeTrophy(root){
   for(const texture of textures)texture.dispose();
   for(const material of ownedMaterials)material.dispose();
 }
-let plaqueCanvas=null,plaqueTexture=null,lastPlaqueKey='';
+let plaqueCanvas=null,plaqueTexture=null,plaqueSurface=null,lastPlaqueKey='';
 function build(kind){setTrophyClip(false);disposeTrophy(trophy);plaqueCanvas=null;plaqueTexture=null;lastPlaqueKey='';
 if(kind==='obelisk'){trophy.add(createObelisk({gold,trim,brushed,obsidian}));}else if(kind==='genesis'){trophy.add(createGenesis({gold,trim,brushed,obsidian}));}else if(kind==='sculpture'){sculpture();}else{
 cyl(trophy,.72,.76,.08,.04,dark);cyl(trophy,.64,.72,.08,.12,trim);cyl(trophy,.60,.64,.26,.29,dark);ring(trophy,.61,.012,.41,trim);cyl(trophy,.36,.49,.10,.47,brushed);cyl(trophy,.23,.36,.10,.56,trim);
@@ -171,7 +172,7 @@ else{const plate=mesh(new T.BoxGeometry(1.18,1.48,.22),gold,trophy,0,2.02,0);pla
 plaqueCanvas=document.createElement('canvas');plaqueCanvas.width=1024;plaqueCanvas.height=256;
 plaqueTexture=new T.CanvasTexture(plaqueCanvas);plaqueTexture.colorSpace=T.SRGBColorSpace;
 plaqueTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-const plaqueMaterial=new T.MeshBasicMaterial({map:plaqueTexture,toneMapped:false});
+const plaqueMaterial=plaqueSurface=new T.MeshBasicMaterial({map:plaqueTexture,toneMapped:false});
 plaqueMaterial.userData.trophyOwned=true;
 if(kind==='obelisk'){
  // A curved inscription wraps the real cylindrical pedestal, following its taper.
@@ -224,6 +225,13 @@ function render(t,controlsUpdated=false){
  const interludeMotion=full&&['intro','recap','rules'].includes(kind),motionTime=interludeMotion?interludeMotionTime(segments,segment):local;
  const look=$('look').value,photo=look==='cinema'&&kind!=='asset';
  const mechanical=opening&&local<6;
+ const transition=full?transitionAt(segments,t):null;
+ const motionClock=full?t:local;
+ const shotFns={cinemaOpeningShot,openingShot,cinemaAwardShot,awardShot,cinemaClosingShot};
+ const getTheme=s=>s.award?.theme||'gold',stageTheme=s=>getTheme(s)==='red'?'gold':getTheme(s);
+ const themeColor=x=>x==='blue'?0x286aff:x==='white'?0xffffff:x==='red'?0xa84454:0xffb54a;
+ const u=transition?.weight??0;
+ const light=transition?blendLighting(studioLighting(transition.from.local,transition.from.kind,getTheme(transition.from)),studioLighting(transition.to.local,transition.to.kind,getTheme(transition.to)),u):null;
  stage.visible=kind!=='asset'&&!photo&&!mechanical;cinemaVenue.root.visible=photo||mechanical;stars.visible=cinematic&&!photo&&!mechanical;floor.visible=!photo&&!mechanical;
  scene.background=photo||mechanical?cinemaVenue.background:baseBackground;scene.fog=photo||mechanical?null:baseFog;
  scene.environment=photo||mechanical?studioEnv.texture:legacyEnv.texture;scene.environmentIntensity=photo||mechanical?.82:.65;renderer.toneMappingExposure=photo||mechanical?(opening?revealLighting(local).exposure:.90):.86;
@@ -235,16 +243,19 @@ function render(t,controlsUpdated=false){
  // trophy gets a brighter reflection without boosting the hatch or backdrop.
  for(const m of [gold,trim,brushed]){const map=film?studioEnv.texture:null;if(m.envMap!==map){m.envMap=map;m.needsUpdate=true;}m.envMapIntensity=reflection;}
  hatch.root.visible=opening&&(photo||mechanical);
- if(photo||mechanical)cinemaVenue.update(motionTime,kind,theme,hatch.root.visible);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
+ if(photo||mechanical)cinemaVenue.update(local,kind,theme,hatch.root.visible,light,motionClock);const mechanicalState=opening?hatch.update(local,trophyHeight):null;
  setTrophyClip(mechanical);trophy.visible=!mechanical||mechanicalState.visible;
- stars.position.y=.25*Math.sin(motionTime*.35);stars.rotation.z=.015*Math.sin(motionTime*.2);
+ stars.position.y=.25*Math.sin(motionClock*.35);stars.rotation.z=.015*Math.sin(motionClock*.2);
  trophy.position.y=mechanical?liftY(mechanicalState.lift,trophyHeight):kind==='asset'||photo?0:PODIUM_TOP;trophy.rotation.y=kind==='asset'?local*.35:local*.095;
- controls.enabled=!cinematic&&!recording;venue.setTheme(theme==='red'?'gold':theme);venue.update(motionTime,opening||award);
- rim.color.set(theme==='blue'?0x286aff:theme==='white'?0xffffff:theme==='red'?0xa84454:0xffb54a);
+ controls.enabled=!cinematic&&!recording;if(transition){venue.setTheme(stageTheme(transition.from),stageTheme(transition.to),u);rim.color.set(themeColor(getTheme(transition.from))).lerp(new T.Color(themeColor(getTheme(transition.to))),u);}else{venue.setTheme(theme==='red'?'gold':theme);rim.color.set(themeColor(theme));}
+ venue.update(motionClock,opening,local);
+ venue.setScreenLight(transition?.textLight??1);if(plaqueSurface)plaqueSurface.color.setScalar(transition?.textLight??1);
  if(cinematic){
-   const shot=opening?(photo||mechanical?cinemaOpeningShot(local):openingShot(local)):award?(photo?cinemaAwardShot(local):awardShot(local)):kind==='closing'&&photo?cinemaClosingShot(local):{position:photo?[0,2.8,9.6]:[0,5.6,21],target:photo?[0,1.48,0]:[0,3.5,-2],rotation:motionTime*.04,name:segment?.label||''};
-   camera.position.set(...shot.position);camera.lookAt(...shot.target);trophy.rotation.y=shot.rotation;
-   key.intensity=opening?90*(.2+.8*shot.rise):award?90+25*Math.min(1,Math.max(0,(local-6)/2)):90;
+   const shot=chapterShot(segment||{kind,local,label:'',elapsed:local},photo,segments,shotFns);
+   let pose=shot;let intensity=legacyKey(kind,local,shot);
+   if(transition){const a=chapterShot(transition.from,photo,segments,shotFns),b=chapterShot(transition.to,photo,segments,shotFns);pose=blendShots(a,b,u);intensity=lerp(legacyKey(transition.from.kind,transition.from.local,a),legacyKey(transition.to.kind,transition.to.local,b),u);}
+   camera.position.set(...pose.position);camera.lookAt(...pose.target);trophy.rotation.y=pose.rotation;
+   key.intensity=intensity;
    $('shot').textContent=full?segment.label+' / '+shot.name:shot.name;
  }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
  const presentation=award?awardPresentation(local,reasonCount(item)):null;
@@ -276,6 +287,7 @@ function render(t,controlsUpdated=false){
  if($('render-logo-status').textContent!==logoStatus)$('render-logo-status').textContent=logoStatus;
  $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=6)?lastCaption:'';
  $('stage').dataset.interludeMotion=String(motionTime);$('stage').dataset.trophyYaw=String(trophy.rotation.y);
+ $('stage').dataset.cameraPosition=JSON.stringify(camera.position.toArray());$('stage').dataset.chapterBlend=transition?String(u):'';$('stage').dataset.chapterTextLight=String(transition?.textLight??1);$('stage').dataset.keyLight=String(photo?(light||studioLighting(local,kind,theme)).key:key.intensity);
  $('stage').dataset.openingChapter=introState?.chapter.id||'';
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {revealLighting} from './reveal-motion.js';
+import {studioLighting} from './chapter-transition.js';
 
 // Original photographic studio, rather than a simulated auditorium.
 // Backdrop and soft pools are analytic / procedural; no downloaded assets.
@@ -68,24 +68,16 @@ export function createCinemaVenue(){
  vertexShader:'attribute float aSize;attribute float aPhase;uniform float time;varying float vAlpha;void main(){vec3 p=position;p.y+=.10*sin(time*.32+aPhase);p.x+=.15*sin(time*.17+aPhase);vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=aSize;vAlpha=.16+.35*(.5+.5*sin(time*.5+aPhase));}',
  fragmentShader:'varying float vAlpha;uniform float power;void main(){float d=length(gl_PointCoord-.5)*2.;float a=(1.-smoothstep(.05,1.,d))*vAlpha*power;gl_FragColor=vec4(1.,.76,.40,a);}'});
  const dust=new T.Points(geo,dustMat);root.add(dust);
- function update(t,kind,theme,hatchVisible=false){
-  // These flat transparent planes otherwise span the entire shaft opening.
+ function update(t,kind,theme,hatchVisible=false,lighting=null,motionTime=t){
   pool.visible=!hatchVisible;shadow.visible=!hatchVisible;
-  const reveal=kind==='award'?Math.max(0,Math.min(1,(t-5)/3)):1;
-  key.position.set(-1,7,3.5);key.target.position.set(0,1.2,0);
-  key.intensity=95+32*reveal;rim.intensity=22+10*reveal;fill.intensity=.82;
-  if(kind==='opening'){
-   const lighting=revealLighting(t);
-   key.position.set(-2.4,5.2,4.8);key.target.position.set(0,1.65,0);
-   key.intensity=lighting.key;rim.intensity=lighting.rim;fill.intensity=lighting.fill;
-  }
-  const focus=kind==='opening'?Math.max(0,Math.min(1,(t-15)/2))*Math.max(0,Math.min(1,(25-t)/2)):kind==='closing'?.65:0;
-  uniforms.strength.value=(.8+.2*reveal)*(1-.30*focus);
-  pool.scale.setScalar(1-.18*focus);
-  key.angle=.43-.05*focus;if(kind!=='opening'){fill.intensity+=.22*focus;rim.intensity+=9*focus;}
-  rim.color.set(theme==='blue'?0xc4d6ff:theme==='red'?0xe5a087:0xffba6d);
-  dustMat.uniforms.time.value=t;dustMat.uniforms.power.value=kind==='asset'?.25:kind==='opening'?.95-.35*focus:kind==='closing'?.40:.75;
+  const l=lighting||studioLighting(t,kind,theme);
+  key.position.set(...l.keyPosition);key.target.position.set(...l.keyTarget);
+  key.intensity=l.key;rim.intensity=l.rim;fill.intensity=l.fill;key.angle=l.angle;
+  uniforms.strength.value=l.pool;pool.scale.setScalar(l.poolScale);
+  rim.color.set(l.rimColor);if(l.nextRimColor!==undefined)rim.color.lerp(new T.Color(l.nextRimColor),l.weight);
+  dustMat.uniforms.time.value=motionTime;dustMat.uniforms.power.value=l.dust;
  }
+
  return {root,background,update};
 }
 export const CINEMA_VIEWS={wide:{position:[0,2.9,9.5],target:[0,1.45,0]},angle:{position:[3.5,2.7,6.7],target:[0,1.45,0]},low:{position:[1.1,1.85,6.3],target:[0,1.45,0]},screen:{position:[0,2.2,5.6],target:[0,1.55,0]}};

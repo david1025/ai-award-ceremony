@@ -102,14 +102,16 @@ export function createCeremonyStage(screenTexture){
     const light=new T.SpotLight(0x7299ec,42,25,.52,.8,1.7);light.position.set(side*6,6.8,1.2);light.target.position.set(side*2,.5,0);root.add(light,light.target);stageLights.push(light);
   }
   const themeColors={blue:[0x315da5,0x7299ec],gold:[0xb89560,0xe9c185],white:[0x9aa9bf,0xdfe8ff]};
-  function setTheme(theme){
-    const [a,b]=themeColors[theme]||themeColors.blue;
-    accent.color.set(a);
-    for(const {mat} of beams)mat.uniforms.tint.value.set(b);
-    for(const light of stageLights)light.color.set(b);
+  function setTheme(theme,nextTheme=theme,weight=0){
+    const [a,b]=themeColors[theme]||themeColors.blue,[c,d]=themeColors[nextTheme]||themeColors.blue;
+    accent.color.set(a).lerp(new T.Color(c),weight);
+    const color=new T.Color(b).lerp(new T.Color(d),weight);
+    for(const {mat} of beams)mat.uniforms.tint.value.copy(color);
+    for(const light of stageLights)light.color.copy(color);
   }
-  function update(t,opening=false){
-    const fade=opening?Math.min(1,.12+t/6):1;
+  function setScreenLight(value=1){screenMat.color.setScalar(value);}
+  function update(t,opening=false,local=t){
+    const fade=opening?Math.min(1,.12+local/6):1;
     for(const {cone,mat,index,origin,target,length} of beams){
       const end=target.clone();end.x+=Math.sin(t*.42+index*.9)*1.1;end.z+=Math.cos(t*.32+index)*.55;
       const direction=end.clone().sub(origin);cone.position.copy(origin).lerp(end,.5);
@@ -118,7 +120,7 @@ export function createCeremonyStage(screenTexture){
     }
     for(const light of stageLights)light.intensity=62*fade;
   }
-  return {root,setTheme,update};
+  return {root,setTheme,update,setScreenLight};
 }
 
 // Four exact time-addressable shots, no accumulated animation state.
@@ -132,8 +134,10 @@ const shots=[
 ];
 export function openingShot(t){
   t=30*Math.max(0,Math.min(1,t/OPENING_DURATION));
-  const shot=shots.find(s=>t<s.end)||shots.at(-1),u=smooth((t-shot.start)/(shot.end-shot.start));
-  return {name:shot.name,position:blend(shot.from,shot.to,u),target:blend(shot.lookFrom,shot.lookTo,u),rise:smooth(t/6),rotation: t*.095};
+  const shot=shots.find(s=>t<s.end)||shots.at(-1);
+  const sample=s=>{const u=smooth((t-s.start)/(s.end-s.start));return {position:blend(s.from,s.to,u),target:blend(s.lookFrom,s.lookTo,u)};};
+  let pose=sample(shot);for(let i=1;i<shots.length;i++){const boundary=shots[i].start;if(Math.abs(t-boundary)>.65)continue;const a=sample(shots[i-1]),b=sample(shots[i]),u=smooth((t-boundary+.65)/1.3);pose={position:blend(a.position,b.position,u),target:blend(a.target,b.target,u)};break;}
+  return {name:shot.name,...pose,rise:smooth(t/6),rotation: t*.095};
 }
 export const STAGE_VIEWS={
   wide:{position:[0,5.6,21],target:[0,3.5,-2]},

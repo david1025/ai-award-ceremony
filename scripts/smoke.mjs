@@ -120,6 +120,14 @@ try {
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#stage').getAttribute('data-segment'),id);
   }
+  // Seek both sides of every real chapter boundary in cinema mode; no scene jump.
+  await page.selectOption('#look','cinema');
+  for(const boundary of [62,82,92,...Array.from({length:12},(_,i)=>114+i*22),380,404,452]){
+   const states=[];for(const t of [boundary-.001,boundary+.001]){await page.evaluate(t=>window.renderFrame(t),t);states.push(await page.locator('#stage').evaluate(e=>({position:JSON.parse(e.dataset.cameraPosition),yaw:Number(e.dataset.trophyYaw),key:Number(e.dataset.keyLight),text:Number(e.dataset.chapterTextLight)})));}
+   assert.ok(Math.hypot(...states[0].position.map((v,i)=>v-states[1].position[i]))<.05,'camera boundary '+boundary);
+   assert.ok(Math.abs(states[0].yaw-states[1].yaw)<.01,'trophy boundary '+boundary);
+   assert.ok(Math.abs(states[0].key-states[1].key)<1,'light boundary '+boundary);
+  }
   // Verify opening -> formal ceremony is continuous even when seeking directly.
   for(const look of ['stage','cinema']){
    await page.selectOption('#look',look);
