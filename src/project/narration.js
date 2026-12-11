@@ -1,12 +1,13 @@
 // Editable narration and estimated subtitle cues. No external TTS or speech recognition.
 import {voiceWindows} from './timing.js';
+import {defaultAwardNarration} from './project.js';
+import {SEGMENT_NARRATION} from './editorial.js';
 export const NARRATION_KEY='ai-awards-narration-v1';
 export const DEFAULT_SETTINGS={auto:false,subtitles:false};
 export function settings(value){return {auto:value?.auto===true,subtitles:value?.subtitles===true};}
 export function scriptDefaults(segment){
- if(segment.kind==='award'){const a=segment.award;return {title:a.title,winner:'获奖者，'+a.winner+'。',reason:a.reason};}
- const texts={opening:'2026，AI 大模型年度颁奖盛典。',intro:'欢迎来到年度盛典。本次共设置十五个奖项。',recap:'这一年，我们关注推理与编程、多模态、开源生态和智能体应用。',rules:'本次评选是创作者的年度观察，纯娱乐向，并非官方排名。',closing:'感谢每一份探索。AI 的故事仍在继续，我们明年再见。'};
- return {text:texts[segment.id]||''};
+ if(segment.kind==='award'){const a=segment.award;return {title:a.title,winner:'获奖者，'+a.winner+'。',reason:defaultAwardNarration(a)};}
+ return {text:SEGMENT_NARRATION[segment.id]||''};
 }
 export function validateNarration(value,segments){
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('旁白配置无效');

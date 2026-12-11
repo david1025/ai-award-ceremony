@@ -194,10 +194,10 @@ test('recap topics also use a blank gap between sequential cards',()=>{
  assert.equal(interludeState('intro',12).alpha,1);
  assert.equal(interludeState('intro',25).alpha,0);
 });
-test('clean hero reveal and single honor title with camera-facing engraving',()=>{
+test('clean hero reveal and single editorial title with camera-facing engraving',()=>{
  assert.equal(openingState(23.5).chapter.title,'');
  assert.equal(openingState(27).chapter.id,'honors');
- assert.equal(openingState(27).chapter.title,'15 项年度荣誉');
+ assert.equal(openingState(27).chapter.title,'哪些进步值得记住？');
  for(let i=2200;i<=3700;i++){const t=i/100,s=cinemaOpeningShot(t);assert.ok(Math.abs(s.rotation-Math.atan2(s.position[0],s.position[2]))<1e-8);}
 });
 test('closing chapters fade out, leave gaps, and reveal the next card sequentially',()=>{
@@ -223,7 +223,19 @@ presetTest('ceremony presets resolve under Pages and preserve voice slots',async
 });
 
 import {refreshAwardReasons} from '../src/project/project.js';
-presetTest('updated award reasons retain custom winners',()=>{const awards=defaultAwards();presetAssert.equal(awards.length,15);presetAssert.ok(awards.every(a=>a.reason.length>=30&&a.reason.length<=240));const changed=awards.map(a=>({...a,reason:'自定义',winner:a.id==='a01'?'自定义品牌':a.winner}));const next=refreshAwardReasons(changed);presetAssert.equal(next[0].reason,'自定义');presetAssert.equal(next[1].reason,awards[1].reason);});
+presetTest('updated award citations separate screen copy from narration and retain custom winners',()=>{
+ const awards=defaultAwards();
+ presetAssert.equal(awards.length,15);
+ for(const award of awards){
+  const reason=scriptFor({kind:'award',id:award.id,award},{}).reason;
+  presetAssert.ok(award.reason.length>0&&award.reason.length<reason.length);
+ }
+ const changed=awards.map(a=>({...a,reason:'自定义',winner:a.id==='a01'?'自定义品牌':a.winner}));
+ const [custom,updated]=refreshAwardReasons(changed);
+ presetAssert.equal(custom.reason,'自定义');
+ presetAssert.equal(scriptFor({kind:'award',id:custom.id,award:custom},{}).reason,'自定义');
+ presetAssert.equal(updated.reason,awards[1].reason);
+});
 
 import {BUNDLED_LOGOS,logoUrl} from '../src/project/bundled-logos.js';
 presetTest('all default brands have bundled logo mappings',()=>{presetAssert.ok(defaultAwards().every(a=>logoUrl('./',a.brand)));presetAssert.equal(Object.keys(BUNDLED_LOGOS).length,13);presetAssert.equal(logoUrl('./','unknown'),null);});

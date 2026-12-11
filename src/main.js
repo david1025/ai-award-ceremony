@@ -392,10 +392,17 @@ $('logo').onchange=async e=>{
 };
 $('clear').onclick=async()=>{if(logoBusy||recording||backupBusy||exportBusy)return;const brand=$('logo-brand').value,next={...logoData};delete next[brand];try{saveLogos(next);logoData=next;await loadLogos();notify(brand+' 自定义 Logo 已移除，恢复内置素材。');}catch(e){notify('删除失败：'+e.message);}};
 $('refresh-reasons').onclick=()=>{
- if(recording||backupBusy||exportBusy||audioBusy||!confirm('更新匹配默认奖项的理由和旁白稿？已有语音需重新生成。'))return;
- pauseTransport();$('play').textContent='播放';const next=refreshAwardReasons(awards);
- for(const a of next){const old=awards.find(x=>x.id===a.id);if(a.reason!==old.reason&&narration.scripts[a.id])narration.scripts[a.id]={...narration.scripts[a.id],reason:a.reason};}
- awards=next;saveProject();saveNarration();refreshAwardList();refreshEditor();refreshTimeline();render(time);notify('获奖理由已更新，请重新生成对应旁白音频。');
+ if(recording||backupBusy||exportBusy||audioBusy||!confirm('应用新版年度台本？这会替换开场至闭幕的节目旁白，以及奖名和获奖者与默认名单一致的获奖理由。已有配音请重新生成。'))return;
+ pauseTransport();$('play').textContent='播放';
+ const next=refreshAwardReasons(awards);
+ for(const [index,award] of next.entries()){
+  const script=narration.scripts[award.id];
+  if(award!==awards[index]&&script)delete script.reason;
+ }
+ for(const segment of segments){
+  if(segment.kind!=='award')delete narration.scripts[segment.id];
+ }
+ awards=next;saveProject();saveNarration();refreshAwardList();refreshEditor();refreshTimeline();render(time);notify('新版台本已应用，请重新生成对应旁白音频。');
 };
 $('reset-awards').onclick=()=>{if(recording||!confirm('恢复15个默认奖项？已上传的 Logo 将保留。'))return;awards=defaultAwards();selectedId='a15';refreshAwardList();refreshEditor();refreshTimeline();saveProject();render(time);};
 function refreshAudioChoices(){

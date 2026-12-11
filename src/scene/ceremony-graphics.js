@@ -349,8 +349,8 @@ function closingCard(c,t,awards,look){
   text(c,'0xAI  /  2026 AI MODEL AWARDS',x,130,max,19,'#e8c58a','500');
   c.fillStyle='#cba36b';c.fillRect(x-55,154,110,1.5);
   if(k.id==='thanks'){
-   text(c,'感谢每一份探索',x,252,max,48,'#fff0d7','700');
-   text(c,'AI 的故事，仍在继续',x,319,max,30,'#e7c38b','500');
+   text(c,'致敬每一次推进',x,252,max,48,'#fff0d7','700');
+   text(c,'从一张表，到一道新解',x,319,max,30,'#e7c38b','500');
   }else{
    text(c,'2027',x,260,max,105,'#fff0d7','700');
    text(c,'我们明年再见',x,325,max,38,'#fff0d7','600');
@@ -409,17 +409,17 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
   c.fillStyle='#a98250';c.fillRect(425,110,110,1.5);
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,78,850,19,'#d7b681','500');
   if(mode==='intro'){
-   text(c,'十五个奖项',480,225,850,68,'#fff0d4','700');
-   text(c,'记录这一年的高光、惊喜与争议',480,312,850,32,'#e0bd84');
+   text(c,'每一座奖，都有理由',480,225,850,68,'#fff0d4','700');
+   text(c,'十五个奖项 · 一份创作者的年度观察',480,312,850,32,'#e0bd84');
   }else if(mode==='recap'){
-   const topics=[['推理与编程','从模型能力到工程实践'],['多模态','文字、图像、声音与视频'],['开源生态','开放模型与开发者社区'],['智能体应用','从对话走向真实任务']];
+   const topics=[['年初 · 办公','把资料整理成能编辑的文档'],['春天 · 工程','让模型反复测试、改进方案'],['夏天 · 创作','让生成的画面带上声音'],['年末 · 开放模型','给想自己部署的团队更多选择']];
    const topic=topics[Math.min(3,Math.floor(t/5))];
    text(c,'2026 年度回顾',480,156,850,26,'#d7b681');
    text(c,topic[0],480,264,850,65,'#fff0d4','700');text(c,topic[1],480,338,850,32,'#e0bd84');
   }else if(mode==='rules'){
    text(c,'创作者年度观察',480,217,850,52,'#fff0d4','700');
-   text(c,'纯娱乐向评选 · 非官方排名',480,304,850,31,'#e0bd84');
-   text(c,'不代表任何厂商背书或权威测评',480,357,850,23,'#c4b69d');
+   text(c,'依据公开记录，也有我们的取舍',480,304,850,31,'#e0bd84');
+   text(c,'娱乐向年度评选',480,357,850,23,'#c4b69d');
   }
   c.restore();
  }

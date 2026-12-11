@@ -6,13 +6,13 @@ export const OPENING_DURATION=37;
 export const CLOSING_DURATION=38;
 export const OPENING_CHAPTERS=[
  {id:'reveal',start:0,end:6,name:'奖杯首次亮相',eyebrow:'',title:'',sub:''},
- {id:'signal',start:6,end:9,name:'序章 · 智能初现',eyebrow:'0xAI  /  PRESENTS',title:'每一次突破',sub:'都在重塑可能'},
- {id:'reason',start:10,end:12,name:'时代脉搏 · 推理',eyebrow:'01  /  REASONING',title:'推理与编程',sub:'REASONING & CODE'},
- {id:'vision',start:13,end:15,name:'时代脉搏 · 多模态',eyebrow:'02  /  MULTIMODAL',title:'多模态',sub:'BEYOND WORDS'},
- {id:'agents',start:16,end:18,name:'时代脉搏 · 智能体',eyebrow:'03  /  AGENTS & OPENNESS',title:'智能体与开源',sub:'AGENTS & OPENNESS'},
- {id:'craft',start:19,end:21.5,name:'荣耀铸造 · 金属特写',eyebrow:'AI MONOLITH',title:'以探索，致敬突破',sub:'THE SYMBOL OF EXCELLENCE'},
+ {id:'signal',start:6,end:9,name:'数学 · 厄尔多斯猜想',eyebrow:'0xAI  /  2026',title:'一道题，近八十年',sub:'平面单位距离猜想'},
+ {id:'reason',start:10,end:12,name:'数学 · 反例',eyebrow:'01  /  MATHEMATICS',title:'模型找到了反例',sub:'数学家复核了论证'},
+ {id:'vision',start:13,end:15,name:'医药 · 候选药',eyebrow:'02  /  DRUG DISCOVERY',title:'AI 辅助筛选候选药',sub:'从发现走向临床验证'},
+ {id:'agents',start:16,end:18,name:'医药 · 二期数据',eyebrow:'02  /  CLINICAL RESEARCH',title:'二期临床数据公布',sub:'REC-4881'},
+ {id:'craft',start:19,end:21.5,name:'数据分析 · 金属特写',eyebrow:'AI MONOLITH',title:'做分析，该用哪张表？',sub:'数据助手开始参与找表与查询'},
  {id:'hero',start:22.5,end:24.5,name:'荣耀登场 · 方尖碑',eyebrow:'',title:'',sub:''},
- {id:'honors',start:25.5,end:28.5,name:'十五项年度荣誉',eyebrow:'2026 / THE YEAR IN AI',title:'15 项年度荣誉',sub:'15 ANNUAL AWARDS'},
+ {id:'honors',start:25.5,end:28.5,name:'年度观察',eyebrow:'2026 / THE YEAR IN AI',title:'哪些进步值得记住？',sub:''},
  {id:'title',start:29.5,end:37,name:'盛典主标题',eyebrow:'0xAI  /  PRESENTS',title:'AI 大模型年度颁奖盛典',sub:'AI MODEL AWARDS'}
 ];
 function cardAlpha(t,start,end,delay=0,fadeIn=.7,fadeOut=.75){
