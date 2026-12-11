@@ -51,7 +51,7 @@ test('wrap reason without losing characters',()=>{
 
 
 test('cinema award citations wrap inside the left safe area and paginate without clipping',()=>{
- const c={font:'',measureText(value){const size=Number(this.font.match(/(\\d+)px/)?.[1]||25);let width=0;for(const ch of Array.from(value))width+=/[\\u0000-\\u00ff]/.test(ch)?size*.56:size;return {width};}};
+ const c={font:'',measureText(value){const size=Number(this.font.match(/([0-9]+)px/)?.[1]||25);let width=0;for(const ch of Array.from(value))width+=ch.charCodeAt(0)<256?size*.56:size;return {width};}};
  const samples=[
   '二月登场，开放权重，给工程团队多一个能自己部署的选择。',
   '从 Muse Spark 到 Muse Wonder，Meta 再把重心推向长程工程任务。',
