@@ -31,7 +31,7 @@ export function awardPresentation(t,count=1){
  return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
 }
 export const CINEMA_REASON_LAYOUT=Object.freeze({
- left:40,right:520,centerX:280,maxWidth:480,fontSize:25,maxRows:4,lineHeight:37,centerY:300
+ left:40,right:420,centerX:230,maxWidth:380,fontSize:24,maxRows:4,lineHeight:36,centerY:300
 });
 export function cinemaReasonLayout(lineCount=1){
  const rows=Math.max(1,Math.min(CINEMA_REASON_LAYOUT.maxRows,lineCount));
@@ -287,13 +287,13 @@ function cinematicCard(c,t,award,logo){
   const pages=reasonPages(c,award.reason,layout.maxWidth,layout.fontSize,layout.maxRows),index=reasonPageIndex(t,pages.length);
   // Keep the citation inside the left editorial column. The vignette fades
   // to transparent before the trophy's safe area, so it cannot dim the award.
-  const gr=c.createLinearGradient(0,0,560,0);
-  gr.addColorStop(0,'rgba(10,7,5,.91)');gr.addColorStop(.58,'rgba(10,7,5,.70)');gr.addColorStop(1,'rgba(10,7,5,0)');
-  c.fillStyle=gr;c.fillRect(0,0,560,540);
+  const gr=c.createLinearGradient(0,0,460,0);
+  gr.addColorStop(0,'rgba(10,7,5,.91)');gr.addColorStop(.58,'rgba(10,7,5,.66)');gr.addColorStop(1,'rgba(10,7,5,0)');
+  c.fillStyle=gr;c.fillRect(0,0,460,540);
   const incoming=easeOut((t-12.55)/.58);
   c.save();c.globalAlpha=incoming;
-  text(c,'获奖者  /  '+award.winner,310,76,570,21,'#d7b681','500');
-  c.fillStyle='rgba(208,165,104,.72)';c.fillRect(86,98,448,1);
+  text(c,'获奖者  /  '+award.winner,layout.centerX,76,layout.maxWidth,21,'#d7b681','500');
+  c.fillStyle='rgba(208,165,104,.72)';c.fillRect(layout.left,98,layout.maxWidth,1);
   text(c,'获奖理由  /  CITATION',layout.centerX,158,layout.maxWidth,25,'#e8c58a','600');
   c.fillStyle='#cba36b';c.fillRect(layout.centerX-35,178,70,1);
   const lines=pages[index],reasonLayout=cinemaReasonLayout(lines.length);
