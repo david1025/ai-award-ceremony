@@ -7,6 +7,12 @@ export const REASON_VOICE_CUE=14.1;
 export const ENGINEERING_PLAQUE_CUT=11.5;
 export const AWARD_VOICE_POINTS=[0,WINNER_CUE,REASON_VOICE_CUE,30];
 export const FINALE_REPORT_START=13;
+// A short or stale voice take must never erase the documentary scene.
+export const INTRODUCTION_MIN_END=24.5;
+export function introductionEnd(spokenEnd=INTRODUCTION_MIN_END,finale=false){
+ const end=Math.max(INTRODUCTION_MIN_END,Number.isFinite(spokenEnd)?spokenEnd:INTRODUCTION_MIN_END);
+ return finale?finaleCitationEnd(end):Math.min(30,end);
+}
 export function finaleCitationEnd(spokenEnd=24.5){
  return Math.max(23.3,Math.min(27,spokenEnd));
 }

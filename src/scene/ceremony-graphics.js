@@ -1,5 +1,5 @@
 import {awardEvidence} from '../project/production-brief.js';
-import {drawEvidence} from './production-visuals.js';
+import {drawEvidence,drawCustomIntroduction} from './production-visuals.js';
 // Deterministic opening and award packaging, drawn into the recorded canvas.
 import {openingState,closingState,OPENING_DURATION,CLOSING_DURATION} from './opening-sequence.js';
 import {engineeringBeats,ENGINEERING_PLAQUE_CUT,FINALE_REPORT_START,WINNER_CUE} from '../project/timing.js';
@@ -597,7 +597,11 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage',citationE
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
- if(mode==='award'&&awardPhase(t)==='reason'&&awardEvidence(award)){drawEvidence(c,awardEvidence(award),t,citationEnd,options.evidenceMedia);return;}
+ if(mode==='award'&&awardPhase(t)==='reason'){
+  const e=awardEvidence(award);
+  if(e){drawEvidence(c,e,t,citationEnd,options.evidenceMedia);return;}
+  if(award?.id){const pages=reasonPages(c,award.reason,790,32,5),index=reasonPageIndex(t,pages.length,citationEnd);drawCustomIntroduction(c,award,pages[index],index,pages.length);return;}
+ }
  if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo,citationEnd,options);}
  else if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;

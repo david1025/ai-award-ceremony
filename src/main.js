@@ -11,7 +11,7 @@ import {voiceInventory,changedVoiceTasks} from './project/voice-provenance.js';
 import {productionCheck,productionSummary} from './project/production-check.js';
 import {createRevealHatch} from './scene/reveal-hatch.js';
 import {hatchState,liftY,openingLighting,OPENING_HATCH_START,HATCH_TIMING} from './scene/reveal-motion.js';
-import {engineeringBeats,engineeringSpeechMarks,finaleCitationEnd,finaleSpeechCuts,fitDuration,REASON_VOICE_CUE} from './project/timing.js';
+import {engineeringBeats,engineeringSpeechMarks,finaleCitationEnd,finaleSpeechCuts,fitDuration,REASON_VOICE_CUE,introductionEnd} from './project/timing.js';
 import {awardStory} from './project/editorial.js';
 import {logoUrl} from './project/bundled-logos.js';
 import {refreshAwardReasons} from './project/project.js';
@@ -268,9 +268,7 @@ function citationEndFor(segment,fullMode=$('mode').value==='full'){
   ?speechEnd>=duration-.001?30:resolveFrame(segments,segment.start+speechEnd).local
   :speechEnd*30/duration;
  // Keep a short breath after the final spoken word before the card fades out.
- return awardStory(segment.award)==='finale'
-  ?finaleCitationEnd(spokenEndLocal+.65)
-  :Math.min(30,Math.max(14.5,spokenEndLocal+.65));
+ return introductionEnd(spokenEndLocal+.65,awardStory(segment.award)==='finale');
 }
 function pauseTransport(){playing=false;audio.stop();}
 function playTransport(){playing=true;last=performance.now();try{audio.start(audioPlan(),time,()=>time).catch(e=>audioStatus('音频播放失败：'+e.message));}catch(e){audioStatus('音频播放失败：'+e.message);}}
@@ -369,12 +367,13 @@ function render(t,controlsUpdated=false){
    if(transition){const a=chapterShot(transition.from,photo,segments,shotFns),b=chapterShot(transition.to,photo,segments,shotFns);pose=blendShots(a,b,u);intensity=lerp(legacyKey(transition.from.kind,transition.from.local,a),legacyKey(transition.to.kind,transition.to.local,b),u);}
    camera.position.set(...pose.position);camera.lookAt(...pose.target);trophy.rotation.y=pose.rotation;
    key.intensity=intensity;
-   const exhibit=awardEvidence(item),end=award&&photo?citationEndFor(activeSegment,full):30;
+   const exhibit=awardEvidence(item),end=award&&(photo||exhibit)?citationEndFor(activeSegment,full):30;
    const shotName=award&&exhibit&&local>=13&&local<end?(item.id==='a15'?((local-13)/Math.max(.1,end-13)<.18?'Opus 4.6 · Claude’s Cycles':(local-13)/Math.max(.1,end-13)<.35?'Opus 5.5 · 财报核对':'Fable 5.2 · 榜单第一'):exhibit.heading+' · 示意'):shot.name;
    $('shot').textContent=full?segment.label+' / '+shotName:shotName;
  }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
- const citationEnd=award&&photo?citationEndFor(segment||{id:selectedId,award:item,start:0,duration:sampleDuration(mode)},full):30;
- const presentation=award?awardPresentation(local,reasonCount(item,photo?'cinema':'stage'),citationEnd,story):null;
+ const citationEnd=award&&(photo||awardEvidence(item))?citationEndFor(segment||{id:selectedId,award:item,start:0,duration:sampleDuration(mode)},full):30;
+ const exhibit=award?awardEvidence(item):null;
+ const presentation=award?awardPresentation(local,exhibit?1:reasonCount(item,'stage'),citationEnd,story):null;
  const openingFade=opening?openingState(local):null;
  const introState=openingFade;
  const outroState=kind==='closing'?closingState(local):null;
@@ -385,8 +384,10 @@ function render(t,controlsUpdated=false){
  const darkness=openingFade?.dark??outroState?.dark??interlude?.dark??0;
  // One texture and one opacity envelope: two text cards can never overlap.
  overlayMaterial.opacity=currentAlpha;
- overlayPlane.position.y=-.018*(1-currentAlpha);
- overlayPlane.scale.setScalar(.992+.008*currentAlpha);
+ // The documentary is a screen-space cutaway, not a panel attached to the award.
+ const introduction=award&&local>=13&&local<citationEnd;
+ overlayPlane.position.y=introduction?0:-.018*(1-currentAlpha);
+ overlayPlane.scale.setScalar(introduction?1:.992+.008*currentAlpha);
  const sceneDuration=segment?.duration??sampleDuration(mode),sceneElapsed=segment?.elapsed??t;
  const h3Elapsed=award&&item.id==='a03'&&local>=13?sceneElapsed-(full?stageOffset(segments,segment,13):13*sceneDuration/30):null;
  updatePlaque(kind,item,local);screen(local,kind,item,theme,logo,photo?'cinema':'stage',citationEnd,{previousSameBrand,story,beats,finaleCuts,h3Elapsed});
@@ -411,7 +412,11 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&!opening?lastCaption:'';
  $('stage').dataset.interludeMotion=String(motionTime);$('stage').dataset.trophyYaw=String(trophy.rotation.y);
  $('stage').dataset.cameraPosition=JSON.stringify(camera.position.toArray());$('stage').dataset.chapterBlend=transition?String(u):'';$('stage').dataset.chapterTextLight=String(transition?.textLight??1);$('stage').dataset.keyLight=String(film?light.key:key.intensity);
- $('stage').dataset.openingChapter=introState?.chapter.id||'';$('stage').dataset.openingTitleVisible=String(Boolean(opening&&currentAlpha>.001));$('stage').dataset.evidence=award&&local>=13&&local<citationEnd&&awardEvidence(item)?item.id:'';$('stage').dataset.evidenceImage=String(Boolean(award&&local>=13&&local<citationEnd&&awardEvidence(item)&&evidenceMedia[item.id]&&item.id!=='a15'));
+ $('stage').dataset.openingChapter=introState?.chapter.id||'';$('stage').dataset.openingTitleVisible=String(Boolean(opening&&currentAlpha>.001));$('stage').dataset.evidence=award&&local>=13&&local<citationEnd&&awardEvidence(item)?item.id:'';$('stage').dataset.evidenceImage=String(Boolean(introduction&&exhibit&&evidenceMedia[item.id]&&item.id!=='a15'&&currentAlpha>.01));
+ const sampleVisible=Boolean(introduction&&exhibit?.id==='a03'&&h3Sample&&Number.isFinite(h3Elapsed)&&h3Elapsed>=0&&h3Elapsed<3&&currentAlpha>.01);
+ $('stage').dataset.introduction=String(Boolean(introduction&&currentAlpha>.01));$('stage').dataset.introductionKind=introduction&&currentAlpha>.01?(sampleVisible?'video':exhibit?'evidence':'custom'):'';
+ const status=award?(introduction&&currentAlpha>.01?(sampleVisible?'官方样片 · 原声':exhibit?'专属介绍 · '+exhibit.heading:'自定义介绍 · 未关联定稿证据'):(local<7?'奖项登场':local<13?'获奖揭晓':'介绍结束 · 奖杯回场')):'';
+ if($('intro-preview-status').textContent!==status)$('intro-preview-status').textContent=status;
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';
  $('stage').dataset.hatchVisible=String(hatch.root.visible);$('stage').dataset.trophyReflection=String(reflection);
@@ -478,13 +483,14 @@ function refreshLibrary(preferred){
 function refreshEditor(){
  const a=currentAward();$('award-title').value=a.title;$('award-winner').value=a.winner;$('award-reason').value=a.reason;$('award-brand').value=a.brand;$('award-theme').value=a.theme;
  refreshLibrary(resolveAwardBrand(a));
+ const e=awardEvidence(a);$('award-intro-status').textContent=e?'已启用专属介绍：'+e.heading+(a.id==='a03'?'（H3 样片需本地导入）':''):'自定义奖项或理由：使用全屏自定义介绍；不会误用其他型号的证据。';
 }
 for(const b of BRANDS)$('award-brand').add(new Option(b,b));
 $('award-select').onchange=()=>{if($('mode').value==='award'&&playing){pauseTransport();$('play').textContent='播放';}selectedId=$('award-select').value;refreshEditor();refreshCues();refreshExportInfo();time=Math.min(time,duration());render(time);};
 for(const [id,key,max] of [['award-title','title',36],['award-winner','winner',36],['award-reason','reason',240]]){
  $(id).addEventListener('change',()=>{
   const a=currentAward(),value=$(id).value.trim();if(!value||value.length>max){$(id).value=a[key];notify('字段不能为空或超长。');return;}
-  a[key]=value;if(key==='winner'){a.brand=resolveAwardBrand(a);refreshEditor();}refreshAwardList();refreshTimeline();saveProject();render(time);
+  a[key]=value;if(key==='winner')a.brand=resolveAwardBrand(a);refreshEditor();refreshAwardList();refreshTimeline();saveProject();render(time);
  });
 }
 $('award-brand').onchange=()=>{const a=currentAward(),requested=$('award-brand').value;a.brand=requested;a.brand=resolveAwardBrand(a);refreshEditor();saveProject();if(a.brand!==requested)notify('已按获奖者名称自动匹配正确品牌：'+a.brand);render(time);};
@@ -493,7 +499,7 @@ function jumpSelected(reveal=false){
  if(recording)return;
  const segment=segments.find(s=>s.id===selectedId);
  $('mode').value='full';
- const target=reveal==='reason'?20:reveal?10:0;
+ const target=reveal==='reason'?18:reveal?10:0;
  let lo=0,hi=segment.duration;
  for(let i=0;i<32;i++){const mid=(lo+hi)/2;if(resolveFrame(segments,segment.start+mid).local<target)lo=mid;else hi=mid;}
  time=segment.start+(target?(lo+hi)/2:0);
@@ -764,7 +770,7 @@ $('import-project').onchange=async e=>{
  pauseTransport();$('play').textContent='播放';backupLock(true);
  try{
   if(file.size>145*1024*1024)throw Error('备份文件过大');
-  const next=validateBackup(JSON.parse(await file.text())),images={};
+  const next=validateBackup(JSON.parse(await file.text())),images={};next.awards=applyProductionBrief(next.awards);
   for(const [brand,data] of Object.entries(next.logos))images[brand]=await decodeImage(data);
   const prepared=await audio.prepareRecords(next.records);
   // Validate/decode everything before writing. Roll back localStorage if the

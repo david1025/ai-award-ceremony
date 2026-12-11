@@ -175,6 +175,10 @@ try {
    for(const s of segments.filter(x=>x.kind==='award')){
     await page.evaluate(t=>window.renderFrame(t),s.start+baseOffset(s.baseDuration,18));
     if(s.id!=='a15')assert.equal(await page.locator('#stage').getAttribute('data-evidence'),s.id); // a15 is intentionally customized earlier
+    assert.equal(await page.locator('#stage').getAttribute('data-introduction'),'true');
+    assert.ok(Number(await page.locator('#stage').getAttribute('data-card-opacity'))>.99);
+    const pixels=await page.locator('#stage canvas').evaluate(src=>{const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);const a=[20,1900].flatMap(px=>[20,1040].map(py=>Array.from(x.getImageData(px,py,1,1).data.slice(0,3))));const d=x.getImageData(100,220,1720,650).data;let bright=0;for(let i=0;i<d.length;i+=4)if(d[i]>140&&d[i+1]>100&&d[i+2]>60)bright++;return {a,bright};});
+    assert.ok(pixels.a.every(rgb=>rgb.every(v=>v<55)),s.id+' documentary fills entire frame');assert.ok(pixels.bright>2000,s.id+' actual composited graphic is visible');
     await saveStage('review/evidence-'+look+'-'+s.id+'.png');
    }
   }
@@ -182,7 +186,7 @@ try {
   await page.fill('#evidence-source','https://example.com/source');await page.selectOption('#evidence-basis','self');
   await page.locator('#evidence-file').setInputFiles({name:'test-evidence.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
   await page.waitForFunction(()=>document.querySelector('#evidence-status').textContent.includes('已导入 test-evidence.png'));
-  await page.evaluate(t=>window.renderFrame(t),start('a01')+baseOffset(22,18));
+  await page.evaluate(t=>window.renderFrame(t),start('a01')+baseOffset(22,16));
   assert.equal(await page.locator('#stage').getAttribute('data-evidence-image'),'true');
   await page.click('#evidence-remove');await page.waitForFunction(()=>document.querySelector('#evidence-status').textContent.includes('未导入截图'));
   await page.selectOption('#look','stage');
@@ -215,6 +219,7 @@ try {
   assert.equal(await page.locator('#stage').getAttribute('data-plaque-subtitle'),'2026 AI AWARDS');
   assert.ok(await logoPixels()<100,'Logo must not reveal prematurely');
   await page.click('#jump-reason');
+  assert.equal(await page.locator('#stage').getAttribute('data-introduction-kind'),'custom');
   assert.equal(await page.locator('#stage').getAttribute('data-award-phase'),'reason');
   assert.equal(await page.locator('#stage').getAttribute('data-reason-visible'),'true');
   assert.equal(await page.locator('#stage').getAttribute('data-logo-visible'),'false');
