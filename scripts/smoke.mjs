@@ -51,7 +51,7 @@ try {
   await saveStage('review/stage-gold.png');
   await page.selectOption('#theme','blue');
   await page.selectOption('#mode','opening');
-  for(const [t,label] of [[3,'舞台启幕'],[10,'荣耀登场'],[18,'方尖碑特写'],[26,'盛典主标题']]){
+  for(const [t,label] of [[3,'奖杯首次亮相'],[10,'荣耀登场'],[18,'方尖碑特写'],[26,'盛典主标题']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
     await saveStage('review/opening-'+t+'.png');
