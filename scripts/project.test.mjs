@@ -142,10 +142,13 @@ test('cinema citation stays visible through speech, then clears before the troph
  assert.ok(Math.abs(returned.position[2]-9.6)<.001);
 });
 test('automatic award duration reserves time for the citation fade and trophy return',()=>{
- const duration=fitDuration(30,'award','a01',{'voice:a01:reason':{duration:12}},t=>t,0);
- assert.ok(duration>30);
- const spokenEndLocal=14.1+12*30/duration;
+ const splitDuration=fitDuration(30,'award','a01',{'voice:a01:reason':{duration:12}},t=>t,0);
+ assert.ok(splitDuration>30);
+ const spokenEndLocal=14.1+12*30/splitDuration;
  assert.ok(spokenEndLocal+.65<=25.5+.01,'reason audio plus hold finishes before the camera return reserve');
+ const legacyDuration=fitDuration(30,'award','a01',{'voice:a01':{duration:28}},t=>t,0);
+ assert.ok(legacyDuration>30);
+ assert.ok(28*30/legacyDuration<=24.85+.01,'legacy full-segment narration also leaves room for the camera return');
 });
 
 import {buildAudioPlan,stageOffset,validateMix} from '../src/project/audio-plan.js';
