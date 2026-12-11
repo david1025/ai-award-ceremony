@@ -1,7 +1,8 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile as fsWriteFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile as fsWriteFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+const {version:appVersion}=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort'],{stdio:'inherit'});
 let browser;
 try {
@@ -17,8 +18,8 @@ try {
     await fsWriteFile(path,Buffer.from(data.slice(data.indexOf(',')+1),'base64'));
   };
   assert.equal(await page.locator('#look').inputValue(),'cinema');
-  assert.equal(await page.locator('#app-version').innerText(),'V0.3.0');
-  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.3.0');
+  assert.equal(await page.locator('#app-version').innerText(),'V'+appVersion);
+  assert.equal(await page.locator('html').getAttribute('data-app-version'),appVersion);
   await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
