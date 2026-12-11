@@ -63,7 +63,7 @@ const overlayScene=new T.Scene(),overlayCamera=new T.OrthographicCamera(-1,1,1,-
 const overlayMaterial=new T.ShaderMaterial({
  uniforms:{currentMap:{value:overlayTex},previousMap:{value:transitionTex},mixProgress:{value:1},opacity:{value:1}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:'uniform sampler2D currentMap;uniform sampler2D previousMap;uniform float mixProgress;uniform float opacity;varying vec2 vUv;void main(){vec4 oldCard=texture2D(previousMap,vUv);vec4 newCard=texture2D(currentMap,vUv);vec4 card=mix(oldCard,newCard,mixProgress);gl_FragColor=vec4(card.rgb,card.a*opacity);}',
+ fragmentShader:'uniform sampler2D currentMap;uniform sampler2D previousMap;uniform float mixProgress;uniform float opacity;varying vec2 vUv;void main(){vec4 oldCard=texture2D(previousMap,vUv);vec4 newCard=texture2D(currentMap,vUv);vec4 card=mix(oldCard,newCard,mixProgress);gl_FragColor=vec4(card.rgb,card.a*opacity);\n#include <colorspace_fragment>}',
  transparent:true,depthTest:false,depthWrite:false,toneMapped:false
 });
 const overlayPlane=new T.Mesh(new T.PlaneGeometry(2,2),overlayMaterial);
