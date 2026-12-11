@@ -130,7 +130,7 @@ function screen(t,mode,award,theme,logo,look='stage',citationEnd=30,options={}){
   :opening?.graphicTime??(mode==='award'?q:mode==='intro'?interludeState(mode,t).graphicTime:mode==='closing'?closingState(t).graphicTime:q);
  const ledKey=JSON.stringify([ledTime,mode,theme,award]);
  const evidenceId=mode==='opening'?({table:'a05',test:'a04',sound:'a03'}[chapter?.id]):mode==='award'&&awardEvidence(award)?award.id:null;
- const sampleFrame=evidenceId==='a03'&&h3Sample&&Number.isFinite(options.h3Elapsed)?h3Sample.frames[frameIndex(options.h3Elapsed)]:null;
+ const sampleFrame=evidenceId==='a03'&&h3Sample&&Number.isFinite(options.h3Elapsed)&&options.h3Elapsed>=0&&options.h3Elapsed<3?h3Sample.frames[frameIndex(options.h3Elapsed)]:null;
  const media=sampleFrame?{image:sampleFrame,record:{official:true,source:H3_SOURCE,date:'2026-12-11'}}:evidenceMedia[evidenceId];
  const overlayKey=JSON.stringify([overlayTime,mode,award,logoRevision,look,citationEnd,options,evidenceRevision,evidenceId,mode==='closing'?awards:null]);
  if(ledKey!==lastLedKey){lastLedKey=ledKey;ctx.setTransform(2,0,0,2,0,0);drawLED(ctx,ledTime,mode,theme,award,logo);screenTex.needsUpdate=true;}
@@ -373,7 +373,7 @@ function render(t,controlsUpdated=false){
    camera.position.set(...pose.position);camera.lookAt(...pose.target);trophy.rotation.y=pose.rotation;
    key.intensity=intensity;
    const exhibit=awardEvidence(item),end=award&&photo?citationEndFor(activeSegment,full):30;
-   const shotName=award&&exhibit&&local>=13&&local<end?(item.id==='a15'?((local-13)/Math.max(.1,end-13)<.52?'Opus 4.6 · Claude’s Cycles':'Opus 5.5 · 财报核对'):exhibit.heading+' · 示意'):shot.name;
+   const shotName=award&&exhibit&&local>=13&&local<end?(item.id==='a15'?((local-13)/Math.max(.1,end-13)<.18?'Opus 4.6 · Claude’s Cycles':(local-13)/Math.max(.1,end-13)<.35?'Opus 5.5 · 财报核对':'Fable 5.2 · 榜单第一'):exhibit.heading+' · 示意'):shot.name;
    $('shot').textContent=full?segment.label+' / '+shotName:shotName;
  }else{key.intensity=90;if(!controlsUpdated)controls.update();$('shot').textContent=kind==='asset'?'奖杯素材审核':'主舞台审核';}
  const citationEnd=award&&photo?citationEndFor(segment||{id:selectedId,award:item,start:0,duration:sampleDuration(mode)},full):30;
@@ -414,7 +414,7 @@ function render(t,controlsUpdated=false){
  $('stage').dataset.caption=cinematic&&narration.settings.subtitles&&(!opening||local>=10)?lastCaption:'';
  $('stage').dataset.interludeMotion=String(motionTime);$('stage').dataset.trophyYaw=String(trophy.rotation.y);
  $('stage').dataset.cameraPosition=JSON.stringify(camera.position.toArray());$('stage').dataset.chapterBlend=transition?String(u):'';$('stage').dataset.chapterTextLight=String(transition?.textLight??1);$('stage').dataset.keyLight=String(photo?light.key:key.intensity);
- $('stage').dataset.openingChapter=introState?.chapter.id||'';$('stage').dataset.evidence=award&&local>=13&&local<citationEnd&&awardEvidence(item)?item.id:'';$('stage').dataset.evidenceImage=String(Boolean(award&&local>=13&&local<citationEnd&&awardEvidence(item)&&evidenceMedia[item.id]&&item.id!=='a15'&&(item.id!=='a09'||(local-13)/Math.max(.1,citationEnd-13)<.5)));
+ $('stage').dataset.openingChapter=introState?.chapter.id||'';$('stage').dataset.evidence=award&&local>=13&&local<citationEnd&&awardEvidence(item)?item.id:'';$('stage').dataset.evidenceImage=String(Boolean(award&&local>=13&&local<citationEnd&&awardEvidence(item)&&evidenceMedia[item.id]&&item.id!=='a15'));
  $('stage').dataset.openingReveal=opening?String(openingState(local).reveal):'';
  $('stage').dataset.hatchAperture=mechanicalState?String(mechanicalState.aperture):'';
  $('stage').dataset.hatchVisible=String(hatch.root.visible);$('stage').dataset.trophyReflection=String(reflection);

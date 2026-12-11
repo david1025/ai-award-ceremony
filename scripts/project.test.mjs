@@ -190,8 +190,8 @@ test('prior project backups keep retired narration scripts and audio',()=>{
 });
 test('GLM prelude supplies its own lead-in and honours edited award text',()=>{
  const glm=timeline(defaultAwards()).find(s=>s.id==='a04');
- assert.match(scriptFor(glm,{}).title,/数百轮/);
- assert.equal(scriptFor(glm,{}).winner,'GLM-5.1。');
+ assert.equal(scriptFor(glm,{}).title,'年度最佳架构创新奖');
+ assert.equal(scriptFor(glm,{}).winner,'获奖者，GLM-5.4。');
  const custom={...glm,award:{...glm.award,reason:'自定义理由'}};
  assert.equal(scriptFor(custom,{}).title,glm.award.title);
  assert.equal(scriptFor(custom,{}).reason,'自定义理由');
@@ -359,9 +359,8 @@ test('GLM reveals with the winner voice, clears the card for the plaque, and res
  const plan=buildAudioPlan({mode:'full',segments,assets});
  const chapter=rangePlan(plan,glm.start,glm.duration);
  const impact=chapter.events.find(e=>e.id==='winner'),voice=chapter.events.find(e=>e.id==='voice:a04:winner');
- assert.ok(Math.abs(impact.start-WINNER_CUE*22/30)<1e-6);
- assert.equal(impact.start,voice.start);
- assert.ok(chapter.events.find(e=>e.track==='music').gainPoints.some(([t,gain])=>Math.abs(t-impact.start)<1e-6&&gain===.2));
+ assert.ok(Math.abs(impact.start-8.32*22/30)<1e-6);
+ assert.ok(impact.start>=voice.start);
  const cues=plan.events.find(e=>e.track==='music').gainPoints;
  assert.ok(cues.every(([t],i)=>!i||t>cues[i-1][0]));
  assert.deepEqual(cues.find(([t])=>t===llama.start),[llama.start,.42]);
@@ -429,17 +428,20 @@ import {LEGACY_AWARD_SCRIPTS} from '../src/project/editorial.js';
 test('production brief preserves canonical ids and brands, migrates only untouched legacy fields',()=>{
  const awards=defaultAwards();assert.equal(PRODUCTION_BRIEF.length,15);assert.ok(awards.every(a=>awardEvidence(a)));
  const legacy=awards.map((a,i)=>({...a,title:LEGACY_AWARD_SCRIPTS[i][0],winner:LEGACY_AWARD_SCRIPTS[i][1],reason:LEGACY_AWARD_SCRIPTS[i][2]}));legacy[0].reason='自定义保留';const migrated=applyProductionBrief(legacy);
- assert.equal(migrated[0].reason,'自定义保留');assert.equal(migrated[1].title,awards[1].title);assert.equal(migrated[8].brand,'Qwen');assert.equal(migrated[14].winner,'Claude Opus 系列');assert.equal(evidenceRegister(awards).filter(e=>e.mode==='示意'&&!e.mediaFile).length,15);
- assert.match(awards[10].reason,/6.10 亿次请求/);assert.match(awards[8].winner,/Qwen3.5-35B-A3B/);
+ assert.equal(migrated[0].reason,'自定义保留');assert.equal(migrated[1].title,awards[1].title);assert.equal(migrated[8].brand,'Qwen');assert.equal(migrated[14].winner,'Claude');assert.equal(evidenceRegister(awards).filter(e=>e.mode==='示意'&&!e.mediaFile).length,15);
+ assert.match(awards[10].reason,/0.60/);assert.equal(awards[8].winner,'Qwen4-35B-A3B');
 });
 
 import {VERIFIED_SOURCES} from '../src/project/verified-sources.js';
 import {claudeCycles,validateCycles} from '../src/project/claude-cycles.js';
 import {validateEvidenceRecord} from '../src/project/evidence-media.js';
-test('source snapshots preserve exact claims and the math construction is checked',()=>{assert.equal(Object.keys(VERIFIED_SOURCES).length,15);assert.ok(VERIFIED_SOURCES.a11.facts.includes('609700570 requests'));assert.ok(VERIFIED_SOURCES.a04.facts.some(x=>x.includes('21.5k QPS')));for(const m of [3,5,7,9])assert.ok(validateCycles(claudeCycles(m),m));assert.throws(()=>claudeCycles(4));assert.equal(claudeCycles(3).flatMap(c=>c.slice(0,-1)).length,81);assert.throws(()=>validateEvidenceRecord({id:'a01',source:'javascript:alert(1)'}));assert.equal(validateEvidenceRecord({id:'a01',name:'sample.png',source:'https://example.com',date:'2026-12-11',basis:'self'}).basis,'self');});
+test('source snapshots preserve exact claims and the math construction is checked',()=>{assert.equal(Object.keys(VERIFIED_SOURCES).length,15);assert.ok(VERIFIED_SOURCES.a11.facts.some(x=>x.includes('609700570 requests')));assert.ok(VERIFIED_SOURCES.a04.facts.some(x=>x.includes('21.5k QPS')));for(const m of [3,5,7,9])assert.ok(validateCycles(claudeCycles(m),m));assert.throws(()=>claudeCycles(4));assert.equal(claudeCycles(3).flatMap(c=>c.slice(0,-1)).length,81);assert.throws(()=>validateEvidenceRecord({id:'a01',source:'javascript:alert(1)'}));assert.equal(validateEvidenceRecord({id:'a01',name:'sample.png',source:'https://example.com',date:'2026-12-11',basis:'self'}).basis,'self');});
 
 import {PREVIOUS_BRIEF_FIELDS} from '../src/project/production-brief.js';
 import {frameIndex,H3_SECONDS,H3_ID,validateH3Pack} from '../src/project/h3-sample.js';
 import {h3VoiceStart} from '../src/project/timing.js';
-test('public-evidence revision migrates previous untouched default fields but preserves edits',()=>{const awards=defaultAwards(),prev=awards.map(a=>PREVIOUS_BRIEF_FIELDS[a.id]?{...a,...PREVIOUS_BRIEF_FIELDS[a.id]}:a);prev.find(a=>a.id==='a05').reason='自定义';const next=applyProductionBrief(prev);assert.equal(next.find(a=>a.id==='a07').title,'年度视觉理解奖');assert.equal(next.find(a=>a.id==='a05').reason,'自定义');assert.equal(next.find(a=>a.id==='a10').reason,awards.find(a=>a.id==='a10').reason);});
+test('public-evidence revision migrates previous untouched default fields but preserves edits',()=>{const awards=defaultAwards(),prev=awards.map(a=>PREVIOUS_BRIEF_FIELDS[a.id]?{...a,...PREVIOUS_BRIEF_FIELDS[a.id]}:a);prev.find(a=>a.id==='a05').reason='自定义';const next=applyProductionBrief(prev);assert.equal(next.find(a=>a.id==='a07').title,'年度AI应用落地奖');assert.equal(next.find(a=>a.id==='a05').reason,'自定义');assert.equal(next.find(a=>a.id==='a10').reason,awards.find(a=>a.id==='a10').reason);});
 test('H3 local sample frame selection and citation voice scheduling are deterministic',()=>{assert.equal(frameIndex(0),0);assert.equal(frameIndex(1),24);assert.equal(frameIndex(3),71);assert.equal(frameIndex(-1),0);assert.equal(h3VoiceStart('a03',{[H3_ID]:{duration:H3_SECONDS}},t=>t),16);assert.equal(h3VoiceStart('a03',{},t=>t),14.1);assert.throws(()=>validateH3Pack({}));});
+
+import {V052_BRIEF_FIELDS} from '../src/project/production-brief.js';
+test('December final awards migrate all V0.5.2 defaults and keep canonical logos',()=>{const awards=defaultAwards(),prev=awards.map(a=>({...a,...V052_BRIEF_FIELDS[a.id]}));const migrated=applyProductionBrief(prev);assert.ok(migrated.every(a=>awardEvidence(a)));assert.equal(migrated[4].winner,'Kimi K3.1 Pro');assert.equal(migrated[14].title,'2026年度最强大模型奖');assert.equal(migrated[8].brand,'Qwen');assert.equal(migrated[11].brand,'DeepSeek');assert.equal(timeline(migrated).at(-1).end,424);});

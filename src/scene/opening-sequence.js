@@ -6,10 +6,10 @@ export const OPENING_DURATION=22;
 export const INTRO_DURATION=4;
 export const CLOSING_DURATION=38;
 export const OPENING_CHAPTERS=[
- {id:'table',start:0,end:4,name:'中文会议记录 → 表格',title:'周五交初稿',eyebrow:'Kimi Agent',sub:'示意'},
- {id:'test',start:4,end:7,name:'修改 → 测试 → 瓶颈',title:'测试继续',eyebrow:'GLM-5.1',sub:'示意'},
+ {id:'table',start:0,end:4,name:'开放权重的新高度',title:'开放权重榜首',eyebrow:'Kimi K3.1 Pro',sub:'示意'},
+ {id:'test',start:4,end:7,name:'循环计算的探索',title:'Loop Transformer',eyebrow:'GLM-5.4',sub:'示意'},
  {id:'sound',start:7,end:10,name:'原生声画生成',title:'画面与立体声',eyebrow:'MiniMax H3',sub:'流程示意 · 原声待补'},
- {id:'exhibits',start:10,end:16,name:'三件展品',title:'三件作品',eyebrow:'2026 / THE YEAR IN AI',sub:'表格 · 测试 · 声画'},
+ {id:'exhibits',start:10,end:16,name:'三件展品',title:'三件作品',eyebrow:'2026 / THE YEAR IN AI',sub:'开放权重 · 循环计算 · 声画'},
  {id:'title',start:16,end:22,name:'盛典主标题',title:'2026 AI 大模型年度颁奖盛典',eyebrow:'0xAI / PRESENTS',sub:'AI MODEL AWARDS'}
 ];
 function cardAlpha(t,start,end,delay=0,fadeIn=.7,fadeOut=.75){

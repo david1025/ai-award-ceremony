@@ -35,77 +35,83 @@ export const VERIFIED_SOURCES={
   },
   "a03": {
     "id": "a03",
-    "status": "官方 T2VA 样片已收到（用户提供文件）",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
       "https://github.com/MiniMax-AI/MiniMax-H3/blob/main/assets/t2va.mp4",
+      "https://arxiv.org/abs/2612.11484",
+      "https://artificialanalysis.ai/models/minimax-m4",
       "https://github.com/MiniMax-AI/MiniMax-H3/blob/main/scripts/readme/reproducible-768p-t2va-request.sh",
       "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE"
     ],
     "facts": [
-      "用户提供 t2va.mp4：1344×768，24fps，10.125s，AAC 32kHz stereo",
-      "SHA256 d66903241362e224085cc93f7a5e70fba6ab378d0ac6ff6af83acf2559849a42",
-      "本地剪辑 4.5–7.5 秒；模型许可与第三方素材再发布权须核验"
+      "H3 官方 T2VA 样片（本地包，使用权待核验）",
+      "M4 技术论文：2.74T total / 66B active / 1M context",
+      "AA M4 Max 47；不以论文 open-weight 表述代替实际权重发布状态"
     ],
-    "missing": "本地导入官方样片；公开发布前确认使用权，不需生成额度",
+    "missing": "本地官方样片需确认公开使用依据",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a04": {
     "id": "a04",
-    "status": "官方实验已核对",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
+      "https://z.ai/blog/glm-5.4",
+      "https://z.ai/blog/glm-5.1",
       "https://z.ai/blog/glm-5.1?trk=public_profile__posts-text",
       "https://huggingface.co/zai-org/GLM-5.1/blob/main/README.md"
     ],
     "facts": [
-      "SIFT-1M / Recall ≥ 95%",
-      "600+ iterations；6,000+ tool calls",
-      "21.5k QPS；50-turn best 3,547 QPS"
+      "2026-11-23 GLM-5.4：首款 Loop Transformer 旗舰",
+      "GLM-5.1 历史实验：600+ iterations、21.5k QPS、SIFT-1M Recall≥95%；不是5.4成绩"
     ],
-    "missing": "原始实验逐轮数据未下载；可用官方公布关键值重绘，不把 3,547 当成本轮初值",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a05": {
     "id": "a05",
-    "status": "公开办公评测与产品能力",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
+      "https://artificialanalysis.ai/leaderboards/models",
+      "https://artificialanalysis.ai/models/kimi-k3-1-pro",
+      "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
       "https://www.kimi.com/en/blog/kimi-k2-5",
       "https://www.kimi.com/en/help/docs-and-sheets/docs-and-sheets-overview"
     ],
     "facts": [
-      "K2.5 相对 K2 Thinking：AI Office Bench +59.3%（官方正文，非绝对分数）",
-      "官方图像替代文字与正文有差异，以正文为准",
-      "General Agent Bench +24.3%（官方正文）"
+      "2026-12-11 AA 开放权重榜第1：47分",
+      "Kimi K3.1-Pro License；不是 Apache/MIT"
     ],
-    "missing": "无需新增实测；保留公开来源和评测口径",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a06": {
     "id": "a06",
-    "status": "官方产品定位；编辑风格奖",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
-      "https://help.x.com/en/using-x/about-grok"
+      "https://help.x.com/en/using-x/about-grok",
+      "https://grok.com/help/models-and-usage/grok-4-7"
     ],
     "facts": [
-      "幽默与鲜明表达；不作量化排名"
+      "Grok 产品个性为编辑奖；4.7 官方帮助页描述其为 Grok Build 编程及知识工作模型，不能据此认定聊天版本幽默第一"
     ],
-    "missing": "无需新增实测；保留公开来源和评测口径",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a07": {
     "id": "a07",
-    "status": "官方视觉计数评测",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
+      "https://www.tencent.com/zh-cn/tencent-launches-hy4-flash-to-power-high-speed-cost-efficient-ai-deployment-for-everyday-workflows/",
       "https://huggingface.co/tencent/Hy4/blob/main/README_CN.md"
     ],
     "facts": [
-      "CountBenchQA 4-shot：Hy4 Base 90.6；Hy4 flash Base 86.6",
-      "非图表推理；非端侧产品得分"
+      "Hy4 flash 官方发布：WorkBuddy、元宝、企业微信、QQ、ima、TokenHub、Marvis"
     ],
-    "missing": "无需新增实测；保留公开来源和评测口径",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
@@ -128,50 +134,55 @@ export const VERIFIED_SOURCES={
   },
   "a09": {
     "id": "a09",
-    "status": "官方模型卡与网页生成评测",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "https://huggingface.co/blog/qwen4",
+      "https://artificialanalysis.ai/models/qwen4-35b-a3b",
       "https://huggingface.co/Qwen/Qwen3.6-27B",
       "https://huggingface.co/Qwen/Qwen3.5-35B-A3B"
     ],
     "facts": [
-      "QwenWebBench（内部 Elo）：Qwen3.6-27B 1487；Qwen3.5-27B 1068",
-      "Qwen3.5-35B-A3B：35B total / 3B activated"
+      "2026-12-04 发布；12-07 MTP更新",
+      "35B total / ~3B active / 1M context；Apache 2.0",
+      "AA Xhigh 25；4B–40B 同规模开放权重中位数11（英文页当日快照）"
     ],
-    "missing": "无需新增实测；保留公开来源和评测口径",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a10": {
     "id": "a10",
-    "status": "Google 2026-05-19 发布评测",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
-      "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-5/"
+      "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-5/",
+      "https://deepmind.google/models/gemini/",
+      "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/",
+      "https://artificialanalysis.ai/models/gemini-4-neon",
+      "https://www.reuters.com/technology/google-launches-gemini-4-carbon-ai-model-with-cybersecurity-focus-2026-10-28/"
     ],
     "facts": [
-      "Terminal-Bench 2.1 76.2%",
-      "MCP Atlas 83.6%",
-      "GDPval-AA 1656 Elo",
-      "官方发布时点，非年底最新排名"
+      "2026-05-19 3.5 Flash；2026-10-28 Carbon 发布（平台上线日期可能不同）；2026-11-18 Neon",
+      "AA Neon Xhigh 62（12-11快照）；发布时61；不可把旧版指数直接拼接"
     ],
-    "missing": "无需新增实测；保留公开来源和评测口径",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
   "a11": {
     "id": "a11",
-    "status": "历史周榜精确行已核对",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
+      "https://artificialanalysis.ai/providers/deepseek",
+      "https://api-docs.deepseek.com/quick_start/pricing/",
       "https://statvero.tech/models/usage/"
     ],
     "facts": [
-      "deepseek/deepseek-v4.1-flash-20260910",
-      "609700570 requests",
-      "23475740355117 tokens",
-      "2026-10-16—2026-10-22 UTC",
-      "2026-10-23 captured；top20 cohort；OpenRouter CC BY 4.0",
-      "snapshot f4bc9bc364105eabda3145e40069c2038b28a7c2bf660894c8728d07961630be"
+      "AA Max 32；DeepSeek 官方提供端点平均评测任务 $0.60（12-11）",
+      "609700570 requests：2026-10-16—22 UTC，0910版独立历史周榜，不是1017版",
+      "性价比为编辑奖，不宣称所有模型最低成本或最高比值"
     ],
-    "missing": "已保存数据行；不需用户再截图",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
@@ -194,17 +205,16 @@ export const VERIFIED_SOURCES={
   },
   "a13": {
     "id": "a13",
-    "status": "官方评估口径；无需新增实测",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
+      "https://deploymentsafety.openai.com/gpt-6-2-chatgpt/safety-overview",
       "https://deploymentsafety.openai.com/gpt-6-2-astra-sol/hallucinations"
     ],
     "facts": [
-      "2026-11-17",
-      "1,000 份去标识历史报错对话",
-      "按含至少一项重大错误的响应比例计；越低越好",
-      "非全量 ChatGPT 错误率"
+      "GPT-6.2 Astra (Max) AA 62；同属领先梯队",
+      "官方历史错误样本评估，不代表总体错误率；遗憾为编辑观点"
     ],
-    "missing": "无需新增实测；保留公开来源和评测口径",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   },
@@ -224,18 +234,22 @@ export const VERIFIED_SOURCES={
   },
   "a15": {
     "id": "a15",
-    "status": "原论文及财报测试说明已核对",
+    "status": "年度定稿证据 · 2026-12-11",
     "urls": [
+      "https://artificialanalysis.ai/leaderboards/models",
+      "https://artificialanalysis.ai/models/claude-fable-5-2",
+      "https://llmbenchmark.ai/benchmarks/aa-hle",
       "https://cs.stanford.edu/~knuth/papers/claude-cycles.pdf",
       "https://www.anthropic.com/claude-opus-5-5",
       "https://claude.com/resources/articles/using-claude-opus-5-5-as-your-daily-driver-for-knowledge-work"
     ],
     "facts": [
-      "Knuth 2026-02-28；修订 2026-04-14",
-      "odd m>1；3 directed Hamiltonian cycles",
-      "Opus 5.5 财报测试逐项核对数字和引文"
+      "AA Fable 5.2 Max 默认回退：65，134款模型中第一（12-11）",
+      "HLE（AA run）74.3%，LLMBenchmark 12-11 第一；不是 HLE-Diamond",
+      "Knuth 2026-02-28；修订 2026-04-14；odd m>1；3 directed Hamiltonian cycles（Opus 4.6）",
+      "Opus 5.5 财报测试为独立历史成果"
     ],
-    "missing": "论文构造可独立实现并校验；财报原报告未公开取得，不虚构",
+    "missing": "无需追加实测；榜单为日期快照",
     "checked": "2026-12-11",
     "assetType": "公开资料事实摘录（非截图）"
   }

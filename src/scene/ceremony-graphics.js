@@ -584,7 +584,7 @@ function closingCard(c,t,awards,look){
   c.fillStyle='#cba36b';c.fillRect(x-55,154,110,1.5);
   if(k.id==='thanks'){
    text(c,'致敬每一次推进',x,252,max,48,'#fff0d7','700');
-   text(c,'一张表 · 一段声画 · 三条路线',x,319,max,26,'#e7c38b','500');
+   text(c,'开放权重 · 架构探索 · 智能新高度',x,319,max,26,'#e7c38b','500');
   }else{
    text(c,'2027',x,260,max,105,'#fff0d7','700');
    text(c,'我们明年再见',x,325,max,38,'#fff0d7','600');

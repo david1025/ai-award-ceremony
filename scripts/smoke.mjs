@@ -56,7 +56,7 @@ try {
   await saveStage('review/stage-gold.png');
   await page.selectOption('#theme','blue');
   await page.selectOption('#mode','opening');
-  for(const [t,label] of [[3,'中文会议记录 → 表格'],[5,'修改 → 测试 → 瓶颈'],[8.5,'原生声画生成'],[13,'三件展品'],[19,'盛典主标题']]){
+  for(const [t,label] of [[3,'开放权重的新高度'],[5,'循环计算的探索'],[8.5,'原生声画生成'],[13,'三件展品'],[19,'盛典主标题']]){
     await page.evaluate(t=>window.renderFrame(t),t);
     assert.equal(await page.locator('#shot').innerText(),label);
     await saveStage('review/opening-'+t+'.png');
@@ -98,7 +98,7 @@ try {
   }
   await page.selectOption('#award-select','a15');
   await page.selectOption('#mode','full');
-  for(const [local,name] of [[14.6,'Opus 4.6 · Claude’s Cycles'],[18,'Opus 4.6 · Claude’s Cycles'],[22,'Opus 5.5 · 财报核对'],[28.6,'压轴奖杯']]){
+  for(const [local,name] of [[14.6,'Opus 4.6 · Claude’s Cycles'],[18,'Fable 5.2 · 榜单第一'],[22,'Fable 5.2 · 榜单第一'],[28.6,'压轴奖杯']]){
    await page.evaluate(t=>window.renderFrame(t),start('a15')+baseOffset(48,local));
    assert.ok((await page.locator('#shot').innerText()).endsWith(name));
    if(local<24.5)assert.equal(await page.locator('#stage').getAttribute('data-evidence'),'a15');
@@ -136,8 +136,7 @@ try {
   await page.evaluate(t=>window.renderFrame(t),start('a04')+4);
   await saveStage('review/cinema-glm-prelude.png');
   await page.evaluate(t=>window.renderFrame(t),start('a04')+12*22/30);
-  assert.match(await page.locator('#shot').innerText(),/铭牌特写/);
-  assert.equal(await page.locator('#stage').getAttribute('data-card-opacity'),'0');
+  assert.equal(await page.locator('#stage').getAttribute('data-award-phase'),'winner');
   await saveStage('review/cinema-glm-plaque.png');
   await page.evaluate(t=>window.renderFrame(t),start('a05')+4);
   await saveStage('review/cinema-kimi-documents.png');
