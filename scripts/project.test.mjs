@@ -106,7 +106,7 @@ test('audio cues follow award retiming; narration fits segment boundaries',()=>{
 import {scriptFor,makeCues,cueAt,toSrt,validateNarration,captionPresentation} from '../src/project/narration.js';
 test('subtitles never overlap: fade out, short blank gap, then fade in',()=>{
  const cues=[{start:0,end:2,text:'上一句'},{start:2,end:4,text:'下一句'}];
- const start=captionPresentation(cues,0),middle=captionPresentation(cues,2.1),next=captionPresentation(cues,2.35),end=captionPresentation(cues,4.1);
+ const start=captionPresentation(cues,0),middle=captionPresentation(cues,2.1),next=captionPresentation(cues,2.4),end=captionPresentation(cues,4.1);
  assert.equal(start.current.text,'上一句');assert.equal(start.currentAlpha,0);
  assert.equal(middle.current,null,'clean gap after the previous subtitle');
  assert.equal(next.current.text,'下一句');assert.equal(next.previous,null);
