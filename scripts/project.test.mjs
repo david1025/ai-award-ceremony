@@ -343,10 +343,11 @@ test('cinema trophy stays centred until the entire award title has faded',()=>{
  assert.ok(cinemaAwardShot(10).target[0]<-1.8);
 });
 test('cinema citation renders only one heading, with centred body and visible page number',()=>{
- const drawn=[],ctx=new Proxy({font:'',measureText(s){return {width:Array.from(s).length*24};},fillText(s,x,y){drawn.push({s,x,y});},createLinearGradient(){return {addColorStop(){}};}},{get(target,key){return key in target?target[key]:()=>{};}});
+ const drawn=[],rects=[],ctx=new Proxy({font:'',measureText(s){return {width:Array.from(s).length*24};},fillText(s,x,y){drawn.push({s,x,y});},fillRect(x,y,w,h){rects.push({x,y,w,h});},createLinearGradient(){return {addColorStop(){}};}},{get(target,key){return key in target?target[key]:()=>{};}});
  drawOverlay(ctx,18,'award',{winner:'Claude',reason:'测试获奖理由'.repeat(30)},null,[],'cinema',24.5);
  assert.equal(drawn.filter(d=>d.s.includes('CITATION')).length,1);
  assert.ok(!drawn.some(d=>d.s.includes('获奖者')||d.s.includes('Claude')));
  assert.ok(drawn.every(d=>d.x===CINEMA_REASON_LAYOUT.centerX));
  assert.ok(drawn.some(d=>d.y===470),'page number is outside the body clipping area');
+ assert.deepEqual(rects.find(r=>r.y===161),{x:CINEMA_REASON_LAYOUT.centerX-55,y:161,w:110,h:1});
 });

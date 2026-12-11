@@ -201,7 +201,7 @@ const CINEMA_KEYS=[
 const REVEAL_KEYS=[
  {t:0,p:[0,2.8,9.6],q:[0,1.48,0]},
  {t:7,p:[0,2.8,9.6],q:[0,1.48,0]},
- {t:8.1,p:[.25,1.83,6.9],q:[-1.88,1.49,0]},
+ {t:8.1,p:[.25,1.83,6.9],q:[-1.94,1.49,0]},
  {t:13,p:[.12,1.74,6.15],q:[-1.92,1.48,0]},
  {t:17,p:[-.25,2.3,6.7],q:[-.68,1.48,0]},
  {t:22,p:[-.5,2.5,7.7],q:[-.20,1.48,0]},
@@ -323,7 +323,7 @@ function cinematicCard(c,t,award,logo,citationEnd=30){
   c.save();
   c.globalAlpha=sectionAlpha;
   text(c,'获奖理由  /  CITATION',layout.centerX,140,layout.maxWidth,25,'#e8c58a','600');
-  c.fillStyle='#cba36b';c.fillRect(layout.centerX-35,161,70,1);
+  c.fillStyle='#cba36b';c.fillRect(layout.centerX-55,161,110,1);
   const lines=pages[index],reasonLayout=cinemaReasonLayout(lines.length);
   // A hard clip is the final safety net for unusually long imported scripts.
   c.save();c.globalAlpha=pageAlpha;c.beginPath();c.rect(layout.left,205,layout.maxWidth,190);c.clip();
