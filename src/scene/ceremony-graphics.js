@@ -26,7 +26,7 @@ export function awardPresentation(t,count=1){
  // let the citation take over without a second empty beat.
  const gap=phase==='title'?0:phase==='winner'?Math.min(1.1,span*.22):0;
  const fadeIn=phase==='winner'?.22:phase==='reason'?.42:.65;
- const fadeOut=phase==='winner'?.24:.72;
+ const fadeOut=phase==='winner'?.24:phase==='title'?.9:.72;
  const alpha=cardAlpha(t,start,end,gap,fadeIn,fadeOut);
  return {phase,index,alpha,winnerVisible:phase==='winner'&&alpha>.01,reasonVisible:phase==='reason'&&alpha>.01};
 }
@@ -101,12 +101,21 @@ function needsLogoBackdrop(im){
  if(!im)return false;if(logoContrastCache.has(im))return logoContrastCache.get(im);
  let result=false;try{const cv=document.createElement('canvas');cv.width=cv.height=64;const ctx=cv.getContext('2d',{willReadFrequently:true});const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,r=64/Math.max(w,h);ctx.drawImage(im,(64-w*r)/2,(64-h*r)/2,w*r,h*r);result=logoBackdrop(ctx.getImageData(0,0,64,64).data);}catch{}logoContrastCache.set(im,result);return result;
 }
-function logoFit(c,im,x,y,w,h){
+function logoBounds(im,x,y,w,h){
  const iw=im?.naturalWidth||im?.width,ih=im?.naturalHeight||im?.height;
- if(!iw||!ih)return false;
- const r=Math.min(w/iw,h/ih);
+ if(!iw||!ih)return null;
+ const r=Math.min(w/iw,h/ih),width=iw*r,height=ih*r;
+ return {x:x+(w-width)/2,y:y+(h-height)/2,width,height};
+}
+function logoFit(c,im,x,y,w,h,padding=9){
+ const bounds=logoBounds(im,x,y,w,h);if(!bounds)return false;
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
- c.drawImage(im,x+(w-iw*r)/2,y+(h-ih*r)/2,iw*r,ih*r);return true;
+ if(needsLogoBackdrop(im)){
+  c.save();c.fillStyle='#fffdf8';
+  c.fillRect(bounds.x-padding,bounds.y-padding,bounds.width+padding*2,bounds.height+padding*2);
+  c.restore();
+ }
+ c.drawImage(im,bounds.x,bounds.y,bounds.width,bounds.height);return true;
 }
 export function wrapReason(c,value,maxWidth,size=21){
  c.font='500 '+size+'px "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif';
@@ -251,7 +260,7 @@ function cinematicCard(c,t,award,logo){
   c.fillStyle='#d0a568';c.fillRect(77,126,366,1);
   // The winner's name gets the impact beat. The logo and laurels follow it,
   // so the brightest asset can never steal the first-read moment.
-  const hasLogo=Boolean(logo&&(logo.naturalWidth||logo.width));
+  const hasLogo=Boolean(logoBounds(logo,180,160,160,104));
   const reveal=clamp01((t-8.1)/.20);
   const logoAlpha=easeOut((t-8.34)/.28);
   const bump=1+.035*Math.sin(Math.PI*clamp01((t-8.1)/.34))*(1-clamp01((t-8.1)/.34));
@@ -260,8 +269,7 @@ function cinematicCard(c,t,award,logo){
   c.globalAlpha=reveal;drawWinnerName(c,award.winner,hasLogo,'cinema');c.restore();
   if(logoAlpha>0&&hasLogo){
    c.save();c.globalAlpha=logoAlpha;
-   if(needsLogoBackdrop(logo)){c.fillStyle='#fff';c.fillRect(168,150,184,124);}
-   logoFit(c,logo,180,160,160,104);
+   logoFit(c,logo,180,160,160,104,10);
    laurel(c,55,layout.laurelY,1,.42);laurel(c,465,layout.laurelY,-1,.42);
    c.fillStyle='#d0a568';c.fillRect(195,hasLogo?393:346,130,2);
    c.restore();
@@ -412,8 +420,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
    c.fillStyle=grad;c.fillRect(370,0,590,540);
    const x=708;c.fillStyle='#d7b681';c.fillRect(510,102,396,1);
    text(c,'获奖者  /  AWARD WINNER',x,86,420,23,'#d7b681','500');
-   if(needsLogoBackdrop(logo)){c.save();c.fillStyle='#fff';c.fillRect(555,139,306,112);c.restore();}
-   const hasLogo=logoFit(c,logo,567,147,282,96);
+   const hasLogo=logoFit(c,logo,567,147,282,96,8);
    const layout=drawWinnerName(c,award.winner,hasLogo,'stage');
    c.fillStyle='#d7b681';c.fillRect(510,hasLogo?408:350,396,1);c.restore();return layout;
   }else{
