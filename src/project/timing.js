@@ -13,9 +13,12 @@ export function fitDuration(base,kind,id,assets,offset,leadIn=1){
  if(kind!=='award')return Math.max(base,Math.ceil(kind==='opening'?clipLength(assets,'voice:'+id)*base/(base-OPENING_VOICE_START):clipLength(assets,'voice:'+id)+leadIn));
  const lengths=['title','winner','reason'].map(p=>clipLength(assets,'voice:'+id+':'+p));
  if(!lengths.some(Boolean))return Math.max(base,Math.ceil(clipLength(assets,'voice:'+id)+leadIn));
- const a=offset(8.1),b=offset(14.1);
- // Reserve a brief breath between spoken phases; never shorten original scene.
- return Math.max(base,Math.ceil((lengths[0]+leadIn+.25)*base/a),Math.ceil((lengths[1]+.25)*base/(b-a)),Math.ceil((lengths[2]+.25)*base/(base-b)));
+ const a=offset(8.1),b=offset(14.1),reasonDeadline=offset(24.85);
+ // Leave the final 4.5 template seconds for the citation to clear and the
+ // trophy to return to centre. The reason voice must finish by local 24.85;
+ // the visual card then holds briefly before fading away.
+ const reasonWindow=Math.max(.1,reasonDeadline-b);
+ return Math.max(base,Math.ceil((lengths[0]+leadIn+.25)*base/a),Math.ceil((lengths[1]+.25)*base/(b-a)),Math.ceil(lengths[2]*base/reasonWindow));
 }
 export function voiceWindows(segment,offset,assets={}){
  const lead=segment.kind==='opening'?offset(6):segment.start>0?1:0;
