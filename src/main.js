@@ -22,7 +22,8 @@ import { createCinemaVenue, createStudioEnvironment, CINEMA_VIEWS } from './scen
 import { CeremonyAudio } from './project/audio.js';
 import { PRESETS, DEFAULT_PRESETS, SCENE_PRESETS, presetUrl, fetchPreset } from './project/ceremony-presets.js';
 import {PARTS,voiceSlots,ttsTasks,localStudio,ttsStatus,synthesize} from './project/tts.js';
-import { TRACKS, buildAudioPlan, stageOffset } from './project/audio-plan.js';
+import {encodeWav,creditsText,gitBlobHash} from './project/audio-delivery.js';
+import { TRACKS, buildAudioPlan, stageOffset, musicStart } from './project/audio-plan.js';
 import { readNarration, writeNarration, scriptFor, makeCues, captionPresentation, toSrt } from './project/narration.js';
 import { createBackup, validateBackup } from './project/backup.js';
 import { exportSpec, slicePlan } from './project/export-plan.js';
@@ -193,7 +194,7 @@ function resetCamera(){const mode=$('mode').value;if(mode!=='asset'){const v=$('
 resetCamera();
 const sampleDuration=(mode=$('mode').value)=>{const base=mode==='opening'?OPENING_DURATION:30;if(!narration.settings.auto||!['opening','award'].includes(mode))return base;return fitDuration(base,mode,mode==='opening'?'opening':selectedId,audio.assets,t=>t,0);};
 const duration=()=> $('mode').value==='full'?segments.at(-1).end:sampleDuration();
-function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardId:selectedId,assets:audio.assets,sampleDuration:sampleDuration()});}
+function audioPlan(){return buildAudioPlan({mode:$('mode').value,segments,awardId:selectedId,assets:audio.assets,sampleDuration:sampleDuration(),offsets:audio.mix.offsets});}
 function pauseTransport(){playing=false;audio.stop();}
 function playTransport(){playing=true;last=performance.now();try{audio.start(audioPlan(),time,()=>time).catch(e=>audioStatus('音频播放失败：'+e.message));}catch(e){audioStatus('音频播放失败：'+e.message);}}
 function audioStatus(message){$('audio-status').textContent=message;}
@@ -389,6 +390,7 @@ function refreshAudioChoices(){
 function refreshAudioInfo(){
  const id=$('audio-slot').value,a=audio.assets[id];
  $('audio-file-info').textContent=a?a.name+' · '+a.duration.toFixed(1)+' 秒':'未导入';
+ const music=Boolean(a&&(id==='music'||id.startsWith('music:')));$('music-offset-controls').hidden=!music;$('music-offset').max=music?Math.max(0,a.duration-.25):0;$('music-offset').value=music?musicStart(id,audio.assets,audio.mix.offsets):0;
  $('audio-count').textContent=Object.keys(audio.assets).length+' 个音频素材';
  const warnings=buildAudioPlan({mode:'full',segments,awardId:selectedId,assets:audio.assets}).warnings;
  $('audio-warnings').textContent=warnings.length?warnings.map(w=>{const s=segments.find(s=>'voice:'+s.id===w.id||voiceSlots(s).includes(w.id));return (s?.label||w.id)+(PARTS[w.id.split(':')[2]]?' / '+PARTS[w.id.split(':')[2]]:'')+'：旁白 '+w.duration.toFixed(1)+' 秒，片段仅 '+w.available.toFixed(1)+' 秒（超出部分不会播放）';}).join('；'):'旁白时长检查：无超时素材';
@@ -396,9 +398,11 @@ function refreshAudioInfo(){
  $('audio-mute').checked=audio.mix.muted;
 }
 function audioControls(){
- for(const id of ['audio-file','audio-slot','audio-remove','ceremony-preset','ceremony-apply','ceremony-default','ceremony-scenes'])$(id).disabled=audioBusy||recording;
+ for(const id of ['audio-file','audio-slot','audio-remove','ceremony-preset','ceremony-apply','ceremony-default','ceremony-scenes','music-offset','music-offset-save','music-offset-reset','mix-preview','mix-download','audio-credit-export'])$(id).disabled=audioBusy||recording;
 }
 $('audio-slot').onchange=refreshAudioInfo;
+$('music-offset-save').onclick=()=>{if(audioBusy||recording||exportBusy||backupBusy)return;const id=$('audio-slot').value;if(!audio.assets[id]||!(id==='music'||id.startsWith('music:')))return;const n=Number($('music-offset').value);if(!Number.isFinite(n)||n<0||n>Math.max(0,audio.assets[id].duration-.25)){audioStatus('起始时间超出音频范围');return;}pauseTransport();$('play').textContent='播放';audio.setMix({...audio.mix,offsets:{...audio.mix.offsets,[id]:n}});refreshAudioInfo();audioStatus('配乐起始时间已保存');};
+$('music-offset-reset').onclick=()=>{if(audioBusy||recording||exportBusy||backupBusy)return;pauseTransport();$('play').textContent='播放';const offsets={...audio.mix.offsets};delete offsets[$('audio-slot').value];audio.setMix({...audio.mix,offsets});refreshAudioInfo();};
 const ceremonyBase=import.meta.env.BASE_URL;
 function refreshCeremonyPreview(){
  $('ceremony-preview').src=presetUrl(ceremonyBase,$('ceremony-preset').value);
@@ -427,6 +431,30 @@ async function applyCeremonyPresets(files,assignments=null){
 $('ceremony-apply').onclick=()=>applyCeremonyPresets([$('ceremony-preset').value]);
 $('ceremony-default').onclick=()=>applyCeremonyPresets(DEFAULT_PRESETS);
 $('ceremony-scenes').onclick=()=>applyCeremonyPresets(SCENE_PRESETS.map(x=>x[1]),SCENE_PRESETS);
+const fullMixPlan=()=>buildAudioPlan({mode:'full',segments,awardId:selectedId,assets:audio.assets,offsets:audio.mix.offsets});
+let mixUrl=null;
+async function makeMix(){
+ if(audioBusy||recording||exportBusy||backupBusy)return;
+ pauseTransport();$('play').textContent='播放';$('mix-player').pause();audioBusy=true;audioControls();
+ try{
+  const plan=fullMixPlan();if(!plan.events.length||audio.mix.muted)throw Error('请先配置音轨并关闭静音');
+  audioStatus('正在离线混音，无需逐帧渲染视频…');
+  const buffer=await audio.renderOffline(plan,plan.duration);if(!buffer)throw Error('未生成音频');
+  const blob=encodeWav(buffer);if(mixUrl)URL.revokeObjectURL(mixUrl);mixUrl=URL.createObjectURL(blob);
+  $('mix-player').src=mixUrl;$('mix-player').hidden=false;$('mix-download').hidden=false;
+  audioStatus('完整混音已生成，可试听或下载；修改设置后请重新生成。');
+ }catch(e){audioStatus('混音失败：'+e.message);}
+ finally{audioBusy=false;audioControls();}
+}
+$('mix-preview').onclick=makeMix;
+$('mix-download').onclick=()=>{if(!mixUrl)return;const a=document.createElement('a');a.href=mixUrl;a.download='ai-awards-full-mix.wav';a.click();};
+$('audio-credit-export').onclick=async()=>{
+ if(audioBusy||recording||exportBusy||backupBusy)return;audioBusy=true;audioControls();
+ try{const r=await fetch(import.meta.env.BASE_URL+'audio/ceremony/manifest.json');if(!r.ok)throw Error('素材清单读取失败');const manifest=await r.json(),verified={};const plan=fullMixPlan();
+  const ids=new Set(plan.events.map(e=>e.id));for(const record of await audio.records()){if(!ids.has(record.id))continue;const m=manifest.find(x=>x.file===record.name);if(m)verified[record.id]=(await gitBlobHash(record.blob))===m.sha;}
+  downloadText('ai-awards-audio-credits.txt',creditsText(plan,audio.assets,manifest,verified),'text/plain;charset=utf-8');
+ }catch(e){audioStatus('版权清单导出失败：'+e.message);}finally{audioBusy=false;audioControls();}
+};
 $('audio-file').onchange=async e=>{
  const f=e.target.files[0],id=$('audio-slot').value;if(!f||audioBusy||recording)return;
  pauseTransport();$('play').textContent='播放';audioBusy=true;audioControls();

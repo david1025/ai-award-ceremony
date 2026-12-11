@@ -7,6 +7,7 @@ export function validateMix(value){
  const out={...DEFAULT_MIX};
  for(const k of ['music','voice','fx'])if(Number.isFinite(value?.[k]))out[k]=Math.max(0,Math.min(1,value[k]));
  if(typeof value?.muted==='boolean')out.muted=value.muted;
+ const offsets={};for(const id of Object.keys(TRACKS).filter(k=>k==='music'||k.startsWith('music:'))){const n=value?.offsets?.[id];if(Number.isFinite(n)&&n>=0)offsets[id]=Math.min(599,n);}if(Object.keys(offsets).length)out.offsets=offsets;
  return out;
 }
 export function stageOffset(segments,segment,local){
@@ -16,7 +17,8 @@ export function stageOffset(segments,segment,local){
  return local===0?0:(lo+hi)/2;
 }
 // Asset lengths are source seconds. No time-stretch or automatic truncation of files.
-export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30}){
+export function musicStart(id,assets,offsets={}){const a=assets[id];if(!a||!a.duration)return 0;const fallback=a.name==='five-armies.ogg'&&a.duration>25?20:0;return Math.max(0,Math.min(Math.max(0,a.duration-.25),Number.isFinite(offsets[id])?offsets[id]:fallback));}
+export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30,offsets={}}){
  if(!['full','opening','award'].includes(mode))return {duration:30,events:[],warnings:[]};
  const list=mode==='full'?segments:mode==='opening'?[{id:'opening',kind:'opening',start:0,duration:sampleDuration}]:[{id:awardId,kind:'award',start:0,duration:sampleDuration}];
  const duration=mode==='full'?segments.at(-1).end:sampleDuration,events=[],warnings=[];
@@ -34,7 +36,7 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
   const g=groups[i];if(!g.id)continue;
   const before=groups[i-1],after=groups[i+1],overlap=before?.id?Math.min(1.2,(g.end-g.start)/3,(before.end-before.start)/3):0;
   const outgoing=after?.id?Math.min(1.2,(g.end-g.start)/3,(after.end-after.start)/3):0;
-  const skip=assets[g.id]?.name==='five-armies.ogg'&&length(g.id)>25?20:0;
+  const skip=musicStart(g.id,assets,offsets);
   events.push({id:g.id,track:'music',start:g.start-overlap,end:g.end,loop:true,fadeIn:overlap||.8,fadeOut:outgoing||1.8,...(skip?{sourceStart:skip}:{})});
  }
  function event(id,track,start,limit){
