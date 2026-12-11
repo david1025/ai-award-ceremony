@@ -16,7 +16,7 @@ test('template time mapping and editable data validation',()=>{
  assert.throws(()=>validateAwards(a.slice(1)));assert.throws(()=>validateAwards([...a.slice(0,14),a[0]]));
 });
 
-import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot,fitTextSize} from '../src/scene/ceremony-graphics.js';
+import {awardShot,wrapReason,plaqueContent,awardPresentation,reasonPages,reasonPageIndex,awardGraphicTime,cinemaAwardShot,cinemaOpeningShot,fitTextSize,winnerLayout} from '../src/scene/ceremony-graphics.js';
 test('continuous camera position, look target and trophy rotation through award phases',()=>{
  const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
  for(const t of [5,7,13,17,22]){
@@ -34,6 +34,13 @@ test('winner names shrink to stay inside the laurel safe area',()=>{
  const long=fitTextSize(c,'VeryLongModelName2026',300,78,28,'700');
  assert.equal(claude,78);assert.ok(minimax<78);assert.ok(deepseek<78);assert.ok(long>=28);
  assert.ok(Array.from('DeepSeek').length*deepseek*.62<=300);
+ for(const a of [...defaultAwards(),{winner:'A very long custom model name 2026'}]){
+  for(const logo of [false,true])for(const look of ['cinema','stage']){
+   const l=winnerLayout(c,a.winner,logo,look);
+   assert.ok(l.left>=l.safeLeft-.001&&l.right<=l.safeRight+.001);
+   assert.equal(l.hasLogo,logo);assert.ok(l.laurelY<l.baseline);
+  }
+ }
 });
 test('wrap reason without losing characters',()=>{
  const c={measureText:s=>({width:Array.from(s).length*22})};

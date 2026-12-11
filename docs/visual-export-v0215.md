@@ -1,0 +1,3 @@
+# V0.2.15 · Winner layout and export feedback
+
+The winner layout is shared across logo and text-only cards. Measured text is constrained to a safe region between the laurel branches; branches vertically follow the text, and text-only cards have a tighter composition. Actual browser canvas measurements are checked for every award. Both export controls use one progress/status reporter; the quick control shows cancellation and codec errors beside the preview. Static inspection no longer silently exports a different animation. Existing deterministic 1080p60 encoding and explicit format selection are retained.

@@ -74,6 +74,20 @@ function text(c,value,x,y,max,size,color,weight='600',minSize=18){
  size=fitTextSize(c,value,max,size,minSize,weight);
  c.fillText(value,x,y,max);return size;
 }
+// Keep name ink inside an explicit content box, independent of the logo.
+export function winnerLayout(c,value,hasLogo,look='cinema'){
+ const cinema=look==='cinema',x=cinema?260:708,maxWidth=cinema?300:360;
+ const size=fitTextSize(c,value,maxWidth,cinema?78:72,18,'700');
+ const width=Math.min(maxWidth,c.measureText(value||'').width);
+ const baseline=cinema?(hasLogo?350:285):(hasLogo?346:290);
+ return {x,baseline,size,width,maxWidth,left:x-width/2,right:x+width/2,safeLeft:x-maxWidth/2,safeRight:x+maxWidth/2,laurelY:baseline-size*.34,hasLogo:Boolean(hasLogo)};
+}
+function drawWinnerName(c,value,hasLogo,look){
+ const layout=winnerLayout(c,value,hasLogo,look);
+ c.fillStyle=look==='cinema'?'#fff1da':'#fff0d4';c.textAlign='center';
+ c.fillText(value,layout.x,layout.baseline,layout.maxWidth);
+ return layout;
+}
 function logoFit(c,im,x,y,w,h){
  const iw=im?.naturalWidth||im?.width,ih=im?.naturalHeight||im?.height;
  if(!iw||!ih)return false;
@@ -218,9 +232,10 @@ function cinematicCard(c,t,award,logo){
   // A restrained neutral medallion guarantees dark logos remain legible.
   if(logo){c.fillStyle='#eee5d6';c.beginPath();c.roundRect(168,150,184,124,14);c.fill();}
   const hasLogo=logoFit(c,logo,180,160,160,104);
-  text(c,award.winner,x,hasLogo?353:291,300,78,'#fff1da','700',28);
-  laurel(c,55,320,1,.42);laurel(c,465,320,-1,.42);
-  c.fillStyle='#d0a568';c.fillRect(195,393,130,2);
+  const layout=drawWinnerName(c,award.winner,hasLogo,'cinema');
+  laurel(c,55,layout.laurelY,1,.42);laurel(c,465,layout.laurelY,-1,.42);
+  c.fillStyle='#d0a568';c.fillRect(195,hasLogo?393:346,130,2);
+  return layout;
  }else{
   const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length);
   const gr=c.createLinearGradient(0,0,960,0);gr.addColorStop(0,'rgba(10,7,5,.94)');gr.addColorStop(.52,'rgba(15,10,6,.88)');gr.addColorStop(1,'rgba(10,7,5,.79)');c.fillStyle=gr;c.fillRect(0,0,960,540);
@@ -340,7 +355,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
   text(c,'2026 年度 AI 大模型颁奖盛典',480,475,880,39,'#fff0d4','700');
   text(c,'0xAI  /  2026 AI MODEL AWARDS',480,510,850,16,'#e0bd84','500');c.restore();
  }
- if(mode==='award'&&look==='cinema'){cinematicCard(c,t,award,logo);}
+ if(mode==='award'&&look==='cinema'){return cinematicCard(c,t,award,logo);}
  else if(mode==='award'){
   const state=awardPresentation(t),phase=state.phase;
   c.save();c.globalAlpha=1;
@@ -359,8 +374,8 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
    // Neutral backing preserves dark and light official logo artwork.
    if(logo){c.fillStyle='#e9e4d9';c.beginPath();c.roundRect(555,139,306,112,12);c.fill();}
    const hasLogo=logoFit(c,logo,567,147,282,96);
-   text(c,award.winner,x,hasLogo?346:290,360,72,'#fff0d4','700',28);
-   c.fillStyle='#d7b681';c.fillRect(510,408,396,1);
+   const layout=drawWinnerName(c,award.winner,hasLogo,'stage');
+   c.fillStyle='#d7b681';c.fillRect(510,hasLogo?408:350,396,1);c.restore();return layout;
   }else{
    const pages=reasonPages(c,award.reason),index=reasonPageIndex(t,pages.length);
    // Give long reasons their own wide reading surface, without the winner card.

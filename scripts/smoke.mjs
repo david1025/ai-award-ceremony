@@ -17,8 +17,8 @@ try {
     await fsWriteFile(path,Buffer.from(data.slice(data.indexOf(',')+1),'base64'));
   };
   assert.equal(await page.locator('#look').inputValue(),'cinema');
-  assert.equal(await page.locator('#app-version').innerText(),'V0.2.14');
-  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.14');
+  assert.equal(await page.locator('#app-version').innerText(),'V0.2.15');
+  assert.equal(await page.locator('html').getAttribute('data-app-version'),'0.2.15');
   await page.selectOption('#look','stage');
   for(const kind of ['obelisk','genesis','sculpture','classic','orbit','chip']){
     await page.selectOption('#design',kind);
@@ -72,8 +72,26 @@ try {
   await page.selectOption('#export-format','webm');
   await page.click('#record');
   await page.waitForFunction(()=>document.querySelector('#stage').dataset.quickExportScope==='award'&&!document.querySelector('#cancel-export').disabled);
-  await page.click('#cancel-export');
+  assert.equal(await page.locator('#quick-export-feedback').isVisible(),true);
+  assert.equal(await page.locator('#quick-export-cancel').isEnabled(),true);
+  await page.click('#quick-export-cancel');
   await page.waitForFunction(()=>document.querySelector('#export-status').textContent==='已取消导出'&&document.querySelector('#cancel-export').disabled);
+  assert.equal(await page.locator('#quick-export-status').innerText(),'已取消导出');
+  assert.equal(await page.locator('#quick-export-cancel').isEnabled(),false);
+  // Real browser font measurements from the actual rendered overlay, every award.
+  await page.selectOption('#look','cinema');
+  for(let i=1;i<=15;i++){
+   const id='a'+String(i).padStart(2,'0');
+   await page.selectOption('#award-select',id);
+   await page.evaluate(()=>window.renderFrame(10));
+   const layout=JSON.parse(await page.locator('#stage').getAttribute('data-winner-layout'));
+   assert.ok(layout.size>=18&&layout.size<=78,id+' font size');
+   assert.ok(layout.left>=layout.safeLeft-.001&&layout.right<=layout.safeRight+.001,id+' winner exceeds safe box');
+   assert.equal(layout.hasLogo,id==='a15',id+' logo presence');
+   if(['a03','a11','a12','a15'].includes(id))await saveStage('review/winner-fit-'+id+'.png');
+  }
+  await page.selectOption('#award-select','a15');
+  await page.selectOption('#look','stage');
   await page.fill('#award-title','测试奖项');
   await page.fill('#award-winner','测试模型');
   await page.locator('#award-winner').blur();
