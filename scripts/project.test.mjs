@@ -79,23 +79,23 @@ test('canonical brand repairs persisted mismatch without overriding explicit tex
  assert.equal(resolveAwardBrand({...a[14],brand:''}),'');
  assert.equal(resolveAwardBrand({winner:'Custom model',brand:'Qwen'}),'Qwen');
 });
-test('award cards fade out, leave a clean gap, then fade in one at a time',()=>{
+test('award reveal lands quickly and citation takes over without a second blank beat',()=>{
  for(const count of [1,2,3,4]){
-  const boundaries=[7,13,...Array.from({length:count-1},(_,i)=>13+17*(i+1)/count)];
-  for(let i=0;i<boundaries.length;i++){
-   const boundary=boundaries[i],span=i===0?6:17/count;
-   const gap=i===0?1.1:Math.min(1.1,span*.22);
-   assert.ok(awardPresentation(boundary-.2,count).alpha>0,'outgoing card fades near boundary');
-   assert.equal(awardPresentation(boundary,count).alpha,0,'no card at boundary');
-   assert.equal(awardPresentation(boundary+gap*.5,count).alpha,0,'blank gap between cards');
-   assert.equal(awardPresentation(boundary+gap,count).alpha,0,'incoming card starts from zero opacity');
-   assert.ok(awardPresentation(boundary+gap+.2,count).alpha>0,'incoming card fades in after the gap');
+  for(let i=0;i<count;i++){
+   const boundary=13+17*i/count;
+   assert.equal(awardPresentation(boundary,count).phase,'reason');
+   assert.ok(awardPresentation(boundary+.18,count).alpha>0,'citation begins fading in immediately');
+   assert.ok(awardPresentation(boundary+.55,count).alpha>0,'citation remains visible after handoff');
   }
  }
  assert.equal(awardPresentation(2).alpha,1);
- assert.equal(awardPresentation(10).alpha,1);
- assert.equal(awardPresentation(7.6).alpha,0);
- assert.ok(awardPresentation(12.5).alpha>0&&awardPresentation(12.5).alpha<1);
+ assert.equal(awardPresentation(7.6).alpha,0,'keep a deliberate suspense beat before the winner');
+ assert.equal(awardPresentation(8.1).alpha,0,'name begins on the reveal frame');
+ assert.ok(awardPresentation(8.2).alpha>0&&awardPresentation(8.2).alpha<1,'winner lands in a short reveal');
+ assert.equal(awardPresentation(8.5).alpha,1,'winner is fully readable quickly');
+ assert.ok(awardPresentation(12.8).alpha>0,'winner stays readable until the handoff');
+ assert.equal(awardPresentation(13).phase,'reason');
+ assert.ok(awardPresentation(13.2).alpha>0&&awardPresentation(13.2).alpha<1,'reason fades in without waiting through the old gap');
  assert.equal(awardPresentation(30).alpha,0);
 });
 
@@ -119,11 +119,11 @@ test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  const p=buildAudioPlan({mode:'full',segments,awardId:'a15',assets});
  assert.equal(p.duration,490);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
  const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
- assert.ok(Math.abs(resolveFrame(segments,cue.start).local-8.1)<.0001);
+ assert.ok(Math.abs(resolveFrame(segments,cue.start).local-8.32)<.0001);
  assert.equal(p.events.find(e=>e.id==='voice:a15').start,s.start+1);assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
   assert.equal(p.events.filter(e=>e.id==='title').find(e=>e.start>=s.start).start,s.start+1);
  const sample=buildAudioPlan({mode:'award',segments,awardId:'a15',assets});
- assert.equal(sample.events.find(e=>e.id==='winner').start,8.1);assert.equal(sample.events.find(e=>e.id==='reason').start,14.1);
+ assert.equal(sample.events.find(e=>e.id==='winner').start,8.32);assert.equal(sample.events.find(e=>e.id==='reason').start,13.05);
  assert.equal(sample.warnings[0].available,30);
  assert.deepEqual(buildAudioPlan({mode:'asset',segments,assets}).events,[]);
  assert.equal(validateMix({music:9,fx:-2}).music,1);assert.equal(validateMix({music:9,fx:-2}).fx,0);
