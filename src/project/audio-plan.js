@@ -27,11 +27,11 @@ export function buildAudioPlan({mode,segments,awardId,assets,sampleDuration=30})
   if(track==='voice'&&start+len>limit+.05)warnings.push({id,duration:len,available:limit-start});
  }
  for(const s of list){
-  const end=s.start+s.duration;
-  event('voice:'+s.id,'voice',s.start,end);
+  const end=s.start+s.duration,leadIn=mode==='full'&&s.start>0?1:0;
+  event('voice:'+s.id,'voice',s.start+leadIn,end);
   if(s.kind==='award'){
    for(const [id,local] of [['title',0],['winner',8.1],['reason',14.1]]){
-    const offset=mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30;
+    const offset=(mode==='full'?stageOffset(segments,s,local):local*sampleDuration/30)+(id==='title'?leadIn:0);
     event(id,'fx',s.start+offset,end);
    }
   }

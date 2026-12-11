@@ -33,14 +33,14 @@ export function splitCaption(text,max=32){
 export function makeCues(segment,script,offsetFor){
  const leadIn=segment.start>0?1:0;
  const sections=segment.kind==='award'?[
-  [0,offsetFor(6.1),script.title],
+  [leadIn,offsetFor(6.1),script.title],
   [offsetFor(8.1),offsetFor(12.1),script.winner],
   [offsetFor(14.1),offsetFor(29.2),script.reason]
- ]:[[0,segment.duration,script.text]];
+ ]:[[leadIn,segment.duration,script.text]];
  const cues=[];
  for(const [a,b,text] of sections){
   const chunks=splitCaption(text||''),weight=chunks.reduce((s,x)=>s+x.length,0);let t=a;
-  for(const chunk of chunks){const end=t+(b-a)*chunk.length/weight;cues.push({start:segment.start+leadIn+t,end:segment.start+leadIn+end,text:chunk});t=end;}
+  for(const chunk of chunks){const end=t+(b-a)*chunk.length/weight;cues.push({start:segment.start+t,end:segment.start+end,text:chunk});t=end;}
  }
  return cues;
 }

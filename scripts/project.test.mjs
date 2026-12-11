@@ -95,7 +95,8 @@ test('audio cues follow award retiming; narration fits segment boundaries',()=>{
  assert.equal(p.duration,490);assert.equal(p.events.filter(e=>e.id==='winner').length,15);assert.equal(p.warnings.length,1);
  const s=segments.find(s=>s.id==='a15'),cue=p.events.find(e=>e.id==='winner'&&e.start>s.start);
  assert.ok(Math.abs(resolveFrame(segments,cue.start).local-8.1)<.0001);
- assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
+ assert.equal(p.events.find(e=>e.id==='voice:a15').start,s.start+1);assert.equal(p.events.find(e=>e.id==='voice:a15').end,s.end);
+  assert.equal(p.events.filter(e=>e.id==='title').find(e=>e.start>=s.start).start,s.start+1);
  const sample=buildAudioPlan({mode:'award',segments,awardId:'a15',assets});
  assert.equal(sample.events.find(e=>e.id==='winner').start,8.1);assert.equal(sample.events.find(e=>e.id==='reason').start,14.1);
  assert.equal(sample.warnings[0].available,30);
