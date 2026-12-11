@@ -88,6 +88,15 @@ function drawWinnerName(c,value,hasLogo,look){
  c.fillText(value,layout.x,layout.baseline,layout.maxWidth);
  return layout;
 }
+const logoContrastCache=new WeakMap();
+export function logoBackdrop(pixels){
+ let total=0,dark=0;for(let i=0;i<pixels.length;i+=4){const a=pixels[i+3]/255;if(a<.12)continue;const l=(.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2])/255;total+=a;if(l<.28)dark+=a;}
+ return total>0&&dark/total>.30;
+}
+function needsLogoBackdrop(im){
+ if(!im)return false;if(logoContrastCache.has(im))return logoContrastCache.get(im);
+ let result=false;try{const cv=document.createElement('canvas');cv.width=cv.height=64;const ctx=cv.getContext('2d',{willReadFrequently:true});const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,r=64/Math.max(w,h);ctx.drawImage(im,(64-w*r)/2,(64-h*r)/2,w*r,h*r);result=logoBackdrop(ctx.getImageData(0,0,64,64).data);}catch{}logoContrastCache.set(im,result);return result;
+}
 function logoFit(c,im,x,y,w,h){
  const iw=im?.naturalWidth||im?.width,ih=im?.naturalHeight||im?.height;
  if(!iw||!ih)return false;
@@ -234,8 +243,9 @@ function cinematicCard(c,t,award,logo){
   const x=260;
   text(c,'获奖者  /  AWARD WINNER',x,105,430,23,'#e6c28a','500');
   c.fillStyle='#d0a568';c.fillRect(77,126,366,1);
-  // A restrained neutral medallion guarantees dark logos remain legible.
-  if(logo){c.fillStyle='#eee5d6';c.beginPath();c.roundRect(168,150,184,124,14);c.fill();}
+  // Preserve original transparent artwork. A plain white contrast surface is
+  // reserved for intrinsically dark marks, never applied to light/color marks.
+  if(needsLogoBackdrop(logo)){c.save();c.fillStyle='#fff';c.fillRect(168,150,184,124);c.restore();}
   const hasLogo=logoFit(c,logo,180,160,160,104);
   const layout=drawWinnerName(c,award.winner,hasLogo,'cinema');
   laurel(c,55,layout.laurelY,1,.42);laurel(c,465,layout.laurelY,-1,.42);
@@ -377,8 +387,7 @@ export function drawOverlay(c,t,mode,award,logo,awards=[],look='stage'){
    c.fillStyle=grad;c.fillRect(370,0,590,540);
    const x=708;c.fillStyle='#d7b681';c.fillRect(510,102,396,1);
    text(c,'获奖者  /  AWARD WINNER',x,86,420,23,'#d7b681','500');
-   // Neutral backing preserves dark and light official logo artwork.
-   if(logo){c.fillStyle='#e9e4d9';c.beginPath();c.roundRect(555,139,306,112,12);c.fill();}
+   if(needsLogoBackdrop(logo)){c.save();c.fillStyle='#fff';c.fillRect(555,139,306,112);c.restore();}
    const hasLogo=logoFit(c,logo,567,147,282,96);
    const layout=drawWinnerName(c,award.winner,hasLogo,'stage');
    c.fillStyle='#d7b681';c.fillRect(510,hasLogo?408:350,396,1);c.restore();return layout;
